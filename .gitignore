@@ -216,3 +216,39 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+# Secrets
+.env
+*.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+venv/
+.venv/
+*.egg-info/
+
+# ML artifacts (too large for git — use git-lfs or share via drive)
+backend/app/ml_artifacts/*.pkl
+backend/app/ml_artifacts/*.h5
+backend/app/ml_artifacts/*.json
+
+# Next.js
+frontend/.next/
+frontend/node_modules/
+frontend/out/
+
+# Electron
+electron-agent/node_modules/
+
+# Data (CERT dataset is too large for git)
+data/cert_dataset/
+
+# Jupyter
+.ipynb_checkpoints/
+ml/notebooks/.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
+
