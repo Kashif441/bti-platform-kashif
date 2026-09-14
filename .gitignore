@@ -261,3 +261,8 @@ Add-Content .gitignore "backend/app/ml_artifacts/*.pkl"
 Add-Content .gitignore "backend/app/ml_artifacts/*.h5"
 Add-Content .gitignore "backend/app/ml_artifacts/*.json"
 Add-Content .gitignore ".env"
+
+backend/app/ml_artifacts/*.pkl
+backend/app/ml_artifacts/*.h5
+*.h5
+*.pkl
