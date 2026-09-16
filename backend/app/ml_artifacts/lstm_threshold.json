@@ -1,0 +1,30 @@
+{
+  "threshold": 0.0039016195456497375,
+  "window_size": 10,
+  "n_features": 13,
+  "feature_columns": [
+    "login_count",
+    "after_hours_logins",
+    "logoff_count",
+    "file_ops_count",
+    "exe_file_count",
+    "http_count",
+    "unique_urls",
+    "device_events",
+    "emails_sent",
+    "emails_after_hours",
+    "avg_attachments",
+    "session_ratio",
+    "after_hrs_ratio"
+  ],
+  "val_loss": 0.0011380665237084031,
+  "lstm_auroc": 0.6293,
+  "if_auroc": 0.6065,
+  "best_combined_auroc": 0.6327198629547597,
+  "best_weights": {
+    "lstm": 0.9,
+    "if": 0.1
+  },
+  "insider_normal_ratio": 1.61,
+  "version": "v1"
+}

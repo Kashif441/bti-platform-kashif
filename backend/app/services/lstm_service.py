@@ -1,0 +1,111 @@
+"""
+LSTM Autoencoder Inference Service
+Provides temporal sequence anomaly scoring using Day 3 trained model.
+"""
+import os
+import json
+import joblib
+import numpy as np
+from typing import List, Dict, Any, Optional
+import logging
+
+logger = logging.getLogger("bti.ml.lstm")
+
+class LSTMService:
+    _instance: Optional["LSTMService"] = None
+
+    def __init__(self, artifacts_dir: str):
+        self.artifacts_dir = artifacts_dir
+        self.model = None
+        self.scaler = None
+        self.threshold: float = 0.003902
+        self.window_size: int = 10
+        self.feature_columns: List[str] = []
+        self.is_loaded = False
+
+    @classmethod
+    def get_instance(cls, artifacts_dir: Optional[str] = None) -> "LSTMService":
+        if cls._instance is None:
+            if artifacts_dir is None:
+                base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+                artifacts_dir = os.path.join(base_dir, "ml_artifacts")
+            cls._instance = cls(artifacts_dir)
+            cls._instance.load()
+        return cls._instance
+
+    def load(self):
+        """Loads Keras model, MinMaxScaler, and threshold config."""
+        try:
+            import tensorflow as tf
+
+            model_path = os.path.join(self.artifacts_dir, "lstm_model.h5")
+            scaler_path = os.path.join(self.artifacts_dir, "lstm_scaler.pkl")
+            config_path = os.path.join(self.artifacts_dir, "lstm_threshold.json")
+
+            logger.info(f"Loading LSTM artifacts from {self.artifacts_dir}...")
+            self.model = tf.keras.models.load_model(model_path, compile=False)
+
+            if os.path.exists(scaler_path):
+                self.scaler = joblib.load(scaler_path)
+            else:
+                # Fallback to standard scaler if lstm_scaler not separated
+                self.scaler = joblib.load(os.path.join(self.artifacts_dir, "scaler.pkl"))
+
+            with open(config_path, "r") as f:
+                config = json.load(f)
+                self.threshold = float(config.get("threshold", 0.003902))
+                self.window_size = int(config.get("window_size", 10))
+                self.feature_columns = config.get("feature_columns", [])
+
+            self.is_loaded = True
+            logger.info(f"✅ LSTM Autoencoder loaded (Window: {self.window_size}, Threshold: {self.threshold:.6f}).")
+        except Exception as e:
+            logger.error(f"❌ Failed to load LSTM model: {e}")
+            raise e
+
+    def predict_sequence(self, sequence_data: List[Dict[str, float]]) -> Dict[str, Any]:
+        """
+        Receives an ordered list of daily feature dicts (up to window_size days).
+        
+        Returns:
+            Dict containing:
+              - anomaly_score: float in [0.0, 1.0]
+              - reconstruction_error: raw MSE
+              - threshold: anomaly threshold
+              - is_anomalous: bool
+        """
+        if not self.is_loaded:
+            raise RuntimeError("LSTMService is not loaded.")
+
+        # Pad or slice to window_size
+        if len(sequence_data) < self.window_size:
+            # Repeat earliest available entry to satisfy input dimension
+            padding_needed = self.window_size - len(sequence_data)
+            sequence_data = [sequence_data[0]] * padding_needed + sequence_data
+        elif len(sequence_data) > self.window_size:
+            sequence_data = sequence_data[-self.window_size:]
+
+        # Transform to numpy array (10, 13)
+        matrix = []
+        for day_features in sequence_data:
+            row = [float(day_features.get(col, 0.0)) for col in self.feature_columns]
+            matrix.append(row)
+
+        X = np.array(matrix)
+        X_scaled = self.scaler.transform(X)
+        X_batch = np.expand_dims(X_scaled, axis=0) # (1, 10, 13)
+
+        # Predict reconstruction
+        reconstructed = self.model.predict(X_batch, verbose=0)
+        mse = float(np.mean(np.square(X_batch - reconstructed)))
+
+        # Normalized score: relative to threshold
+        # Score = 0.5 at threshold; > 0.5 is anomalous
+        normalized_score = float(np.clip(mse / (self.threshold * 2.0), 0.0, 1.0))
+
+        return {
+            "anomaly_score": round(normalized_score, 4),
+            "reconstruction_error": round(mse, 6),
+            "threshold": self.threshold,
+            "is_anomalous": mse > self.threshold
+        }

@@ -1,0 +1,11 @@
+﻿venv/
+**/venv/
+data/
+*.csv
+*.pkl
+*.h5
+node_modules/
+**/node_modules/
+__pycache__/
+**/*.pyc
+.git/
