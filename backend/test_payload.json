@@ -1,0 +1,20 @@
+﻿{
+  "user_id": "TEST_USER_M",
+  "features": {
+    "logon_count": 12.0,
+    "logoff_count": 10.0,
+    "after_hours_logons": 5.0,
+    "file_copy_count": 20.0,
+    "file_delete_count": 3.0,
+    "usb_connect_count": 2.0,
+    "http_upload_bytes": 512000.0,
+    "http_unique_domains": 15.0,
+    "email_sent_count": 40.0,
+    "email_recipients_avg": 8.0,
+    "email_attachment_count": 6.0,
+    "email_external_ratio": 0.4,
+    "device_print_count": 2.0,
+    "session_duration_hrs": 11.5,
+    "activity_entropy": 2.8
+  }
+}
