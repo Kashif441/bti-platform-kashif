@@ -15,6 +15,9 @@ from app.models.anomaly import AnomalyScore
 from app.schemas.anomaly import (
     AnomalyPredictRequest, AnomalyPredictResponse, AnomalyScoreRecord
 )
+from app.models.feedback import AnalystFeedback
+from app.schemas.feedback import FeedbackSubmitRequest, FeedbackSubmitResponse, FeedbackReportResponse
+
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Anomaly Scoring — M3"])
@@ -135,4 +138,51 @@ def get_score_timeline(
         .order_by(AnomalyScore.scored_at.desc())
         .limit(limit)
         .all()
+    )
+
+@router.post("/feedback", response_model=FeedbackSubmitResponse, status_code=status.HTTP_201_CREATED)
+def submit_feedback(
+    payload: FeedbackSubmitRequest,
+    db: Session = Depends(get_db)
+):
+    """
+    POST /api/v1/anomaly/feedback
+    Analyst records whether an anomaly score was a confirmed True Positive or False Positive.
+    """
+    feedback = AnalystFeedback(
+        anomaly_score_id=payload.anomaly_score_id,
+        user_id=payload.user_id,
+        verdict=payload.verdict,
+        analyst_id=payload.analyst_id,
+        notes=payload.notes
+    )
+    db.add(feedback)
+    db.commit()
+    db.refresh(feedback)
+
+    return FeedbackSubmitResponse(
+        status="recorded",
+        analyst_feedback_id=feedback.id,
+        verdict=feedback.verdict,
+        recorded_at=feedback.created_at
+    )
+
+
+@router.get("/feedback/report", response_model=FeedbackReportResponse)
+def get_feedback_report(db: Session = Depends(get_db)):
+    """
+    GET /api/v1/anomaly/feedback/report
+    Calculates live precision metric based on analyst feedback history.
+    """
+    total = db.query(AnalystFeedback).count()
+    tp = db.query(AnalystFeedback).filter(AnalystFeedback.verdict == "true_positive").count()
+    fp = db.query(AnalystFeedback).filter(AnalystFeedback.verdict == "false_positive").count()
+
+    precision = round(tp / total, 4) if total > 0 else 0.0
+
+    return FeedbackReportResponse(
+        total_reviewed=total,
+        true_positives=tp,
+        false_positives=fp,
+        precision=precision
     )
