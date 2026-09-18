@@ -4,7 +4,11 @@ M5.1 Natural Language Threat Hunting Query Engine using spaCy.
 Translates human questions into SQL filters over normalized_events.
 """
 import re
-import spacy
+try:
+    import spacy
+except ImportError:
+    spacy = None
+
 import logging
 from datetime import datetime, timedelta
 from typing import Dict, Any, List, Optional
