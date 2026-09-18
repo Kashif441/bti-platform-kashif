@@ -1,0 +1,25 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --bg-900: #0f172a; --bg-800: #1e293b; --bg-700: #334155;
+  --text-primary: #f1f5f9; --text-secondary: #94a3b8;
+  --accent-blue: #38bdf8; --accent-purple: #a855f7;
+  --risk-critical: #ef4444; --risk-high: #f97316;
+  --risk-medium: #eab308; --risk-low: #10b981;
+  --border: #334155; --radius: 12px; --sidebar-width: 240px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Inter', sans-serif; background: var(--bg-900); color: var(--text-primary); min-height: 100vh; }
+.card { background: rgba(30,41,59,0.7); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; backdrop-filter: blur(8px); }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+.badge-critical { background: rgba(239,68,68,0.15);  color: #ef4444; border: 1px solid rgba(239,68,68,0.3); }
+.badge-high     { background: rgba(249,115,22,0.15); color: #f97316; border: 1px solid rgba(249,115,22,0.3); }
+.badge-medium   { background: rgba(234,179,8,0.15);  color: #eab308; border: 1px solid rgba(234,179,8,0.3); }
+.badge-low      { background: rgba(16,185,129,0.15); color: #10b981; border: 1px solid rgba(16,185,129,0.3); }
+.btn { padding: 8px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: opacity 0.2s; }
+.btn:hover { opacity: 0.85; }
+.btn-danger  { background: rgba(239,68,68,0.2); color: #ef4444; border: 1px solid rgba(239,68,68,0.4); }
+.btn-primary { background: #38bdf8; color: #0f172a; }
+.layout { display: flex; min-height: 100vh; }
+.main-content { margin-left: var(--sidebar-width); flex: 1; padding: 2rem; }
+@keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
