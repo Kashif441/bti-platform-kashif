@@ -1,20 +1,17 @@
 {
-  "name": "bti-electron-agent",
+  "name": "bti-storage-agent",
   "version": "1.0.0",
-  "description": "BTI Platform Endpoint File Monitoring Agent",
+  "description": "BTI Campus Secure Cloud Storage Agent",
   "main": "main.js",
   "scripts": {
     "start": "electron ."
   },
   "dependencies": {
-    "axios": "^1.20.0",
-    "chokidar": "^3.6.0"
+    "axios": "^1.6.8",
+    "chokidar": "^3.6.0",
+    "form-data": "^4.0.0"
   },
   "devDependencies": {
-    "electron": "^28.3.3"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs"
+    "electron": "^29.1.0"
+  }
 }
