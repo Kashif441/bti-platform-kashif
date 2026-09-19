@@ -44,6 +44,11 @@ export default function UserProfile() {
   const [baseline, setBaseline] = useState(DEFAULT_BASELINE);
   const [feedbackStatus, setFeedbackStatus] = useState('');
 
+  // ── NEW: Task 2 — SOC Analyst Verdict state ──────────────────────────────
+  const [feedback, setFeedback] = useState(null);
+  const [feedbackNote, setFeedbackNote] = useState('');
+  // ─────────────────────────────────────────────────────────────────────────
+
   useEffect(() => {
     // 1. Fetch Timeline (with fallback)
     api.get(`/anomaly/scores/${activeUser}/timeline`)
@@ -72,6 +77,7 @@ export default function UserProfile() {
       .catch(() => setShapFeatures(DEFAULT_SHAP));
   }, [activeUser]);
 
+  // Original quick-feedback (header buttons)
   const sendFeedback = async (verdict) => {
     try {
       await api.post('/anomaly/feedback', {
@@ -85,12 +91,28 @@ export default function UserProfile() {
     }
   };
 
+  // ── NEW: Task 2 — detailed verdict with note ──────────────────────────────
+  const submitFeedback = async (verdict) => {
+    try {
+      await api.post('/anomaly/feedback', {
+        user_id: activeUser,
+        verdict,
+        analyst_note: feedbackNote,
+      });
+    } catch {
+      // graceful fallback — still update UI in demo mode
+    }
+    setFeedback(verdict);
+  };
+  // ─────────────────────────────────────────────────────────────────────────
+
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: '#0b0f19', color: '#f3f4f6' }}>
       <Sidebar />
       <main style={{ marginLeft: '240px', flex: 1, padding: '2rem' }}>
         <TopNav title="User Behavior Analytics (UBA) Profile" />
 
+        {/* Header row */}
         <div style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
             <h2 style={{ margin: 0 }}>Identity: {activeUser}</h2>
@@ -98,15 +120,22 @@ export default function UserProfile() {
           </div>
 
           <div style={{ display: 'flex', gap: '10px' }}>
-            <button onClick={() => sendFeedback('TRUE_POSITIVE')} style={{ padding: '8px 14px', background: '#ef4444', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}>
+            <button
+              onClick={() => sendFeedback('TRUE_POSITIVE')}
+              style={{ padding: '8px 14px', background: '#ef4444', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
+            >
               Confirm True Positive
             </button>
-            <button onClick={() => sendFeedback('FALSE_POSITIVE')} style={{ padding: '8px 14px', background: '#374151', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}>
+            <button
+              onClick={() => sendFeedback('FALSE_POSITIVE')}
+              style={{ padding: '8px 14px', background: '#374151', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
+            >
               Mark False Positive
             </button>
           </div>
         </div>
 
+        {/* Header feedback banner */}
         {feedbackStatus && (
           <div style={{ background: 'rgba(56, 189, 248, 0.1)', border: '1px solid rgba(56, 189, 248, 0.3)', color: '#38bdf8', padding: '8px 14px', borderRadius: '8px', fontSize: '12px', marginBottom: '1.5rem' }}>
             {feedbackStatus}
@@ -123,6 +152,66 @@ export default function UserProfile() {
           <SHAPWaterfallChart features={shapFeatures} />
           <BaselineBarChart baselineData={baseline} />
         </div>
+
+        {/* ── NEW: Task 2 — SOC Analyst Verdict widget ─────────────────────── */}
+        <div className="card" style={{ marginTop: '1.5rem' }}>
+          <h3 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '1rem' }}>
+            📝 SOC Analyst Verdict
+          </h3>
+
+          {feedback ? (
+            <div style={{
+              padding: '12px 16px',
+              borderRadius: '10px',
+              background: feedback === 'true_positive' ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)',
+              color: feedback === 'true_positive' ? '#ef4444' : '#10b981',
+              border: `1px solid ${feedback === 'true_positive' ? 'rgba(239,68,68,0.3)' : 'rgba(16,185,129,0.3)'}`,
+              fontSize: '14px',
+              fontWeight: 600,
+            }}>
+              ✓ Marked as {feedback === 'true_positive' ? 'True Positive — Confirmed Threat' : 'False Positive — Dismissed'}
+            </div>
+          ) : (
+            <div>
+              <textarea
+                value={feedbackNote}
+                onChange={e => setFeedbackNote(e.target.value)}
+                placeholder="Optional: Add investigation notes..."
+                style={{
+                  width: '100%',
+                  height: '80px',
+                  padding: '10px 12px',
+                  background: '#0f172a',
+                  border: '1px solid #334155',
+                  borderRadius: '8px',
+                  color: '#f1f5f9',
+                  fontSize: '13px',
+                  outline: 'none',
+                  resize: 'vertical',
+                  marginBottom: '12px',
+                  boxSizing: 'border-box',
+                }}
+              />
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <button
+                  onClick={() => submitFeedback('true_positive')}
+                  className="btn btn-danger"
+                >
+                  🚨 True Positive — Confirm Threat
+                </button>
+                <button
+                  onClick={() => submitFeedback('false_positive')}
+                  className="btn"
+                  style={{ background: 'rgba(16,185,129,0.15)', color: '#10b981', border: '1px solid rgba(16,185,129,0.3)' }}
+                >
+                  ✅ False Positive — Dismiss Alert
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+        {/* ─────────────────────────────────────────────────────────────────── */}
+
       </main>
     </div>
   );
