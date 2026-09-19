@@ -1,3 +1,4 @@
+import Skeleton from '../components/Skeleton';
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../api/client';
@@ -49,32 +50,42 @@ export default function UserProfile() {
   const [feedbackNote, setFeedbackNote] = useState('');
   // ─────────────────────────────────────────────────────────────────────────
 
+  // ── NEW: Task 2 (Day 13) — page loading skeleton state ───────────────────
+  const [pageLoading, setPageLoading] = useState(true);
+  // ─────────────────────────────────────────────────────────────────────────
+
   useEffect(() => {
-    // 1. Fetch Timeline (with fallback)
-    api.get(`/anomaly/scores/${activeUser}/timeline`)
-      .then(res => { if (res.data?.length) setTimeline(res.data); })
-      .catch(() => setTimeline(DEFAULT_TIMELINE));
+    setPageLoading(true);
 
-    // 2. Fetch Baseline Dimensions (correct route: /baseline/{user_id})
-    api.get(`/baseline/${activeUser}`)
-      .then(res => {
-        if (res.data?.baseline_dimensions) {
-          const dims = Object.entries(res.data.baseline_dimensions).map(([k, v]) => ({
-            dimension: k,
-            user: v.current || 0,
-            baseline: v.baseline || 0,
-          }));
-          setBaseline(dims);
-        }
-      })
-      .catch(() => setBaseline(DEFAULT_BASELINE));
+    Promise.all([
+      // 1. Fetch Timeline (with fallback)
+      api.get(`/anomaly/scores/${activeUser}/timeline`)
+        .then(res => { if (res.data?.length) setTimeline(res.data); })
+        .catch(() => setTimeline(DEFAULT_TIMELINE)),
 
-    // 3. Fetch SHAP Explanations (risk score integer ID: 1)
-    api.get(`/explain/1`)
-      .then(res => {
-        if (res.data?.top_features) setShapFeatures(res.data.top_features);
-      })
-      .catch(() => setShapFeatures(DEFAULT_SHAP));
+      // 2. Fetch Baseline Dimensions (correct route: /baseline/{user_id})
+      api.get(`/baseline/${activeUser}`)
+        .then(res => {
+          if (res.data?.baseline_dimensions) {
+            const dims = Object.entries(res.data.baseline_dimensions).map(([k, v]) => ({
+              dimension: k,
+              user: v.current || 0,
+              baseline: v.baseline || 0,
+            }));
+            setBaseline(dims);
+          }
+        })
+        .catch(() => setBaseline(DEFAULT_BASELINE)),
+
+      // 3. Fetch SHAP Explanations (risk score integer ID: 1)
+      api.get(`/explain/1`)
+        .then(res => {
+          if (res.data?.top_features) setShapFeatures(res.data.top_features);
+        })
+        .catch(() => setShapFeatures(DEFAULT_SHAP)),
+
+    ]).finally(() => setPageLoading(false));  // ← hides skeleton when all done
+
   }, [activeUser]);
 
   // Original quick-feedback (header buttons)
@@ -142,16 +153,33 @@ export default function UserProfile() {
           </div>
         )}
 
-        {/* Charts Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
-          <RiskScoreGauge score={score} riskBand={riskBand} />
-          <AnomalyTimeline data={timeline} />
-        </div>
+        {/* ── NEW (Day 13): Charts Grid with Skeleton loading ─────────────── */}
+        {pageLoading ? (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
+              <div className="card"><Skeleton height={240} /></div>
+              <div className="card"><Skeleton height={240} /></div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+              <div className="card"><Skeleton height={240} /></div>
+              <div className="card"><Skeleton height={240} /></div>
+            </div>
+          </>
+        ) : (
+          <>
+            {/* Charts Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
+              <RiskScoreGauge score={score} riskBand={riskBand} />
+              <AnomalyTimeline data={timeline} />
+            </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-          <SHAPWaterfallChart features={shapFeatures} />
-          <BaselineBarChart baselineData={baseline} />
-        </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+              <SHAPWaterfallChart features={shapFeatures} />
+              <BaselineBarChart baselineData={baseline} />
+            </div>
+          </>
+        )}
+        {/* ─────────────────────────────────────────────────────────────────── */}
 
         {/* ── NEW: Task 2 — SOC Analyst Verdict widget ─────────────────────── */}
         <div className="card" style={{ marginTop: '1.5rem' }}>
