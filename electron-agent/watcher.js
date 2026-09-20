@@ -13,6 +13,7 @@ function initWatcher(employeeInfo) {
   const watcher = chokidar.watch(WATCH_DIRS, {
     ignored: /(^|[\/\\])\../, // ignore dotfiles
     persistent: true,
+    ignoreInitial: true,
     awaitWriteFinish: {
       stabilityThreshold: 1500,
       pollInterval: 100
