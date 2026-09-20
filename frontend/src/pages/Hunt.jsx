@@ -24,10 +24,16 @@ export default function Hunt() {
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState('');
   const [searched, setSearched] = useState(false);
+  const [queryHistory, setQueryHistory] = useState([]);
+
 
   const runQuery = async (q) => {
     const queryText = q || query;
     if (!queryText.trim()) return;
+    // Save to history (max 5, no duplicates)
+    setQueryHistory(prev =>
+     [queryText, ...prev.filter(h => h !== queryText)].slice(0, 5));
+
     setLoading(true);
     setError('');
     setResults([]);
@@ -123,6 +129,26 @@ export default function Hunt() {
               </button>
             ))}
           </div>
+                    {/* Query History chips */}
+          {queryHistory.length > 0 && (
+            <div style={{ display:'flex', alignItems:'center', gap:'8px',
+              marginTop:'0.75rem', flexWrap:'wrap' }}>
+              <span style={{ fontSize:'11px', color:'#64748b', fontWeight:600 }}>RECENT:</span>
+              {queryHistory.map((h, i) => (
+                <button key={i} onClick={() => { setQuery(h); runQuery(h); }}
+                  style={{
+                    padding:'4px 10px',
+                    background:'rgba(168,85,247,0.08)',
+                    border:'1px solid rgba(168,85,247,0.2)',
+                    borderRadius:'999px',
+                    fontSize:'11px', color:'#a855f7', cursor:'pointer',
+                  }}>
+                  {h.length > 40 ? h.slice(0, 40) + '...' : h}
+                </button>
+              ))}
+            </div>
+          )}
+
         </div>
 
         {/* Error / Demo banner */}
