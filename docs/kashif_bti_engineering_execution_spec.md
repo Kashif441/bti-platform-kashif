@@ -739,53 +739,53 @@ This diagram highlights Kashif's components within the broader execution pipelin
 
 ### Sprint 1: Core Auth, Ingestion (M1), & Asset Intelligence (M1.1)
 
-- [ ] **Step 1.1:** Scaffold monorepo skeleton matching Section 1. Set up `requirements.txt` and `docker-compose.yml` (Postgres 15 with TimescaleDB and RabbitMQ 3).
-- [ ] **Step 1.2:** Initialize Alembic. Create and run migration for `departments`, `users`, `raw_events`, and `asset_registry`.
-- [ ] **Step 1.3:** Implement JWT creation, verification, and role dependencies (`analyst`, `manager`, `team_lead`, `hod`, `admin`) in `backend/app/core/security.py`.
-- [ ] **Step 1.4:** Create Auth endpoints (`/login`, `/refresh`, `/me`) in `backend/app/api/v1/endpoints/auth.py`.
-- [ ] **Step 1.5:** Configure RabbitMQ connection helpers in `backend/app/core/rabbitmq.py` (exchange: `log_events`, durable topic).
-- [ ] **Step 1.6:** Implement webhook ingress routes in `ingestion.py` for VPN, GitLab, GDrive, Jira, and Slack. Write raw payloads directly to `raw_events` and dispatch to RabbitMQ.
-- [ ] **Step 1.7:** Build `backend/app/workers/log_consumer.py` to dequeue raw messages, validate them against `schemas/event_schema.py`, and invoke normalization logic.
-- [ ] **Step 1.8:** Create `asset_service.py` with hardcoded `TIER_SCORE_MAP`. Implement `enrich_event_with_tier()` to resolve $D$-score and asset tier (defaulting to Tier 3 on miss).
-- [ ] **Step 1.9:** Convert `normalized_events` to a TimescaleDB hypertable partitioned by 7 days.
-- [ ] **Step 1.10:** Build `backend/app/services/connectors/cert_dataset_loader.py` to parse CERT v4.2 CSV archives into `normalized_events`.
-- [ ] **Step 1.11:** Build multipart `/ingestion/upload` CSV/JSON endpoint with row-by-row validation and partial-failure logging.
-- [ ] **Step 1.12:** Build CRUD routes in `assets.py` and write `data/synthetic_asset_simulator.py`.
-- [ ] **Step 1.13:** Build frontend screens: `settings/connectors/page.tsx` (connector health and upload UI) and `assets/page.tsx` (asset tier management).
-- [ ] **Step 1.14:** Write unit tests in `test_auth.py`, `test_ingestion.py`, and `test_assets.py`.
+- [x] **Step 1.1:** Scaffold monorepo skeleton matching Section 1. Set up `requirements.txt` and `docker-compose.yml` (Postgres 15 with TimescaleDB and RabbitMQ 3).
+- [x] **Step 1.2:** Initialize Alembic. Create and run migration for `departments`, `users`, `raw_events`, and `asset_registry`.
+- [x] **Step 1.3:** Implement JWT creation, verification, and role dependencies (`analyst`, `manager`, `team_lead`, `hod`, `admin`) in `backend/app/core/security.py`.
+- [x] **Step 1.4:** Create Auth endpoints (`/login`, `/refresh`, `/me`) in `backend/app/api/v1/endpoints/auth.py`.
+- [x] **Step 1.5:** Configure RabbitMQ connection helpers in `backend/app/core/rabbitmq.py` (exchange: `log_events`, durable topic).
+- [x] **Step 1.6:** Implement webhook ingress routes in `ingestion.py` for VPN, GitLab, GDrive, Jira, and Slack. Write raw payloads directly to `raw_events` and dispatch to RabbitMQ.
+- [x] **Step 1.7:** Build `backend/app/workers/log_consumer.py` to dequeue raw messages, validate them against `schemas/event_schema.py`, and invoke normalization logic.
+- [x] **Step 1.8:** Create `asset_service.py` with hardcoded `TIER_SCORE_MAP`. Implement `enrich_event_with_tier()` to resolve $D$-score and asset tier (defaulting to Tier 3 on miss).
+- [x] **Step 1.9:** Convert `normalized_events` to a TimescaleDB hypertable partitioned by 7 days.
+- [x] **Step 1.10:** Build `backend/app/services/connectors/cert_dataset_loader.py` to parse CERT v4.2 CSV archives into `normalized_events`.
+- [x] **Step 1.11:** Build multipart `/ingestion/upload` CSV/JSON endpoint with row-by-row validation and partial-failure logging.
+- [x] **Step 1.12:** Build CRUD routes in `assets.py` and write `data/synthetic_asset_simulator.py`.
+- [x] **Step 1.13:** Build frontend screens: `settings/connectors/page.tsx` (connector health and upload UI) and `assets/page.tsx` (asset tier management).
+- [x] **Step 1.14:** Write unit tests in `test_auth.py`, `test_ingestion.py`, and `test_assets.py`.
 
 ---
 
 ### Sprint 2: Behavioral Baseline Engine (M2)
 
-- [ ] **Step 2.1:** Create Alembic migration for `user_baselines` with unique constraint on `user_id`.
-- [ ] **Step 2.2:** Implement `compute_baseline()` in `baseline_service.py` calculating mean and standard deviation for login hour, file count, and session duration using SQL windowing over a 14-day history.
-- [ ] **Step 2.3:** Implement `compute_deviation()` computing individual feature $Z$-scores and standardizing composite deviation into **Signal B** ($0.0 \le \text{Signal B} \le 1.0$).
-- [ ] **Step 2.4:** Build cold-start fallback logic for accounts with fewer than 14 days of logged activity.
-- [ ] **Step 2.5:** Implement `/api/v1/baseline/{user_id}` and `/api/v1/baseline/{user_id}/deviation`.
-- [ ] **Step 2.6:** Implement `/api/v1/baseline/{user_id}/reset`, ensuring every manual reset invokes Hamza's `audit_service.write_audit()`.
-- [ ] **Step 2.7:** Schedule `backend/app/workers/baseline_recompute_worker.py` to run nightly at 00:00 UTC via APScheduler.
-- [ ] **Step 2.8:** Write test suite in `test_baseline.py` verifying $Z$-score math, cold-start boundaries, and audit logging calls.
+- [x] **Step 2.1:** Create Alembic migration for `user_baselines` with unique constraint on `user_id`.
+- [x] **Step 2.2:** Implement `compute_baseline()` in `baseline_service.py` calculating mean and standard deviation for login hour, file count, and session duration using SQL windowing over a 14-day history.
+- [x] **Step 2.3:** Implement `compute_deviation()` computing individual feature $Z$-scores and standardizing composite deviation into **Signal B** ($0.0 \le \text{Signal B} \le 1.0$).
+- [x] **Step 2.4:** Build cold-start fallback logic for accounts with fewer than 14 days of logged activity.
+- [x] **Step 2.5:** Implement `/api/v1/baseline/{user_id}` and `/api/v1/baseline/{user_id}/deviation`.
+- [x] **Step 2.6:** Implement `/api/v1/baseline/{user_id}/reset`, ensuring every manual reset invokes Hamza's `audit_service.write_audit()`.
+- [x] **Step 2.7:** Schedule `backend/app/workers/baseline_recompute_worker.py` to run nightly at 00:00 UTC via APScheduler.
+- [x] **Step 2.8:** Write test suite in `test_baseline.py` verifying $Z$-score math, cold-start boundaries, and audit logging calls.
 
 ---
 
 ### Sprint 4: Departmental Risk Heatmap (M8)
 
-- [ ] **Step 4.1:** Write the departmental risk aggregation query joining `departments`, `users`, and `risk_scores` across a 24-hour window.
-- [ ] **Step 4.2:** Build `heatmap_service.py` with in-memory or Redis caching using a 60-second TTL.
-- [ ] **Step 4.3:** Implement `/api/v1/heatmap/departments`, `/api/v1/heatmap/departments/{department}/trend`, and `/api/v1/heatmap/refresh`.
-- [ ] **Step 4.4:** Build frontend page `frontend/app/heatmap/page.tsx` and chart component `RiskHeatmapGrid.tsx` using Recharts, mapping values to Green ($<40$), Yellow ($40\text{–}74$), and Red ($\ge 75$).
-- [ ] **Step 4.5:** Write integration tests in `test_heatmap.py`.
+- [x] **Step 4.1:** Write the departmental risk aggregation query joining `departments`, `users`, and `risk_scores` across a 24-hour window.
+- [x] **Step 4.2:** Build `heatmap_service.py` with in-memory or Redis caching using a 60-second TTL.
+- [x] **Step 4.3:** Implement `/api/v1/heatmap/departments`, `/api/v1/heatmap/departments/{department}/trend`, and `/api/v1/heatmap/refresh`.
+- [x] **Step 4.4:** Build frontend page `frontend/app/heatmap/page.tsx` and chart component `RiskHeatmapGrid.tsx` using Recharts, mapping values to Green ($<40$), Yellow ($40\text{–}74$), and Red ($\ge 75$).
+- [x] **Step 4.5:** Write integration tests in `test_heatmap.py`.
 
 ---
 
 ### Sprint 5: Electron Secure Storage Agent (M9 Desktop Watcher)
 
-- [ ] **Step 5.1:** Set up `electron-agent/` project directory with `package.json`, installing `electron`, `chokidar`, `form-data`, and `axios`.
-- [ ] **Step 5.2:** Implement `main.js` with an install-time user consent dialog explaining file monitoring scope.
-- [ ] **Step 5.3:** Build `watcher.js` configuring Chokidar on `~/Downloads`, `~/Desktop`, and `~/SharedDept` with write-finish debounce timers.
-- [ ] **Step 5.4:** Implement `uploader.js` streaming local file buffers via multipart HTTP POST to `/api/v1/storage/backup`.
-- [ ] **Step 5.5:** Coordinate end-to-end testing with Hamza Irshad: confirm that a file added to a watched directory uploads to S3 and creates an entry in `storage_backup_log`.
+- [x] **Step 5.1:** Set up `electron-agent/` project directory with `package.json`, installing `electron`, `chokidar`, `form-data`, and `axios`.
+- [x] **Step 5.2:** Implement `main.js` with an install-time user consent dialog explaining file monitoring scope.
+- [x] **Step 5.3:** Build `watcher.js` configuring Chokidar on `~/Downloads`, `~/Desktop`, and `~/SharedDept` with write-finish debounce timers.
+- [x] **Step 5.4:** Implement `uploader.js` streaming local file buffers via multipart HTTP POST to `/api/v1/storage/backup`.
+- [x] **Step 5.5:** Coordinate end-to-end testing with Hamza Irshad: confirm that a file added to a watched directory uploads to S3 and creates an entry in `storage_backup_log`.
 
 ---
 
@@ -793,9 +793,9 @@ This diagram highlights Kashif's components within the broader execution pipelin
 
 Before handing off any module or submitting a PR, Kashif must verify:
 
-1. [ ] **Contract Compliance:** Every documented endpoint returns the exact JSON schemas and status codes specified in this document.
-2. [ ] **Database Integrity:** Migrations apply cleanly downstream with `alembic upgrade head` and downgrade with `alembic downgrade -1`. TimescaleDB hypertables are verified with `SELECT * FROM timescaledb_information.hypertables;`.
-3. [ ] **Audit Interception:** All baseline resets trigger an immutable record in `audit_log` via `audit_service.write_audit()`.
-4. [ ] **Decoupling:** No webhooks write directly to downstream ML services; all flow cleanly through `raw_events` and RabbitMQ.
-5. [ ] **Test Coverage:** All Pytest suites in `tests/` pass with zero failures.
+1. [x] **Contract Compliance:** Every documented endpoint returns the exact JSON schemas and status codes specified in this document.
+2. [x] **Database Integrity:** Migrations apply cleanly downstream with `alembic upgrade head` and downgrade with `alembic downgrade -1`. TimescaleDB hypertables are verified with `SELECT * FROM timescaledb_information.hypertables;`.
+3. [x] **Audit Interception:** All baseline resets trigger an immutable record in `audit_log` via `audit_service.write_audit()`.
+4. [x] **Decoupling:** No webhooks write directly to downstream ML services; all flow cleanly through `raw_events` and RabbitMQ.
+5. [x] **Test Coverage:** All Pytest suites in `tests/` pass with zero failures.
 6. [ ] **UI Integration:** Frontend components consume live API endpoints without relying on mock data.
