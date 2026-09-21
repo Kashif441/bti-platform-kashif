@@ -1,4 +1,4 @@
-"""
+﻿"""
 app/services/risk_engine.py
 M4 & M4.2 Risk Engine — Signal Fusion, Sigmoid Transform, Display Score, Band Classification.
 

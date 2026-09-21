@@ -29,6 +29,7 @@ class User(Base):
     department_id = Column(Integer, ForeignKey("departments.id"), nullable=True)
     role          = Column(Enum(UserRole), default=UserRole.analyst, nullable=False)
     is_suspended  = Column(Boolean, default=False, nullable=False)
+    suspended_at = Column(DateTime, nullable=True)
     created_at    = Column(DateTime(timezone=True), server_default=func.now())
 
     department = relationship("Department", back_populates="users")

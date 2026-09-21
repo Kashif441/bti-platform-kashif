@@ -1,3 +1,5 @@
+﻿from app.api.v1.endpoints import users
+from app.api.v1.endpoints import alerts
 from fastapi import APIRouter
 from app.api.v1.endpoints import (
     auth, ingestion, assets, baseline,
@@ -5,7 +7,7 @@ from app.api.v1.endpoints import (
     alerts, audit, heatmap, hunt, storage
 )
 from app.api.v1.endpoints.anomaly import router as anomaly_router
-
+from app.api.v1.endpoints import storage
 
 
 api_router = APIRouter()
@@ -25,3 +27,8 @@ api_router.include_router(heatmap.router,    prefix="/heatmap",    tags=["M8 - H
 api_router.include_router(hunt.router,       prefix="/hunt",       tags=["M5.1 - Hunt"])
 api_router.include_router(storage.router,    prefix="/storage",    tags=["M9 - Storage"])
 api_router.include_router(anomaly_router)
+
+
+
+api_router.include_router(users.router, prefix='/users', tags=['Users'])
+

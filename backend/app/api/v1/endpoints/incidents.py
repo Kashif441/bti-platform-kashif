@@ -1,81 +1,86 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session
-from pydantic import BaseModel
+﻿from datetime import datetime
 from typing import Optional, List
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
 from app.core.database import get_db
-from app.services.incident_service import IncidentService
+from app.models.incident import IncidentCase
 
-router = APIRouter()
+router = APIRouter(tags=["Incidents"])
 
-class IncidentCreate(BaseModel):
-    case_number: str
-    user_id: str
-    risk_score: float
-    summary: str
-    severity: Optional[str] = None
 
-class IncidentStatusUpdate(BaseModel):
-    status: str
+class NoteRequest(BaseModel):
+    author: str
+    content: str
 
-class IncidentAssign(BaseModel):
-    assigned_to: str
 
-class IncidentResponse(BaseModel):
-    id: int
-    case_number: str
-    user_id: str
-    risk_score: float
-    severity: str
-    status: str
-    assigned_to: Optional[str]
-    summary: str
-    created_at: Optional[str]
-    updated_at: Optional[str]
+@router.get("/", response_model=List[dict])
+def list_incidents(db: Session = Depends(get_db)):
+    cases = db.query(IncidentCase).order_by(IncidentCase.created_at.desc()).all()
+    return [
+        {
+            "id": c.id,
+            "case_number": c.case_number,
+            "user_id": c.user_id,
+            "severity": c.severity,
+            "status": c.status,
+            "risk_score": c.risk_score,
+            "created_at": c.created_at,
+        }
+        for c in cases
+    ]
 
-    class Config:
-        from_attributes = True
 
-@router.post("/", response_model=IncidentResponse)
-def create_incident(data: IncidentCreate, db: Session = Depends(get_db)):
-    service = IncidentService(db)
-    incident = service.create_incident(**data.dict())
-    return incident
-
-@router.get("/", response_model=List[IncidentResponse])
-def list_incidents(
-    status: Optional[str] = Query(None),
-    severity: Optional[str] = Query(None),
-    assigned_to: Optional[str] = Query(None),
-    limit: int = Query(50, le=100),
-    offset: int = Query(0, ge=0),
+@router.post("/{incident_id}/notes", status_code=200)
+def add_incident_note(
+    incident_id: int,
+    payload: NoteRequest,
     db: Session = Depends(get_db),
 ):
-    service = IncidentService(db)
-    return service.list_incidents(status=status, severity=severity, assigned_to=assigned_to, limit=limit, offset=offset)
-
-@router.get("/{incident_id}", response_model=IncidentResponse)
-def get_incident(incident_id: int, db: Session = Depends(get_db)):
-    service = IncidentService(db)
-    incident = service.get_incident(incident_id)
+    incident = db.query(IncidentCase).filter(IncidentCase.id == incident_id).first()
     if not incident:
-        raise HTTPException(status_code=404, detail="Incident not found")
-    return incident
+        raise HTTPException(status_code=404, detail=f"Incident {incident_id} not found")
 
-@router.put("/{incident_id}/status", response_model=IncidentResponse)
-def update_status(incident_id: int, data: IncidentStatusUpdate, db: Session = Depends(get_db)):
-    service = IncidentService(db)
-    try:
-        incident = service.update_status(incident_id, data.status)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    if not incident:
-        raise HTTPException(status_code=404, detail="Incident not found")
-    return incident
+    timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")
+    note_line = f"\n[{timestamp}] {payload.author}: {payload.content}"
+    incident.summary = (incident.summary or "") + note_line
+    db.commit()
+    db.refresh(incident)
+    return {
+        "incident_id": incident_id,
+        "message": "Note appended successfully.",
+        "updated_summary": incident.summary,
+    }
 
-@router.put("/{incident_id}/assign", response_model=IncidentResponse)
-def assign_incident(incident_id: int, data: IncidentAssign, db: Session = Depends(get_db)):
-    service = IncidentService(db)
-    incident = service.assign_incident(incident_id, data.assigned_to)
+
+@router.get("/{incident_id}/export", response_class=PlainTextResponse)
+def export_incident(
+    incident_id: int,
+    db: Session = Depends(get_db),
+):
+    incident = db.query(IncidentCase).filter(IncidentCase.id == incident_id).first()
     if not incident:
-        raise HTTPException(status_code=404, detail="Incident not found")
-    return incident
+        raise HTTPException(status_code=404, detail=f"Incident {incident_id} not found")
+
+    report = f"""
+BTI INCIDENT CASE REPORT
+═══════════════════════════════════════════════════════
+Case Number  : {incident.case_number}
+User ID      : {incident.user_id}
+Severity     : {incident.severity}
+Status       : {incident.status}
+Assigned To  : {incident.assigned_to or "Unassigned"}
+Risk Score   : {incident.risk_score}
+Created At   : {incident.created_at}
+Updated At   : {incident.updated_at or "N/A"}
+───────────────────────────────────────────────────────
+SUMMARY / NOTES:
+{incident.summary or "No notes recorded."}
+═══════════════════════════════════════════════════════
+Generated by BTI Insider Threat Detection Platform
+Export Time  : {datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")}
+    """.strip()
+
+    return report

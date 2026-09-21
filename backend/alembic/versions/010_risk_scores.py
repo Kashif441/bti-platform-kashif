@@ -5,7 +5,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision      = "010"
-down_revision = "c2f1b809d6ae"    # ← set to your actual 009 revision ID
+down_revision = "009"
 branch_labels = None
 depends_on    = None
 
