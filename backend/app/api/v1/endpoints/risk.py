@@ -1,4 +1,4 @@
-﻿"""
+"""
 app/api/v1/endpoints/risk.py
 M4 & M4.2 Risk Score Computation Endpoint
 """
@@ -100,3 +100,103 @@ def get_risk_scores(user_id: str, limit: int = 50, db: Session = Depends(get_db)
     if not records:
         raise HTTPException(404, f"No risk scores found for user '{user_id}'")
     return records
+
+
+from app.models.audit import AuditLog
+from app.services.risk_engine import get_current_weights, set_current_weights
+from app.schemas.risk import RiskWeightsUpdate
+
+
+@router.get("/weights")
+def get_weights():
+    """Returns currently active risk fusion weights."""
+    return get_current_weights()
+
+
+@router.put("/weights")
+def update_weights(
+    weights: RiskWeightsUpdate,
+    db: Session = Depends(get_db)
+):
+    """
+    Admin: Update α, β, γ, δ weights.
+    Validation requires alpha + beta + gamma + delta == 1.0.
+    Writes change event to audit_log.
+    """
+    old_weights = get_current_weights()
+    new_weights = {
+        "alpha": weights.alpha,
+        "beta":  weights.beta,
+        "gamma": weights.gamma,
+        "delta": weights.delta
+    }
+
+    # Update in memory / service
+    set_current_weights(new_weights)
+
+    # Write audit log entry
+    audit_entry = AuditLog(
+        user_id=1,  # Admin user ID or token context
+        action="UPDATE_RISK_WEIGHTS",
+        entity_type="SYSTEM_CONFIG",
+        entity_id=1,
+        details={
+            "old_weights": old_weights,
+            "new_weights": new_weights
+        }
+    )
+    db.add(audit_entry)
+    db.commit()
+
+    return {
+        "status": "updated",
+        "sum_check": round(sum(new_weights.values()), 4),
+        "weights": new_weights
+    }
+
+
+@router.get("/scores/{user_id}/latest", response_model=RiskComputeResponse)
+def get_user_latest_risk(
+    user_id: str,
+    db: Session = Depends(get_db)
+):
+    """Returns the most recent risk score for a specific user."""
+    score = db.query(RiskScore)\
+        .filter(RiskScore.user_id == user_id)\
+        .order_by(RiskScore.computed_at.desc())\
+        .first()
+    if not score:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No risk scores recorded for user {user_id}"
+        )
+    return score
+
+
+@router.get("/scores/{user_id}/trend")
+def get_user_risk_trend(
+    user_id: str,
+    days: int = 7,
+    db: Session = Depends(get_db)
+):
+    """
+    Returns time-series data for UBA dashboard charts.
+    """
+    scores = db.query(RiskScore)\
+        .filter(RiskScore.user_id == user_id)\
+        .order_by(RiskScore.computed_at.asc())\
+        .limit(100)\
+        .all()
+
+    return {
+        "user_id": user_id,
+        "timeline": [
+            {
+                "timestamp": s.computed_at.isoformat(),
+                "display_score": s.display_score,
+                "raw_score_r": s.raw_score_r,
+                "risk_band": s.risk_band
+            }
+            for s in scores
+        ]
+    }

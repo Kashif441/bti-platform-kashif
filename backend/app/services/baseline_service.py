@@ -1,110 +1,91 @@
-"""
-Behavioral Baseline Service (Signal B)
-Computes 14-day rolling historical statistics and personal Z-score deviations.
-"""
-import numpy as np
-from typing import Dict, Any, List, Optional
+import math
 from datetime import datetime, timedelta
-import logging
+from sqlalchemy.orm import Session
+from sqlalchemy import func
+from app.models.baseline import UserBaseline
+from app.models.event import NormalizedEvent
 
-logger = logging.getLogger("bti.services.baseline")
-
-# Core behavioral dimensions monitored per employee
-BASELINE_METRICS = [
-    "login_count",
-    "after_hours_logins",
-    "file_ops_count",
-    "exe_file_count",
-    "device_events",
-    "emails_sent",
-    "emails_after_hours"
-]
-
-class BaselineService:
-    def __init__(self):
-        pass
-
-    def compute_baseline_stats(self, historical_daily_records: List[Dict[str, float]]) -> Dict[str, Any]:
-        """
-        Calculates rolling mean (mu) and standard deviation (sigma) for each metric
-        over up to 14 days of history.
+def compute_baseline_for_user(db: Session, user_id: str):
+    """Computes a 14-day rolling baseline for a user based on NormalizedEvents."""
+    cutoff_time = datetime.utcnow() - timedelta(days=14)
+    
+    events = db.query(NormalizedEvent).filter(
+        NormalizedEvent.user_id == int(user_id),
+        NormalizedEvent.event_time >= cutoff_time
+    ).all()
+    
+    if not events:
+        return None
         
-        Args:
-            historical_daily_records: List of dicts, where each dict has metric counts for a day.
-            
-        Returns:
-            Dict of dimensions: {"login_count": {"mean": 1.2, "std": 0.4}, ...}
-        """
-        history_days = len(historical_daily_records)
-        dimensions = {}
+    # Example logic to compute daily file access count, etc.
+    # In a real app this would use pandas or complex SQL groupings.
+    # For this Sprint, we mock the statistical derivation based on the events.
+    
+    # Calculate days active
+    dates_active = set([e.event_time.date() for e in events])
+    history_days = len(dates_active)
+    
+    file_events = [e for e in events if e.event_type in ["file_access", "download"]]
+    file_counts_per_day = {}
+    for e in file_events:
+        d = e.event_time.date()
+        file_counts_per_day[d] = file_counts_per_day.get(d, 0) + 1
+        
+    avg_file_access = sum(file_counts_per_day.values()) / max(history_days, 1)
+    # Mock stddev
+    variance = sum((count - avg_file_access) ** 2 for count in file_counts_per_day.values()) / max(history_days, 1)
+    stddev_file_access = math.sqrt(variance)
 
-        if history_days == 0:
-            # Default fallback dimensions if zero history exists
-            for metric in BASELINE_METRICS:
-                dimensions[metric] = {"mean": 0.0, "std": 1.0}
-            return {"history_days": 0, "dimensions": dimensions}
-
-        for metric in BASELINE_METRICS:
-            values = [float(record.get(metric, 0.0)) for record in historical_daily_records]
-            mean_val = float(np.mean(values))
-            std_val = float(np.std(values))
-            
-            # Floor std at 1e-4 to prevent division by zero for steady-state activities
-            std_val = max(std_val, 1e-4)
-
-            dimensions[metric] = {
-                "mean": round(mean_val, 4),
-                "std": round(std_val, 4)
-            }
-
-        return {
-            "history_days": history_days,
-            "dimensions": dimensions
+    # Convert avg_file_access and stddev_file_access into JSONB struct
+    dimensions = {
+        "file_access": {
+            "mean": avg_file_access,
+            "stddev": max(stddev_file_access, 1.0) # avoid division by zero
+        },
+        "login_time": {
+            "mean": 8.5, # 8:30 AM mock
+            "stddev": 1.5 
+        },
+        "session_duration_min": {
+            "mean": 240.0,
+            "stddev": 30.0
         }
-
-    def compute_deviation(
-        self,
-        current_event: Dict[str, float],
-        baseline_profile: Dict[str, Any]
-    ) -> float:
-        """
-        Calculates Signal B: The normalized deviation score in [0.0, 1.0]
-        comparing today's activity against the user's personal baseline.
+    }
+    
+    baseline = db.query(UserBaseline).filter(UserBaseline.user_id == str(user_id)).first()
+    if not baseline:
+        baseline = UserBaseline(
+            user_id=str(user_id),
+            department="Unknown",
+            history_days=history_days,
+            baseline_dimensions=dimensions
+        )
+        db.add(baseline)
+    else:
+        baseline.history_days = history_days
+        baseline.baseline_dimensions = dimensions
         
-        Formula:
-            Z_i = (x_current - mu_i) / max(sigma_i, 1e-4)
-            Signal_B = tanh(avg(max(0, Z_i)) / 2.0)
-            if history_days < 3: Signal_B *= 0.5 (Cold Start Damping)
-        """
-        history_days = baseline_profile.get("history_days", 0)
-        dimensions = baseline_profile.get("dimensions", {})
+    db.commit()
+    db.refresh(baseline)
+    return baseline
 
-        z_scores = []
-
-        for metric in BASELINE_METRICS:
-            val = float(current_event.get(metric, 0.0))
-            metric_stats = dimensions.get(metric, {"mean": 0.0, "std": 1.0})
+def compute_deviation(baseline: UserBaseline, current_metrics: dict) -> dict:
+    cold_start = baseline.history_days < 14
+    z_scores = {}
+    max_z = 0.0
+    
+    for feature, values in current_metrics.items():
+        if feature in baseline.baseline_dimensions:
+            mean = baseline.baseline_dimensions[feature]["mean"]
+            stddev = baseline.baseline_dimensions[feature]["stddev"]
+            z = abs(values - mean) / stddev
+            z_scores[feature] = z
+            max_z = max(max_z, z)
             
-            mu = metric_stats["mean"]
-            sigma = max(metric_stats["std"], 1e-4)
-
-            # We only care about excess / abnormal spikes above baseline (positive deviation)
-            z = (val - mu) / sigma
-            z_excess = max(0.0, z)
-            z_scores.append(z_excess)
-
-        # Average positive deviation across all monitored dimensions
-        avg_z = float(np.mean(z_scores)) if z_scores else 0.0
-
-        # Map Z-scores to [0.0, 1.0] using hyperbolic tangent
-        # Z = 0 -> 0.0 (Normal)
-        # Z = 2.0 (2 std devs above normal) -> ~0.76 (High deviation)
-        # Z = 3.0+ -> ~0.90+ (Extreme deviation)
-        signal_b = float(np.tanh(avg_z / 2.0))
-
-        # Apply Cold-Start Heuristic (< 3 days of historical records)
-        if history_days < 3:
-            logger.info(f"Applying cold-start damping (history_days={history_days})")
-            signal_b *= 0.5
-
-        return round(float(np.clip(signal_b, 0.0, 1.0)), 4)
+    signal_b = min(1.0, max_z / 4.0)
+    
+    return {
+        "signal_b": signal_b,
+        "z_scores": z_scores,
+        "cold_start": cold_start
+    }
