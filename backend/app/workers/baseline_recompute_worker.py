@@ -22,11 +22,36 @@ def run_nightly_recompute():
         db.close()
     print("Nightly baseline recomputation completed.")
 
+from app.services.alert_escalation_worker import check_and_escalate_alerts
+
+from app.services.auto_suspension_worker import check_and_apply_auto_suspensions
+
 def start_scheduler():
     scheduler = BackgroundScheduler()
     # Schedule to run at 00:00 UTC daily
     trigger = CronTrigger(hour=0, minute=0, timezone='UTC')
     scheduler.add_job(run_nightly_recompute, trigger=trigger)
+    
+    # Alert SLA escalation job (every 60s)
+    scheduler.add_job(
+        check_and_escalate_alerts,
+        trigger="interval",
+        seconds=60,
+        id="alert_sla_escalation",
+        replace_existing=True,
+    )
+    
+    # Auto-suspension checker for CRITICAL incidents past SLA
+    scheduler.add_job(
+        check_and_apply_auto_suspensions,
+        trigger="interval",
+        seconds=60,
+        id="auto_suspension_checker",
+        replace_existing=True,
+    )
+    
+    print("[Scheduler] Alert SLA escalation and Auto-suspension jobs registered (every 60s).")
+    
     scheduler.start()
     
     try:

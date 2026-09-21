@@ -23,3 +23,8 @@ body { font-family: 'Inter', sans-serif; background: var(--bg-900); color: var(-
 .layout { display: flex; min-height: 100vh; }
 .main-content { margin-left: var(--sidebar-width); flex: 1; padding: 2rem; }
 @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+@keyframes shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}

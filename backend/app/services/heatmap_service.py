@@ -9,56 +9,44 @@ heatmap_cache = {
 }
 CACHE_TTL_SECONDS = 60
 
-def aggregate_by_department(db: Session, force_refresh: bool = False):
-    global heatmap_cache
-    
-    if not force_refresh and heatmap_cache["data"] and heatmap_cache["timestamp"]:
-        if (datetime.utcnow() - heatmap_cache["timestamp"]).total_seconds() < CACHE_TTL_SECONDS:
-            return heatmap_cache["data"]
+def aggregate_by_department(db: Session, days: int = 7) -> List[Dict[str, Any]]:
+    """
+    Compute department-level average risk score for the last N days.
 
-    # Raw SQL as per spec
-    query = text("""
-        SELECT 
-            d.name AS department,
-            ROUND(AVG(r.raw_score_r)::numeric, 2) AS avg_risk_score,
-            COUNT(DISTINCT u.id) AS total_users,
-            COUNT(DISTINCT CASE WHEN r.raw_score_r >= 75 THEN u.id END) AS high_risk_users
+    Joins risk_scores → users (via user_id) → departments.
+    Returns list of {department, avg_risk, max_risk, user_count, high_count}.
+
+    Requires:
+        - risk_scores table (migration 010)
+        - users table with department_id column (migration 001)
+        - departments table (migration 001)
+    """
+    sql = text("""
+        SELECT
+            d.name                              AS department,
+            ROUND(AVG(r.raw_score_r)::numeric, 4)  AS avg_risk,
+            ROUND(MAX(r.raw_score_r)::numeric, 4)  AS max_risk,
+            COUNT(DISTINCT r.user_id)           AS user_count,
+            COUNT(CASE WHEN r.risk_band IN ('HIGH', 'CRITICAL') THEN 1 END)
+                                                AS high_count
         FROM risk_scores r
-        JOIN users u ON r.user_id = cast(u.id as varchar)
-        JOIN departments d ON u.department_id = d.id
-        WHERE r.timestamp >= NOW() - INTERVAL '24 hours'
-        GROUP BY d.name;
+        JOIN users u        ON u.id = r.user_id
+        JOIN departments d  ON d.id = u.department_id
+        WHERE r.computed_at >= NOW() - INTERVAL ':days days'
+        GROUP BY d.name
+        ORDER BY avg_risk DESC
     """)
-    
-    try:
-        result = db.execute(query).fetchall()
-        
-        departments_data = []
-        for row in result:
-            score = float(row.avg_risk_score) if row.avg_risk_score else 0.0
-            
-            status = "low"
-            if score >= 75:
-                status = "critical"
-            elif score >= 40:
-                status = "moderate"
-                
-            departments_data.append({
-                "department": row.department,
-                "avg_risk_score": score,
-                "total_users": row.total_users,
-                "high_risk_users": row.high_risk_users,
-                "status": status
-            })
-            
-        heatmap_cache["data"] = departments_data
-        heatmap_cache["timestamp"] = datetime.utcnow()
-        
-        return departments_data
-    except Exception as e:
-        # Fallback empty data if tables don't exist yet (e.g. Moueed hasn't run his migrations)
-        print(f"Error querying heatmap data (likely missing risk_scores table): {e}")
-        return []
+    rows = db.execute(sql, {"days": days}).fetchall()
+    return [
+        {
+            "department":  row.department,
+            "avg_risk":    float(row.avg_risk),
+            "max_risk":    float(row.max_risk),
+            "user_count":  row.user_count,
+            "high_count":  row.high_count,
+        }
+        for row in rows
+    ]
 
 def get_department_trend(db: Session, department_name: str, date_from: str, date_to: str):
     # Mocked trend data based on spec, since we don't have historical aggregation set up

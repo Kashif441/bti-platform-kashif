@@ -1,115 +1,58 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock, Mail, ShieldAlert, LogIn } from 'lucide-react';
 import api from '../api/client';
-import { setToken } from '../utils/auth';
-import './Login.css';
 
 export default function Login() {
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError]       = useState('');
+  const [loading, setLoading]   = useState(false);
   const navigate = useNavigate();
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
-
+  const handleSubmit = async (e) => {
+    e.preventDefault(); setLoading(true); setError('');
     try {
-      // FastAPI OAuth2PasswordRequestForm expects form-data
-      const formData = new URLSearchParams();
-      formData.append('username', email);
-      formData.append('password', password);
-
-      const response = await api.post('/auth/login', formData, {
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-      });
-
-      if (response.data && response.data.access_token) {
-        setToken(response.data.access_token);
-        navigate('/dashboard');
-      } else {
-        setError('Unexpected response from server.');
-      }
-    } catch (err) {
-      if (err.response && err.response.data && err.response.data.detail) {
-        setError(err.response.data.detail);
-      } else {
-        setError('Connection failed. Please check your network.');
-      }
-    } finally {
-      setLoading(false);
-    }
+      const payload = { email: username, password: password };
+      const res = await api.post('/auth/login', payload);
+      localStorage.setItem('bti_token', res.data.access_token);
+      navigate('/dashboard');
+    } catch { setError('Invalid credentials. Please try again.'); }
+    finally { setLoading(false); }
   };
 
   return (
-    <div className="login-container">
-      <div className="login-glass-card">
-        <div className="login-header">
-          <div className="login-icon-wrapper">
-            <ShieldAlert size={28} strokeWidth={2} />
-          </div>
-          <h2 className="login-title">BTI Platform</h2>
-          <p className="login-subtitle">Sign in to access your security intelligence</p>
-        </div>
-
+    <div style={{ display:'flex',alignItems:'center',justifyContent:'center',minHeight:'100vh' }}>
+      <div className="card" style={{ width:'400px' }}>
+        <h1 style={{ fontSize:'24px',fontWeight:800,textAlign:'center',marginBottom:'8px' }}>
+          🛡 BTI Platform
+        </h1>
+        <p style={{ color:'#94a3b8',textAlign:'center',marginBottom:'2rem',fontSize:'13px' }}>
+          Behavioral Threat Intelligence — Analyst Login
+        </p>
         {error && (
-          <div className="error-message" style={{ marginBottom: '1.5rem' }}>
-            <ShieldAlert size={18} />
-            <span>{error}</span>
+          <div style={{ background:'rgba(239,68,68,0.1)',border:'1px solid rgba(239,68,68,0.3)',
+            color:'#ef4444',padding:'10px 14px',borderRadius:'8px',fontSize:'13px',marginBottom:'1rem' }}>
+            {error}
           </div>
         )}
-
-        <form className="login-form" onSubmit={handleLogin}>
-          <div className="input-group">
-            <label className="input-label" htmlFor="email">Email Address</label>
-            <div className="input-wrapper">
-              <Mail className="input-icon" size={18} />
-              <input
-                id="email"
-                type="email"
-                className="login-input"
-                placeholder="analyst@acme.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoComplete="email"
-                disabled={loading}
-              />
-            </div>
+        <form onSubmit={handleSubmit}>
+          <div style={{ marginBottom:'1rem' }}>
+            <label style={{ fontSize:'13px',color:'#94a3b8',display:'block',marginBottom:'6px' }}>Username</label>
+            <input type="text" value={username} onChange={e=>setUsername(e.target.value)}
+              placeholder="analyst@bti.local"
+              style={{ width:'100%',padding:'10px 12px',background:'#1e293b',border:'1px solid #334155',
+                borderRadius:'8px',color:'#f1f5f9',fontSize:'14px',outline:'none' }} />
           </div>
-
-          <div className="input-group">
-            <label className="input-label" htmlFor="password">Password</label>
-            <div className="input-wrapper">
-              <Lock className="input-icon" size={18} />
-              <input
-                id="password"
-                type="password"
-                className="login-input"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                autoComplete="current-password"
-                disabled={loading}
-              />
-            </div>
+          <div style={{ marginBottom:'1.5rem' }}>
+            <label style={{ fontSize:'13px',color:'#94a3b8',display:'block',marginBottom:'6px' }}>Password</label>
+            <input type="password" value={password} onChange={e=>setPassword(e.target.value)}
+              placeholder="••••••••"
+              style={{ width:'100%',padding:'10px 12px',background:'#1e293b',border:'1px solid #334155',
+                borderRadius:'8px',color:'#f1f5f9',fontSize:'14px',outline:'none' }} />
           </div>
-
-          <button type="submit" className="login-button" disabled={loading}>
-            {loading ? (
-              <span className="spinner" />
-            ) : (
-              <>
-                Sign In
-                <LogIn size={18} style={{ display: 'inline', marginLeft: '8px', verticalAlign: 'text-bottom' }} />
-              </>
-            )}
+          <button type="submit" className="btn btn-primary"
+            style={{ width:'100%',padding:'12px',fontSize:'14px' }} disabled={loading}>
+            {loading ? 'Authenticating...' : 'Sign In →'}
           </button>
         </form>
       </div>
