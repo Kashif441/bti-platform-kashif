@@ -4,14 +4,6 @@ import Sidebar from '../components/layout/Sidebar';
 
 const ENTITY_TYPES = ['ALL', 'user', 'incident', 'risk_score', 'alert', 'storage'];
 
-const MOCK_AUDIT_LOGS = [
-  { id: 11, actor: 'zara_ahmed', action: 'EVENT_PIPELINE_PROCESSED', entity_type: 'risk_score', entity_id: 7, created_at: new Date().toISOString() },
-  { id: 10, actor: 'TEST_USER_HAMZA', action: 'FILE_BACKUP_STORED', entity_type: 'storage', entity_id: 1, created_at: new Date(Date.now() - 3600000).toISOString() },
-  { id: 9, actor: 'KASHIF_USER_TEST_CRITICAL', action: 'EVENT_PIPELINE_PROCESSED', entity_type: 'risk_score', entity_id: 6, created_at: new Date(Date.now() - 7200000).toISOString() },
-  { id: 8, actor: 'analyst@bti.local', action: 'INCIDENT_STATUS_UPDATED', entity_type: 'incident', entity_id: 1, created_at: new Date(Date.now() - 10800000).toISOString() },
-  { id: 7, actor: 'analyst@bti.local', action: 'ANOMALY_FEEDBACK_RECORDED', entity_type: 'feedback', entity_id: 101, created_at: new Date(Date.now() - 14400000).toISOString() }
-];
-
 export default function Audit() {
   const [logs, setLogs]             = useState([]);
   const [actor, setActor]           = useState('');
@@ -29,13 +21,13 @@ export default function Audit() {
     setLoading(true);
     api.get(`/audit?${params.toString()}`)
       .then(r => {
-        if (Array.isArray(r.data) && r.data.length > 0) {
+        if (Array.isArray(r.data)) {
           setLogs(r.data);
         } else {
-          setLogs(MOCK_AUDIT_LOGS);
+          setLogs([]);
         }
       })
-      .catch(() => setLogs(MOCK_AUDIT_LOGS))
+      .catch(() => setLogs([]))
       .finally(() => setLoading(false));
   };
 

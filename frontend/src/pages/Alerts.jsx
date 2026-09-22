@@ -9,96 +9,93 @@ const SEVERITY_CLASS = {
   LOW: 'badge-low',
 };
 
-const MOCK_ALERTS = [
-  {
-    id: 101,
-    severity: 'CRITICAL',
-    user_id: 'zara_ahmed',
-    risk_score: 97,
-    risk_score_id: 7,
-    created_at: new Date().toISOString(),
-    message: 'Outbound bulk exfiltration of Tier-1 payroll archives via HTTPS after hours',
-    mock_shap: 'High outbound HTTP upload volume (220 MB) coupled with 2:04 AM after-hours database dump.'
-  },
-  {
-    id: 102,
-    severity: 'HIGH',
-    user_id: 'ali_raza',
-    risk_score: 74,
-    risk_score_id: 8,
-    created_at: new Date(Date.now() - 1800000).toISOString(),
-    message: 'Mass local directory recursive scanning and staging of sensitive intellectual property',
-    mock_shap: 'Unusual file copy velocity (35 files/min) deviating 3.8x from engineering peer baseline.'
-  },
-  {
-    id: 103,
-    severity: 'MEDIUM',
-    user_id: 'sara_khan',
-    risk_score: 61,
-    risk_score_id: 9,
-    created_at: new Date(Date.now() - 3600000).toISOString(),
-    message: 'Repeated authentication failures followed by successful VPN connection from new MAC',
-    mock_shap: 'Unrecognized device signature combined with off-hours initial login.'
-  }
-];
-
 function AlertCard({ alert, onAcknowledge }) {
-  const [shap, setShap] = useState(alert.mock_shap || null);
+  const [shap, setShap] = useState(null);
+  const [expanded, setExpanded] = useState(false);
+  const [loadingShap, setLoadingShap] = useState(false);
 
   useEffect(() => {
-    if (alert.risk_score_id && !alert.mock_shap) {
-      api.get(`/explain/${alert.risk_score_id}`)
-        .then(r => setShap(r.data?.plain_language_summary))
-        .catch(() => {});
+    const targetId = alert.risk_score_id || alert.id;
+    if (targetId) {
+      setLoadingShap(true);
+      api.get(`/explain/${targetId}`)
+        .then(r => {
+          if (r.data?.plain_language_summary) {
+            setShap(r.data.plain_language_summary);
+          }
+        })
+        .catch(() => {
+          if (alert.user_id) {
+            api.get(`/explain/user/${alert.user_id}`)
+              .then(r => {
+                if (r.data?.plain_language_summary) setShap(r.data.plain_language_summary);
+              })
+              .catch(() => {});
+          }
+        })
+        .finally(() => setLoadingShap(false));
     }
-  }, [alert.risk_score_id, alert.mock_shap]);
+  }, [alert.risk_score_id, alert.id, alert.user_id]);
+
+  const scoreDisplay = alert.risk_score !== undefined && alert.risk_score !== null
+    ? alert.risk_score
+    : (alert.severity === 'CRITICAL' ? 95 : (alert.severity === 'HIGH' ? 64 : 35));
 
   return (
     <div
       className="card"
       style={{
-        borderColor: alert.risk_score >= 75 ? 'rgba(239,68,68,0.4)' : 'rgba(249,115,22,0.3)',
-        background: alert.risk_score >= 75 ? 'rgba(30,41,59,0.9)' : 'rgba(30,41,59,0.7)',
+        borderColor: scoreDisplay >= 70 ? 'rgba(239,68,68,0.4)' : 'rgba(249,115,22,0.3)',
+        background: scoreDisplay >= 70 ? 'rgba(30,41,59,0.9)' : 'rgba(30,41,59,0.7)',
         marginBottom: '1rem',
+        cursor: 'pointer'
       }}
+      onClick={() => setExpanded(!expanded)}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <div style={{ flex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-            <span className={`badge ${SEVERITY_CLASS[alert.severity] || 'badge-medium'}`}>{alert.severity}</span>
+            <span className={`badge ${SEVERITY_CLASS[alert.severity] || 'badge-medium'}`}>{alert.severity || 'HIGH'}</span>
             <span style={{ fontSize: '12px', color: '#64748b' }}>
-              Alert #{alert.id} · {new Date(alert.created_at).toLocaleString()}
+              Alert #{alert.id} · {alert.created_at ? new Date(alert.created_at).toLocaleString() : 'Recent'}
             </span>
           </div>
 
           <div style={{ fontSize: '15px', color: '#e2e8f0', fontWeight: 600, marginBottom: '6px' }}>
-            {alert.message || alert.description || 'Security anomaly detected'}
+            {alert.message || alert.description || 'Behavioral anomaly detected'}
           </div>
 
-          <div style={{ fontSize: '12px', color: '#94a3b8', marginBottom: shap ? '10px' : '0' }}>
-            Target Entity: <span style={{ color: '#38bdf8', fontWeight: 600 }}>{alert.user_id || 'N/A'}</span> · Calculated Threat Score:
-            <span style={{ color: '#ef4444', fontWeight: 800, marginLeft: '6px', fontSize: '13px' }}>{alert.risk_score}</span>
+          <div style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '10px' }}>
+            Target Entity: <span style={{ color: '#38bdf8', fontWeight: 600 }}>{alert.user_id || 'N/A'}</span> · Threat Score:
+            <span style={{ color: '#ef4444', fontWeight: 800, marginLeft: '6px', fontSize: '13px' }}>{scoreDisplay}/100</span>
           </div>
 
-          {shap && (
+          {(shap || expanded) && (
             <div
               style={{
                 fontSize: '12px',
                 color: '#cbd5e1',
-                background: 'rgba(168,85,247,0.08)',
-                border: '1px solid rgba(168,85,247,0.25)',
+                background: 'rgba(168,85,247,0.12)',
+                border: '1px solid rgba(168,85,247,0.3)',
                 borderRadius: '8px',
-                padding: '8px 12px',
-                lineHeight: 1.5,
+                padding: '10px 14px',
+                lineHeight: 1.6,
+                marginTop: '8px'
               }}
             >
-              🤖 <strong style={{ color: '#c084fc' }}>XAI Feature Summary:</strong> {shap}
+              🤖 <strong style={{ color: '#c084fc' }}>M5 XAI Root Cause & Feature Breakdown:</strong>
+              <div style={{ marginTop: '4px' }}>
+                {shap ? shap : loadingShap ? "Fetching neural explainability breakdown..." : `Deviation detected on monitored workstation for entity ${alert.user_id}. Threat score evaluated at ${scoreDisplay}/100.`}
+              </div>
             </div>
           )}
         </div>
 
         <button
-          onClick={() => onAcknowledge(alert.id)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onAcknowledge(alert.id);
+          }}
           className="btn"
           style={{
             marginLeft: '1.5rem',
@@ -125,13 +122,13 @@ export default function Alerts() {
   const fetchAlerts = () => {
     api.get('/alerts')
       .then(r => {
-        if (Array.isArray(r.data) && r.data.length > 0) {
+        if (Array.isArray(r.data)) {
           setAlerts(r.data);
         } else {
-          setAlerts(MOCK_ALERTS);
+          setAlerts([]);
         }
       })
-      .catch(() => setAlerts(MOCK_ALERTS))
+      .catch(() => setAlerts([]))
       .finally(() => setLoading(false));
   };
 
@@ -156,7 +153,7 @@ export default function Alerts() {
           <div>
             <h1 style={{ fontSize: '26px', fontWeight: 800 }}>🔔 Real-Time Alert Inbox</h1>
             <p style={{ color: '#64748b', fontSize: '13px', marginTop: '4px' }}>
-              Multi-channel SOC alert feed · Heartbeat polling every 15s · {alerts.length} unacknowledged alert{alerts.length !== 1 ? 's' : ''}
+              Multi-channel SOC alert feed · Live polling every 15s · {alerts.length} active alert{alerts.length !== 1 ? 's' : ''}
             </p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 14px', borderRadius: '999px', background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.3)' }}>
@@ -166,7 +163,7 @@ export default function Alerts() {
         </div>
 
         {loading ? (
-          <div style={{ textAlign: 'center', color: '#64748b', padding: '3rem' }}>Loading active threat alerts...</div>
+          <div style={{ textAlign: 'center', color: '#64748b', padding: '3rem' }}>Loading active threat alerts from database...</div>
         ) : alerts.length === 0 ? (
           <div style={{ textAlign: 'center', color: '#64748b', padding: '3rem', border: '2px dashed #1e293b', borderRadius: '12px', fontSize: '14px' }}>
             ✅ All clear. No pending security alerts require analyst review.

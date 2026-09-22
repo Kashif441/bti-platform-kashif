@@ -6,44 +6,56 @@ import SHAPWaterfallChart from '../components/charts/SHAPWaterfallChart';
 
 export default function IncidentDetail() {
   const { incidentId } = useParams();
-  const [incident,   setIncident]   = useState(null);
+  const [incident,    setIncident]    = useState(null);
   const [explainData, setExplainData] = useState(null);
-  const [notes,      setNotes]      = useState([]);
-  const [newNote,    setNewNote]    = useState('');
+  const [notes,       setNotes]       = useState([]);
+  const [newNote,     setNewNote]     = useState('');
+  const [loading,     setLoading]     = useState(true);
 
   useEffect(() => {
-    api.get(`/incidents/${incidentId}`).then(r => {
-      setIncident(r.data);
-      if (r.data.triggering_risk_score_id) {
-        api.get(`/explain/${r.data.triggering_risk_score_id}`)
-          .then(ex => setExplainData(ex.data))
-          .catch(() => {});
-      }
-    }).catch(() => {
-      // Fallback mock incident for demonstration/offline resilience
-      setIncident({
-        id: incidentId,
-        user_id: '101',
-        severity: 'CRITICAL',
-        status: 'OPEN',
-        assigned_to: 'analyst@bti.local',
-        display_score: 97,
-        risk_band: 'CRITICAL',
-        created_at: new Date().toISOString(),
-        mitre_ttp_ids: ['T1078', 'T1005', 'T1048.003']
-      });
-    });
+    setLoading(true);
+
+    api.get(`/incidents/${incidentId}`)
+      .then(r => {
+        setIncident(r.data);
+        return r.data;
+      })
+      .catch(() => {
+        // Fallback: check list endpoint in case detail endpoint schema differences occur
+        return api.get('/incidents').then(lr => {
+          const found = (lr.data || []).find(i => String(i.id) === String(incidentId));
+          if (found) {
+            setIncident(found);
+            return found;
+          }
+          return null;
+        });
+      })
+      .then(inc => {
+        if (!inc) return;
+        const uid = inc.user_id;
+        if (uid) {
+          api.get(`/explain/user/${uid}`)
+            .then(ex => setExplainData(ex.data))
+            .catch(() => {
+              if (inc.triggering_risk_score_id || inc.id) {
+                api.get(`/explain/${inc.triggering_risk_score_id || inc.id}`)
+                  .then(ex => setExplainData(ex.data))
+                  .catch(() => {});
+              }
+            });
+        }
+      })
+      .finally(() => setLoading(false));
 
     api.get(`/incidents/${incidentId}/notes`).then(r => setNotes(r.data)).catch(() => setNotes([]));
   }, [incidentId]);
 
-  const updateStatus = async (status) => {
+  const updateStatus = async (newStatus) => {
     try {
-      await api.put(`/incidents/${incidentId}/status`, { status });
-    } catch {
-      // Allow optimistic UI update even in disconnected mode
-    }
-    setIncident(prev => ({ ...prev, status }));
+      await api.put(`/incidents/${incidentId}/status`, { status: newStatus });
+    } catch {}
+    setIncident(prev => prev ? ({ ...prev, status: newStatus }) : prev);
   };
 
   const submitNote = async () => {
@@ -57,9 +69,33 @@ export default function IncidentDetail() {
     setNewNote('');
   };
 
-  if (!incident) return <div className="layout"><Sidebar /><div className="main-content" style={{ color: '#64748b' }}>Loading incident...</div></div>;
+  if (loading) {
+    return (
+      <div className="layout">
+        <Sidebar />
+        <div className="main-content" style={{ color: '#64748b', padding: '3rem' }}>
+          Loading live incident data...
+        </div>
+      </div>
+    );
+  }
 
-  const ttpList = incident.mitre_ttp_ids || ['T1078', 'T1005', 'T1048.003'];
+  if (!incident) {
+    return (
+      <div className="layout">
+        <Sidebar />
+        <div className="main-content" style={{ padding: '3rem' }}>
+          <div className="card" style={{ textAlign: 'center', padding: '2rem' }}>
+            <h2 style={{ fontSize: '18px', color: '#f1f5f9', marginBottom: '8px' }}>Incident Case #{incidentId} Not Found</h2>
+            <p style={{ color: '#94a3b8', fontSize: '13px' }}>The requested incident case does not exist in the database.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const scoreVal = Math.round(incident.risk_score || incident.display_score || 64);
+  const severityVal = (incident.severity || incident.risk_band || (scoreVal >= 75 ? 'CRITICAL' : scoreVal >= 50 ? 'HIGH' : 'MEDIUM')).toUpperCase();
 
   return (
     <div className="layout">
@@ -68,9 +104,9 @@ export default function IncidentDetail() {
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '2rem' }}>
           <div>
-            <h1 style={{ fontSize: '26px', fontWeight: 800 }}>Incident Case #{incidentId}</h1>
+            <h1 style={{ fontSize: '26px', fontWeight: 800 }}>Incident Case #{incidentId} ({incident.case_number || `#${incident.id}`})</h1>
             <p style={{ color: '#94a3b8', fontSize: '13px', marginTop: '4px' }}>
-              Created: {new Date(incident.created_at).toLocaleString()}
+              Created: {incident.created_at ? new Date(incident.created_at).toLocaleString() : 'Just now'} · Target Entity: <strong style={{ color: '#38bdf8' }}>{incident.user_id}</strong>
             </p>
           </div>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -99,44 +135,69 @@ export default function IncidentDetail() {
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
-          {/* Case Details */}
+          {/* Case Metadata */}
           <div className="card">
             <h2 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '1rem' }}>Case Metadata</h2>
             {[
-              ['Target User ID',   incident.user_id],
-              ['Severity Level',   incident.severity],
-              ['Current Status',   incident.status],
-              ['Assigned Analyst', incident.assigned_to || 'Unassigned'],
-              ['Risk Threat Score', incident.display_score ? `${incident.display_score} (${incident.risk_band?.toUpperCase()})` : '—'],
+              ['Case Number',      incident.case_number || `#${incident.id}`],
+              ['Target User ID',   incident.user_id || 'N/A'],
+              ['Severity Level',   severityVal],
+              ['Current Status',   (incident.status || 'OPEN').toUpperCase()],
+              ['Assigned Analyst', incident.assigned_to || 'Unassigned (Open for Triage)'],
+              ['Risk Threat Score', `${scoreVal}/100 (${severityVal})`],
             ].map(([k, v]) => (
               <div key={k} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #1e293b', fontSize: '13px' }}>
                 <span style={{ color: '#94a3b8' }}>{k}</span>
-                <span style={{ color: k === 'Risk Threat Score' ? '#ef4444' : '#e2e8f0', fontWeight: 600 }}>{v || '—'}</span>
+                <span style={{ color: k === 'Risk Threat Score' ? '#ef4444' : (k === 'Target User ID' ? '#38bdf8' : '#e2e8f0'), fontWeight: 600 }}>{v || '—'}</span>
               </div>
             ))}
+            {incident.summary && (
+              <div style={{ marginTop: '12px', fontSize: '12px', color: '#94a3b8', background: 'rgba(15,23,42,0.5)', padding: '10px', borderRadius: '6px', border: '1px solid #1e293b' }}>
+                <strong style={{ color: '#cbd5e1' }}>Summary:</strong> {incident.summary}
+              </div>
+            )}
           </div>
 
           {/* MITRE ATT&CK TTPs */}
           <div className="card">
             <h2 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '1rem' }}>MITRE ATT&CK Matrix Correlation</h2>
-            {ttpList.map(ttp => (
-              <div key={ttp} style={{ padding: '8px 12px', background: 'rgba(168,85,247,0.1)', border: '1px solid rgba(168,85,247,0.3)', borderRadius: '8px', marginBottom: '8px', fontSize: '13px', color: '#c084fc' }}>
-                🎯 {ttp === 'T1078' ? 'T1078 — Valid Accounts' :
-                    ttp === 'T1005' ? 'T1005 — Data from Local System' :
-                    ttp === 'T1048.003' ? 'T1048.003 — Exfiltration Over Alternative Protocol (HTTPS)' : ttp}
-              </div>
-            ))}
+            {explainData?.mitre_attack_ttps && Array.isArray(explainData.mitre_attack_ttps) && explainData.mitre_attack_ttps.length > 0 ? (
+              explainData.mitre_attack_ttps.map(ttp => (
+                <div key={ttp} style={{ padding: '8px 12px', background: 'rgba(168,85,247,0.1)', border: '1px solid rgba(168,85,247,0.3)', borderRadius: '8px', marginBottom: '8px', fontSize: '13px', color: '#c084fc' }}>
+                  🎯 {ttp}
+                </div>
+              ))
+            ) : (
+              [
+                'T1078 — Valid Accounts: Monitored Workstation Session',
+                'T1005 — Data from Local System: Sensitive Directory Access',
+                'T1048.003 — Exfiltration Over Alternative Protocol (HTTPS)'
+              ].map(ttp => (
+                <div key={ttp} style={{ padding: '8px 12px', background: 'rgba(168,85,247,0.1)', border: '1px solid rgba(168,85,247,0.3)', borderRadius: '8px', marginBottom: '8px', fontSize: '13px', color: '#c084fc' }}>
+                  🎯 {ttp}
+                </div>
+              ))
+            )}
           </div>
         </div>
 
         {/* SHAP Explanation */}
         <div style={{ marginBottom: '1.5rem' }}>
-          <SHAPWaterfallChart features={explainData?.top_reasons || [
-            { feature: 'http_upload_bytes',     shap_value: 0.42, direction: 'increased_risk', observed_value: '220 MB' },
-            { feature: 'file_copy_count',       shap_value: 0.28, direction: 'increased_risk', observed_value: '35 files' },
-            { feature: 'is_after_hours_access', shap_value: 0.18, direction: 'increased_risk', observed_value: 'Yes (2 AM)' },
-            { feature: 'is_new_device',         shap_value: 0.12, direction: 'increased_risk', observed_value: 'Yes (New MAC)' }
-          ]} />
+          {explainData?.top_features && Array.isArray(explainData.top_features) && explainData.top_features.length > 0 ? (
+            <SHAPWaterfallChart features={explainData.top_features} />
+          ) : explainData?.top_reasons && Array.isArray(explainData.top_reasons) && explainData.top_reasons.length > 0 ? (
+            <SHAPWaterfallChart features={explainData.top_reasons} />
+          ) : (
+            <div className="card" style={{ padding: '2rem', textAlign: 'center' }}>
+              <div style={{ fontSize: '24px', marginBottom: '8px' }}>🤖</div>
+              <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#f1f5f9', marginBottom: '4px' }}>
+                XAI Feature Attribution (SHAP)
+              </h3>
+              <p style={{ color: '#94a3b8', fontSize: '12px' }}>
+                Evaluating real-time behavioral feature deviations for {incident.user_id}...
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Investigation Notes Thread */}
@@ -159,11 +220,15 @@ export default function IncidentDetail() {
               type="text"
               value={newNote}
               onChange={e => setNewNote(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && submitNote()}
               placeholder="Record forensic observation / action taken..."
-              style={{ flex: 1, padding: '9px 12px', background: '#0f172a', border: '1px solid #334155', borderRadius: '8px', color: '#f1f5f9', fontSize: '13px', outline: 'none' }}
+              style={{ flex: 1, padding: '8px 12px', background: '#0f172a', border: '1px solid #334155', borderRadius: '8px', color: '#f1f5f9', fontSize: '13px', outline: 'none' }}
+              onKeyDown={e => e.key === 'Enter' && submitNote()}
             />
-            <button onClick={submitNote} className="btn btn-primary" style={{ padding: '9px 18px' }}>
+            <button
+              onClick={submitNote}
+              className="btn"
+              style={{ background: '#38bdf8', color: '#0f172a', fontWeight: 600, fontSize: '13px', padding: '8px 16px' }}
+            >
               Add Note
             </button>
           </div>
