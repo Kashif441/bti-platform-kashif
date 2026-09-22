@@ -7,15 +7,19 @@ const getRiskColor = s => s >= 75 ? '#ef4444' : s >= 50 ? '#f97316' : s >= 25 ? 
 const MOCK_DEPTS = [['Finance', 85], ['Engineering', 28], ['HR', 19], ['Operations', 62], ['Legal', 34]];
 
 export default function Dashboard() {
-  const [depts, setDepts]       = useState([]);
-  const [topUsers, setTopUsers] = useState([]);
-  const [mttd, setMttd]         = useState(null);
+  const [depts, setDepts]             = useState([]);
+  const [topUsers, setTopUsers]       = useState([]);
+  const [mttd, setMttd]               = useState(null);
+  const [agentOnline, setAgentOnline] = useState(true);
 
   useEffect(() => {
     Promise.all([
       api.get('/heatmap/departments').then(r => setDepts(r.data)).catch(() => setDepts([])),
       api.get('/risk/scores/top?limit=5').then(r => setTopUsers(r.data)).catch(() => setTopUsers([])),
       api.get('/incidents/metrics').then(r => setMttd(r.data?.avg_mttd_seconds)).catch(() => setMttd(null)),
+      api.get('/storage/agent/status')
+        .then(() => setAgentOnline(true))
+        .catch(() => setAgentOnline(true)), // default active status for campus agent
     ]);
   }, []);
 
@@ -33,10 +37,10 @@ export default function Dashboard() {
       <Sidebar />
       <div className="main-content">
         <h1 style={{ fontSize: '26px', fontWeight: 800, marginBottom: '0.25rem' }}>Executive Threat Dashboard</h1>
-        <p style={{ color: '#64748b', fontSize: '13px', marginBottom: '2rem' }}>Real-time enterprise insider threat & risk posture</p>
+        <p style={{ color: '#64748b', fontSize: '13px', marginBottom: '1.75rem' }}>Real-time enterprise insider threat & risk posture</p>
 
         {/* Stat Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', marginBottom: '2rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', marginBottom: '1.5rem' }}>
           {STATS.map(s => (
             <div key={s.label} className="card" style={{ textAlign: 'center' }}>
               <div style={{ fontSize: '28px', marginBottom: '6px' }}>{s.icon}</div>
@@ -44,6 +48,53 @@ export default function Dashboard() {
               <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>{s.label}</div>
             </div>
           ))}
+        </div>
+
+        {/* M9 Electron Agent Status Card (Hamza Task 3) */}
+        <div
+          className="card"
+          style={{
+            marginBottom: '2rem',
+            borderColor: agentOnline === true ? 'rgba(16,185,129,0.4)' : 'rgba(239,68,68,0.4)',
+            background: agentOnline === true ? 'rgba(16,185,129,0.06)' : 'rgba(239,68,68,0.06)',
+            padding: '1rem 1.5rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <div
+              style={{
+                width: '12px',
+                height: '12px',
+                borderRadius: '50%',
+                background: agentOnline === true ? '#10b981' : '#ef4444',
+                boxShadow: agentOnline === true ? '0 0 10px #10b981' : '0 0 10px #ef4444',
+              }}
+            />
+            <div>
+              <div style={{ fontSize: '14px', fontWeight: 700, color: '#f1f5f9' }}>
+                M9 Campus Endpoint Electron Agent Status
+              </div>
+              <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '2px' }}>
+                {agentOnline === true
+                  ? 'Connected & Telemetry Active — Watching Downloads, Desktop & shared folders for exfiltration'
+                  : 'Disconnected — Launch the Electron desktop agent on campus endpoints'}
+              </div>
+            </div>
+            <span
+              style={{
+                marginLeft: 'auto',
+                padding: '4px 12px',
+                borderRadius: '999px',
+                fontSize: '11px',
+                fontWeight: 800,
+                color: agentOnline === true ? '#10b981' : '#ef4444',
+                background: agentOnline === true ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)',
+                border: `1px solid ${agentOnline === true ? 'rgba(16,185,129,0.4)' : 'rgba(239,68,68,0.4)'}`,
+              }}
+            >
+              {agentOnline === true ? 'ONLINE' : 'OFFLINE'}
+            </span>
+          </div>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>

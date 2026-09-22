@@ -1,17 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import api from '../../api/client';
+import { hasRole } from '../../utils/auth';
 
 const NAV = [
-  { path: '/dashboard', label: '📊 Dashboard' },
-  { path: '/incidents', label: '🚨 Incidents' },
-  { path: '/alerts',    label: '🔔 Alerts' },
-  { path: '/users/101', label: '👤 Users (UBA)' },
-  { path: '/hunt',      label: '🔍 Threat Hunt' },
-  { path: '/heatmap',   label: '🗺️ Heatmap' },
-  { path: '/assets',    label: '🏛️ Assets' },
-  { path: '/audit',     label: '📋 Audit Log' },
-  { path: '/storage',   label: '🗄️ Storage Vault' },
+  { path: '/dashboard', label: '📊 Dashboard',     roles: null },
+  { path: '/incidents', label: '🚨 Incidents',     roles: null },
+  { path: '/alerts',    label: '🔔 Alerts',        roles: null },
+  { path: '/users/101', label: '👤 Users (UBA)',   roles: null },
+  { path: '/hunt',      label: '🔍 Threat Hunt',   roles: null },
+  { path: '/heatmap',   label: '🗺️ Heatmap',       roles: null },
+  { path: '/assets',    label: '🏛️ Assets',        roles: ['admin'] },
+  { path: '/audit',     label: '📋 Audit Log',     roles: ['admin', 'compliance', 'manager'] },
+  { path: '/storage',   label: '🗄️ Storage Vault', roles: ['team_lead', 'manager', 'hod', 'admin'] },
+  { path: '/settings',  label: '⚙️ Settings',      roles: ['admin'] },
 ];
 
 export default function Sidebar() {
@@ -38,6 +40,9 @@ export default function Sidebar() {
     window.location.href = '/login';
   };
 
+  // Filter routes according to active user role
+  const visibleNav = NAV.filter(n => !n.roles || hasRole(n.roles));
+
   return (
     <aside style={{ width: 'var(--sidebar-width)', background: '#1e293b', borderRight: '1px solid #334155', position: 'fixed', top: 0, left: 0, height: '100vh', display: 'flex', flexDirection: 'column', padding: '1.5rem 0', zIndex: 100 }}>
       <div style={{ padding: '0 1.5rem 1.5rem', borderBottom: '1px solid #334155' }}>
@@ -48,7 +53,7 @@ export default function Sidebar() {
       </div>
 
       <nav style={{ flex: 1, padding: '1rem 0', overflowY: 'auto' }}>
-        {NAV.map(n => (
+        {visibleNav.map(n => (
           <NavLink
             key={n.path}
             to={n.path}
