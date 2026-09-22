@@ -47,4 +47,3 @@ pytest-asyncio==0.24.0
 # Utilities
 python-dotenv==1.2.3
 shap
-email-validator

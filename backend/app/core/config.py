@@ -8,12 +8,8 @@ class Settings(BaseSettings):
     POSTGRES_USER: str = "bti_app"
     POSTGRES_PASSWORD: str = "bti_secret_123"
 
-    DATABASE_URL: str | None = None
-
     @property
-    def get_database_url(self) -> str:
-        if self.DATABASE_URL:
-            return self.DATABASE_URL
+    def DATABASE_URL(self) -> str:
         return (
             f"postgresql://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}"
             f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
