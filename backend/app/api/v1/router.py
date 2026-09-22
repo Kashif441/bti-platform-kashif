@@ -25,6 +25,3 @@ api_router.include_router(heatmap.router,    prefix="/heatmap",    tags=["M8 - H
 api_router.include_router(hunt.router,       prefix="/hunt",       tags=["M5.1 - Hunt"])
 api_router.include_router(storage.router,    prefix="/storage",    tags=["M9 - Storage"])
 api_router.include_router(anomaly_router)
-from app.api.v1.endpoints.users import router as users_router
-
-api_router.include_router(users_router)
