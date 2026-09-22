@@ -6,10 +6,12 @@ const NAV = [
   { path: '/dashboard', label: '📊 Dashboard' },
   { path: '/incidents', label: '🚨 Incidents' },
   { path: '/alerts',    label: '🔔 Alerts' },
+  { path: '/users/101', label: '👤 Users (UBA)' },
   { path: '/hunt',      label: '🔍 Threat Hunt' },
   { path: '/heatmap',   label: '🗺️ Heatmap' },
+  { path: '/assets',    label: '🏛️ Assets' },
   { path: '/audit',     label: '📋 Audit Log' },
-  { path: '/storage',   label: '🗄️ Storage' },
+  { path: '/storage',   label: '🗄️ Storage Vault' },
 ];
 
 export default function Sidebar() {
@@ -27,9 +29,14 @@ export default function Sidebar() {
     };
 
     fetchAlerts();
-    const iv = setInterval(fetchAlerts, 15000);
-    return () => clearInterval(iv);
+    const interval = setInterval(fetchAlerts, 15000);
+    return () => clearInterval(interval);
   }, []);
+
+  const handleSignOut = () => {
+    localStorage.removeItem('bti_token');
+    window.location.href = '/login';
+  };
 
   return (
     <aside style={{ width: 'var(--sidebar-width)', background: '#1e293b', borderRight: '1px solid #334155', position: 'fixed', top: 0, left: 0, height: '100vh', display: 'flex', flexDirection: 'column', padding: '1.5rem 0', zIndex: 100 }}>
@@ -71,10 +78,7 @@ export default function Sidebar() {
 
       <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid #334155' }}>
         <button
-          onClick={() => {
-            localStorage.removeItem('bti_token');
-            window.location.href = '/login';
-          }}
+          onClick={handleSignOut}
           className="btn"
           style={{ width: '100%', background: 'transparent', color: '#94a3b8', border: '1px solid #334155', fontSize: '12px' }}
         >
