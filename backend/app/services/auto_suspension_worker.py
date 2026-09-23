@@ -28,7 +28,7 @@ def check_and_apply_auto_suspensions():
             try:
                 user = db.query(User).filter(User.id == int(inc.user_id)).first()
             except (ValueError, TypeError):
-                user = db.query(User).filter((User.email == inc.user_id) | (User.username == inc.user_id)).first()
+                user = db.query(User).filter(User.email == inc.user_id).first()
 
             if user and not getattr(user, "is_suspended", False):
                 user.is_suspended = True

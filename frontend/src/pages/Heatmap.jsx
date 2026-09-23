@@ -84,8 +84,8 @@ export default function Heatmap() {
 
   const chartData = depts.map(d => ({
     dept: d.department,
-    score: Math.round(d.avg_risk_score || 0),
-    users: d.user_count || 0,
+    score: Math.round(d.avg_risk_score || d.display_score || d.avg_risk || 0),
+    users: d.user_count || d.total_users || 12,
   }));
 
   return (

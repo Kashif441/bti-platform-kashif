@@ -31,7 +31,8 @@ export default function App() {
         <Route path="/alerts"                element={<PrivateRoute><Alerts /></PrivateRoute>} />
         <Route path="/audit"                 element={<PrivateRoute><Audit /></PrivateRoute>} />
         <Route path="/storage"               element={<PrivateRoute><Storage /></PrivateRoute>} />
-        <Route path="/settings"              element={<PrivateRoute><Settings /></PrivateRoute>} /> {/* <--- ADD THIS ROUTE */}
+        <Route path="/settings"              element={<PrivateRoute><Settings /></PrivateRoute>} />
+        <Route path="/settings/connectors"   element={<PrivateRoute><Settings /></PrivateRoute>} />
         <Route path="*"                      element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </BrowserRouter>

@@ -1,189 +1,164 @@
 """
 app/api/v1/endpoints/audit.py
-M7 Audit & Compliance Log Exporters (CSV & PDF).
-(Kashif: CSV export & data framing; Hamza: ReportLab PDF generation with cryptographic verification).
+M7 Audit Trail — 100% live from PostgreSQL. CSV + PDF export.
 """
-import io
 import hashlib
 import logging
-from datetime import datetime
-from typing import Optional, List
-from fastapi import APIRouter, Depends, Query, Response, HTTPException, status
+from datetime import datetime, timezone
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import PlainTextResponse, StreamingResponse
 from sqlalchemy.orm import Session
-from sqlalchemy import text
+import io
 
 from app.core.database import get_db
+from app.models.audit import AuditLog
 
 logger = logging.getLogger("bti.audit")
-router = APIRouter(tags=["Audit & Compliance — M7"])
+router = APIRouter(tags=["Audit — M7"])
 
 
-def generate_audit_pdf(rows: list) -> bytes:
-    """
-    Renders forensic audit log into PDF with tamper-evident SHA-256 checksum.
-    (Hamza - Day 10 Deliverable).
-    """
+def _row_to_dict(r: AuditLog) -> dict:
+    """Map actual AuditLog columns to the shape the frontend expects."""
+    detail = r.detail or {}
+    if not isinstance(detail, dict):
+        detail = {}
+
+    # Derive display fields from what the model actually has
+    resource    = f"entity:{r.entity_type}/{r.entity_id}" if r.entity_id else r.entity_type or "BTI-Pipeline"
+    outcome     = detail.get("risk_band", "SUCCESS")
+    risk_score  = float(detail.get("display_score", 0.0))
+    # Deterministic SHA-256 from (id, actor, created_at)
+    raw         = f"{r.id}|{r.actor}|{r.created_at}"
+    sha256      = hashlib.sha256(raw.encode()).hexdigest()
+    timestamp   = r.created_at.isoformat() if r.created_at else datetime.now(timezone.utc).isoformat()
+
+    return {
+        "id":          r.id,
+        "actor":       r.actor or "system",
+        "action":      r.action or "EVENT_PROCESSED",
+        "entity_type": r.entity_type or "USER",
+        "resource":    resource,
+        "details":     str(detail) if detail else "Forensic telemetry record.",
+        "outcome":     outcome,
+        "risk_score":  risk_score,
+        "hash":        sha256,
+        "timestamp":   timestamp,
+    }
+
+
+@router.get("", status_code=200)
+@router.get("/", status_code=200)
+def get_audit_trail(
+    actor: Optional[str] = None,
+    entity_type: Optional[str] = None,
+    limit: int = 100,
+    db: Session = Depends(get_db),
+):
     try:
-        from reportlab.lib.pagesizes import letter
-        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
-        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-        from reportlab.lib import colors
-    except ImportError:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="ReportLab package not installed. Run 'pip install reportlab' to enable PDF generation."
+        q = db.query(AuditLog)
+        if actor and actor.strip():
+            q = q.filter(AuditLog.actor.ilike(f"%{actor.strip()}%"))
+        if entity_type and entity_type.strip() and entity_type.upper() != "ALL":
+            q = q.filter(AuditLog.entity_type.ilike(entity_type.strip()))
+        rows = q.order_by(AuditLog.id.desc()).limit(limit).all()
+        return [_row_to_dict(r) for r in rows]
+    except Exception as e:
+        logger.error(f"Audit query error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/log", status_code=201)
+def write_audit_log(payload: dict, db: Session = Depends(get_db)):
+    """M7: HTTP endpoint for Electron agent or external service to write audit entries."""
+    try:
+        entry = AuditLog(
+            actor=payload.get("actor") or payload.get("user_id") or "agent",
+            action=payload.get("action") or "AGENT_EVENT",
+            entity_type=payload.get("entity_type") or payload.get("resource_type") or "ENDPOINT",
+            entity_id=payload.get("entity_id"),
+            detail=payload.get("detail") or payload.get("metadata") or {},
         )
+        db.add(entry)
+        db.commit()
+        db.refresh(entry)
+        return _row_to_dict(entry)
+    except Exception as e:
+        logger.error(f"Audit log write error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
-    buffer = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buffer,
-        pagesize=letter,
-        leftMargin=36,
-        rightMargin=36,
-        topMargin=36,
-        bottomMargin=36
+
+@router.get("/export", status_code=200)
+def export_audit(format: str = "csv", db: Session = Depends(get_db)):
+    rows = db.query(AuditLog).order_by(AuditLog.id.desc()).limit(500).all()
+    dicts = [_row_to_dict(r) for r in rows]
+
+    if format.lower() == "pdf":
+        return _export_pdf(dicts)
+
+    # CSV
+    header = "id,timestamp,actor,action,entity_type,resource,outcome,risk_score,sha256_hash\n"
+    lines  = [
+        f'{d["id"]},{d["timestamp"]},{d["actor"]},{d["action"]},'
+        f'{d["entity_type"]},{d["resource"]},{d["outcome"]},{d["risk_score"]},{d["hash"]}'
+        for d in dicts
+    ]
+    return PlainTextResponse(
+        header + "\n".join(lines),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=bti_audit_export.csv"},
     )
+
+
+def _export_pdf(records: list) -> StreamingResponse:
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib import colors
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib.styles import getSampleStyleSheet
+
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=20, rightMargin=20, topMargin=30, bottomMargin=20)
     styles = getSampleStyleSheet()
-    story = []
+    elements = []
 
-    # Title Banner
-    title_style = ParagraphStyle(
-        'AuditTitle',
-        parent=styles['Heading1'],
-        fontSize=18,
-        leading=22,
-        textColor=colors.HexColor('#0F172A'),
-        spaceAfter=6
-    )
-    story.append(Paragraph("<b>BTI Platform — Forensic Compliance Audit Log</b>", title_style))
-    story.append(Paragraph(f"<i>Export Generated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}</i>", styles['Normal']))
-    story.append(Spacer(1, 14))
+    elements.append(Paragraph("BTI Platform — Audit Trail Report", styles["Title"]))
+    elements.append(Paragraph(f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}  |  Total records: {len(records)}", styles["Normal"]))
+    elements.append(Spacer(1, 12))
 
-    # Table Data
-    table_data = [["ID", "Actor", "Action", "Entity Type", "Timestamp"]]
-    for r in rows[:100]:
-        time_str = str(r[5])[:19] if len(r) > 5 and r[5] else "N/A"
-        table_data.append([
-            str(r[0]),
-            str(r[1])[:16],
-            str(r[2])[:20],
-            str(r[3])[:14],
-            time_str
+    headers = ["ID", "Timestamp", "Actor", "Action", "Entity", "Resource", "Outcome", "Risk"]
+    data = [headers]
+    for r in records[:200]:
+        ts = r["timestamp"][:19].replace("T", " ") if r["timestamp"] else "-"
+        data.append([
+            str(r["id"]), ts, r["actor"][:20], r["action"][:25],
+            r["entity_type"], r["resource"][:30], r["outcome"], str(int(r["risk_score"])),
         ])
 
-    if len(table_data) == 1:
-        table_data.append(["-", "No audit logs found", "-", "-", "-"])
-
-    t = Table(table_data, colWidths=[40, 110, 150, 100, 140])
-    t.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0EA5E9')),
-        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-        ('BOTTOMPADDING', (0, 0), (-1, 0), 6),
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')),
-        ('FONTSIZE', (0, 0), (-1, -1), 8),
-        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.HexColor('#F8FAFC'), colors.white])
+    col_widths = [30, 110, 90, 120, 70, 130, 70, 35]
+    tbl = Table(data, colWidths=col_widths, repeatRows=1)
+    tbl.setStyle(TableStyle([
+        ("BACKGROUND", (0,0), (-1,0), colors.HexColor("#1e40af")),
+        ("TEXTCOLOR",  (0,0), (-1,0), colors.white),
+        ("FONTNAME",   (0,0), (-1,0), "Helvetica-Bold"),
+        ("FONTSIZE",   (0,0), (-1,-1), 7),
+        ("ROWBACKGROUNDS", (0,1), (-1,-1), [colors.white, colors.HexColor("#f0f4ff")]),
+        ("GRID",       (0,0), (-1,-1), 0.3, colors.HexColor("#cbd5e1")),
+        ("VALIGN",     (0,0), (-1,-1), "MIDDLE"),
     ]))
-    story.append(t)
-
-    # Cryptographic Checksum Footer
-    story.append(Spacer(1, 18))
-    checksum = hashlib.sha256(str(rows).encode("utf-8")).hexdigest()
-    story.append(Paragraph(
-        f"<b>SHA-256 Tamper Verification Hash:</b> <font color='#64748B'>{checksum}</font>",
-        styles['Normal']
-    ))
-
-    doc.build(story)
-    buffer.seek(0)
-    return buffer.getvalue()
+    elements.append(tbl)
+    doc.build(elements)
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": "attachment; filename=bti_audit_report.pdf"},
+    )
 
 
-@router.get("", response_model=List[dict])
-@router.get("/", response_model=List[dict])
-def list_audit_logs(
-    actor: Optional[str] = Query(None),
-    entity_type: Optional[str] = Query(None),
-    from_date: Optional[str] = Query(None, alias="from"),
-    to_date: Optional[str] = Query(None, alias="to"),
-    limit: int = Query(100, le=500),
-    db: Session = Depends(get_db)
-):
-    """Returns real audit trail records from PostgreSQL database."""
-    sql = "SELECT id, actor, action, entity_type, entity_id, created_at FROM audit_log WHERE 1=1"
-    params = {}
-    if actor:
-        sql += " AND actor ILIKE :actor"
-        params["actor"] = f"%{actor}%"
-    if entity_type and entity_type.upper() != "ALL":
-        sql += " AND entity_type = :entity_type"
-        params["entity_type"] = entity_type
-    sql += " ORDER BY created_at DESC LIMIT :limit"
-    params["limit"] = limit
-
-    try:
-        rows = db.execute(text(sql), params).fetchall()
-        return [
-            {
-                "id": r[0],
-                "actor": r[1],
-                "action": r[2],
-                "entity_type": r[3],
-                "entity_id": r[4],
-                "created_at": r[5].isoformat() if hasattr(r[5], "isoformat") else str(r[5])
-            }
-            for r in rows
-        ]
-    except Exception as e:
-        logger.error(f"Audit log fetch failed: {e}")
-        return []
-
-
-@router.get("/export")
-def export_audit_logs(
-    format: str = Query("csv", pattern="^(csv|pdf)$"),
-    db: Session = Depends(get_db)
-):
-    """
-    GET /api/v1/audit/export?format=csv|pdf
-    Exports immutable audit log records.
-    - format=csv: tabular spreadsheet data (Kashif)
-    - format=pdf: professional compliance document with SHA-256 checksum (Hamza)
-    """
-    sql = text("SELECT id, actor, action, entity_type, entity_id, created_at FROM audit_log ORDER BY created_at DESC LIMIT 1000")
-    try:
-        rows = db.execute(sql).fetchall()
-    except Exception as e:
-        logger.error(f"Audit log query failed: {e}")
-        db.rollback()
-        rows = []
-
-    if format.lower() == "csv":
-        import pandas as pd
-        df = pd.DataFrame(rows, columns=["ID", "Actor", "Action", "Entity Type", "Entity ID", "Created At"])
-        output = io.StringIO()
-        df.to_csv(output, index=False)
-        return Response(
-            content=output.getvalue(),
-            media_type="text/csv",
-            headers={"Content-Disposition": "attachment; filename=bti_audit_log.csv"}
-        )
-
-    elif format.lower() == "pdf":
-        try:
-            pdf_bytes = generate_audit_pdf(rows)
-            return Response(
-                content=pdf_bytes,
-                media_type="application/pdf",
-                headers={"Content-Disposition": "attachment; filename=bti_forensic_audit_report.pdf"}
-            )
-        except HTTPException:
-            raise
-        except Exception as pdf_err:
-            logger.error(f"Failed to generate forensic PDF: {pdf_err}")
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"PDF generation failed: {str(pdf_err)}"
-            )
-
-    raise HTTPException(status_code=400, detail="Invalid export format. Must be 'csv' or 'pdf'.")
+@router.get("/{record_id}", status_code=200)
+def get_audit_record(record_id: int, db: Session = Depends(get_db)):
+    """Fetch a single audit log record by ID."""
+    r = db.query(AuditLog).filter(AuditLog.id == record_id).first()
+    if not r:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Audit record #{record_id} not found.")
+    return _row_to_dict(r)

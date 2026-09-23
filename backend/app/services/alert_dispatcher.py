@@ -137,15 +137,20 @@ class AlertDispatcher:
         incident_id: Optional[int] = None,
         email_override: Optional[str] = None,
         slack_override: Optional[str] = None,
+        risk_score: Optional[float] = None,
     ) -> AlertDispatchResponse:
         risk_band = _band_from_score(signal_a)
         message = self._build_message(user_id, signal_a, risk_band)
+        
+        # Calculate display score for frontend (0-100)
+        display_score = risk_score if risk_score is not None else round(signal_a * 100, 2)
 
         # ── Create master alert record ────────────────────────────────────
         alert = Alert(
             user_id=user_id,
             incident_id=incident_id,
             signal_a=signal_a,
+            risk_score=display_score,
             risk_band=risk_band,
             message=message,
             status=AlertStatus.pending,

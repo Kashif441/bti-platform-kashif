@@ -45,7 +45,9 @@ export default function Assets() {
           savePersistedAssets(r.data);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        // Keeps local persistent assets
+      });
   };
 
   useEffect(() => {

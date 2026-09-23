@@ -1,5 +1,6 @@
-from sqlalchemy import Column, String, Float, DateTime, Text, Integer, Enum
+from sqlalchemy import Column, String, Float, DateTime, Text, Integer, Enum, ARRAY
 from sqlalchemy.sql import func
+from sqlalchemy.dialects.postgresql import ARRAY as PG_ARRAY
 import enum
 from app.core.database import Base
 
@@ -28,5 +29,6 @@ class IncidentCase(Base):
     status = Column(String(16), default=IncidentStatus.OPEN.value)
     assigned_to = Column(String(64), nullable=True)
     summary = Column(Text, nullable=False)
+    mitre_ttp_ids = Column(PG_ARRAY(Text), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())

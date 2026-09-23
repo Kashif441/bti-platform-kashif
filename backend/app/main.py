@@ -12,10 +12,67 @@ from app.services.scheduler import start_scheduler, stop_scheduler
 logger = logging.getLogger("bti.main")
 
 
+def _seed_default_users():
+    """Create default SOC users on first startup if the users table is empty."""
+    try:
+        from app.core.database import SessionLocal
+        from app.core.security import hash_password
+        from app.models.user import User, UserRole, Department
+
+        db = SessionLocal()
+        try:
+            if db.query(User).count() > 0:
+                return  # already seeded
+
+            # Create departments
+            dept_names = ["Finance & Research", "Engineering", "IT Operations", "Executive & Admin"]
+            depts = {}
+            for name in dept_names:
+                existing = db.query(Department).filter(Department.name == name).first()
+                if not existing:
+                    d = Department(name=name)
+                    db.add(d)
+                    db.flush()
+                    depts[name] = d
+                else:
+                    depts[name] = existing
+
+            # Default users: email / password / role / department
+            seed_users = [
+                ("analyst@bti.local",   "password",   UserRole.analyst,   "Engineering"),
+                ("manager@bti.local",   "password",   UserRole.manager,   "Engineering"),
+                ("teamlead@bti.local",  "password",   UserRole.team_lead, "IT Operations"),
+                ("hod@bti.local",       "password",   UserRole.hod,       "Finance & Research"),
+                ("admin@bti.local",     "password",   UserRole.admin,     "Executive & Admin"),
+                # Zara — Finance demo persona (high-risk user referenced in scenarios)
+                ("zara.ali@bti.local",  "password",   UserRole.analyst,   "Finance & Research"),
+            ]
+            for email, pwd, role, dept_name in seed_users:
+                full_name = email.split("@")[0].replace(".", " ").title()
+                u = User(
+                    full_name=full_name,
+                    email=email,
+                    hashed_password=hash_password(pwd),
+                    role=role,
+                    department_id=depts[dept_name].id,
+                )
+                db.add(u)
+
+            db.commit()
+            logger.info("✅ Default SOC users seeded (analyst/manager/teamlead/hod/admin @bti.local — password: 'password')")
+        finally:
+            db.close()
+    except Exception as e:
+        logger.warning(f"⚠️ User seeding skipped: {e}")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Starting BTI Platform...")
-    
+
+    # --- 0. Startup: Seed default users ---
+    _seed_default_users()
+
     # --- 1. Startup: Initialize ML Services ---
     try:
         app.state.if_service = IsolationForestService.get_instance()
@@ -66,3 +123,25 @@ def health():
 
 
 app.include_router(api_router, prefix="/api/v1")
+
+
+
+# --- BTI Universal CORS & Error Catching Middleware ---
+@app.middleware("http")
+async def universal_cors_middleware(request, call_next):
+    if request.method == "OPTIONS":
+        from starlette.responses import Response
+        res = Response(status_code=200)
+    else:
+        try:
+            res = await call_next(request)
+        except Exception as exc:
+            status_c = getattr(exc, "status_code", 500)
+            detail = getattr(exc, "detail", str(exc))
+            from starlette.responses import JSONResponse
+            res = JSONResponse(status_code=status_c, content={"detail": detail})
+    res.headers["Access-Control-Allow-Origin"] = "*"
+    res.headers["Access-Control-Allow-Methods"] = "*"
+    res.headers["Access-Control-Allow-Headers"] = "*"
+    res.headers["Access-Control-Allow-Credentials"] = "true"
+    return res

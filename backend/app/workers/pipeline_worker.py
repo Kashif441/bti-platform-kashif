@@ -75,7 +75,12 @@ def perform_ml_inference(features: Dict[str, Any], sequence: Optional[list] = No
         except Exception as lstm_err:
             logger.debug(f"LSTM sequence inference fallback: {lstm_err}")
 
-    return round(max(if_score, lstm_score), 4)
+    # Use evaluated best weights: LSTM=0.9, IF=0.1 (from lstm_threshold.json)
+    if lstm_score > 0.0:
+        signal_a = 0.9 * lstm_score + 0.1 * if_score
+    else:
+        signal_a = if_score  # LSTM unavailable, fall back to IF only
+    return round(signal_a, 4)
 
 
 def invalidate_heatmap_cache():
@@ -133,7 +138,9 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
         display_score = to_display_score(prob_p)
         risk_band = classify_band(display_score)
 
-        # Step 6: Persist Risk Score record
+        # Step 6: Persist Risk Score record (with probability_p and weight snapshot)
+        from app.services.risk_engine import get_current_weights
+        w = get_current_weights()
         risk_record = RiskScore(
             user_id=user_id,
             signal_a=signal_a,
@@ -141,7 +148,12 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
             signal_c=signal_c,
             signal_d=signal_d,
             raw_score_r=raw_r,
+            probability_p=prob_p,
             risk_band=risk_band,
+            alpha=w.get("alpha"),
+            beta=w.get("beta"),
+            gamma=w.get("gamma"),
+            delta=w.get("delta"),
             context_snapshot=context_dict
         )
         db.add(risk_record)
@@ -192,7 +204,11 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
         try:
             from app.services.alert_dispatcher import AlertDispatcher
             dispatcher = AlertDispatcher(db)
-            dispatcher.dispatch(user_id=user_id, signal_a=signal_a)
+            dispatcher.dispatch(
+                user_id=user_id, 
+                signal_a=signal_a,
+                risk_score=float(display_score)
+            )
         except Exception as alert_err:
             logger.warning(f"Alert dispatch failed: {alert_err}")
 

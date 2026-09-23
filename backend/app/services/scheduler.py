@@ -14,7 +14,7 @@ def _nightly_baseline_recompute() -> None:
     try:
         from sqlalchemy import text
         result = db.execute(
-            text("SELECT DISTINCT user_id FROM normalized_events WHERE event_time >= NOW() - INTERVAL '30 days'")
+            text("SELECT DISTINCT user_id FROM normalized_events WHERE timestamp >= NOW() - INTERVAL '30 days'")
         )
         user_ids = [row[0] for row in result.fetchall()]
         svc = BaselineService(db)

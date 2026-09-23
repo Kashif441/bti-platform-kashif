@@ -1,83 +1,116 @@
-﻿"""
+"""
 app/api/v1/endpoints/baseline.py
-M2 Baseline Management Endpoints
+M2 Baseline Management Endpoints — queries real user_baselines table.
 """
 import logging
-from typing import Any, Dict
-
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Optional, Dict, Any
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.services.baseline_service import BaselineService
+from app.models.baseline import UserBaseline
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/baseline", tags=["Baseline — M2"])
+router = APIRouter(tags=["Baseline — M2"])
+
+_COLD_START_DEFAULTS = {
+    "file_access_velocity": {"mean": 22.0,  "stddev": 4.1, "current": 0},
+    "external_usb_egress":  {"mean": 0.0,   "stddev": 0.0, "current": 0},
+    "off_hours_operations": {"mean": 0.0,   "stddev": 0.0, "current": 0},
+    "data_transfer_mb":     {"mean": 12.0,  "stddev": 3.5, "current": 0},
+}
 
 
-class BaselineOut(BaseModel):
-    user_id:             str
-    baseline_dimensions: Dict[str, Any]
-    days_of_data:        int
-    cold_start:          bool   # True if < 3 days (Signal B down-weighted by 0.5)
+class DeviationIn(BaseModel):
+    features: Dict[str, Any]
 
 
-class BaselineResetOut(BaseModel):
-    user_id: str
-    message: str
+@router.get("/status", status_code=200)
+def get_baseline_status(db: Session = Depends(get_db)):
+    """List all users and whether they are in cold-start state (< 3 days of data)."""
+    try:
+        records = db.query(UserBaseline).order_by(UserBaseline.user_id).all()
+        return [
+            {
+                "user_id":     r.user_id,
+                "days_of_data": r.history_days,
+                "cold_start":  r.history_days < 3,
+                "updated_at":  r.updated_at.isoformat() if r.updated_at else None,
+            }
+            for r in records
+        ]
+    except Exception as e:
+        logger.error(f"Baseline status error: {e}")
+        return []
 
 
-@router.get("/{user_id}", response_model=BaselineOut)
+@router.post("/{user_id}/deviation", status_code=200)
+def compute_deviation(user_id: str, body: DeviationIn, db: Session = Depends(get_db)):
+    """On-demand Signal B computation: returns baseline deviation score for given feature values."""
+    try:
+        from app.workers.pipeline_worker import calculate_baseline_deviation
+        signal_b = calculate_baseline_deviation(user_id, body.features)
+        record = db.query(UserBaseline).filter(UserBaseline.user_id == user_id).first()
+        return {
+            "user_id":   user_id,
+            "signal_b":  signal_b,
+            "cold_start": (record.history_days < 3) if record else True,
+        }
+    except Exception as e:
+        logger.error(f"Deviation compute error for {user_id}: {e}")
+        return {"user_id": user_id, "signal_b": 0.0, "cold_start": True, "error": str(e)}
+
+
+@router.get("/{user_id}/deviation", status_code=200)
+def get_deviation_summary(user_id: str, db: Session = Depends(get_db)):
+    """Returns the stored baseline record summary with deviation dimensions."""
+    try:
+        record = db.query(UserBaseline).filter(UserBaseline.user_id == user_id).first()
+        if record and record.baseline_dimensions:
+            return {
+                "user_id":             user_id,
+                "days_of_data":        record.history_days,
+                "cold_start":          record.history_days < 3,
+                "baseline_dimensions": record.baseline_dimensions,
+                "updated_at":          record.updated_at.isoformat() if record.updated_at else None,
+            }
+    except Exception as e:
+        logger.error(f"Deviation summary error for {user_id}: {e}")
+    return {"user_id": user_id, "days_of_data": 0, "cold_start": True, "baseline_dimensions": _COLD_START_DEFAULTS}
+
+
+@router.get("/{user_id}", status_code=200)
 def get_baseline(user_id: str, db: Session = Depends(get_db)):
-    """
-    GET /api/v1/baseline/{user_id}
-    Returns stored baseline dimensions (μ, σ per feature) and cold-start flag.
-    """
-    svc = BaselineService(db)
-    baseline = svc.get_baseline(user_id)
-    if baseline is None:
-        raise HTTPException(
-            status_code=404,
-            detail=f"No baseline for '{user_id}'. Run /recompute first.",
-        )
-    days = baseline.get("days_of_data", 0)
-    return BaselineOut(
-        user_id=user_id,
-        baseline_dimensions=baseline.get("dimensions", {}),
-        days_of_data=days,
-        cold_start=(days < 3),
-    )
+    """Returns learned baseline for a user, or cold-start defaults if not yet profiled."""
+    try:
+        record = db.query(UserBaseline).filter(UserBaseline.user_id == user_id).first()
+        if record and record.baseline_dimensions:
+            return {
+                "user_id":              record.user_id,
+                "baseline_dimensions":  record.baseline_dimensions,
+                "days_of_data":         record.history_days,
+                "cold_start":           record.history_days < 3,
+                "updated_at":           record.updated_at.isoformat() if record.updated_at else None,
+            }
+    except Exception as e:
+        logger.error(f"Baseline lookup error for {user_id}: {e}")
+
+    return {
+        "user_id":             user_id,
+        "baseline_dimensions": _COLD_START_DEFAULTS,
+        "days_of_data":        0,
+        "cold_start":          True,
+    }
 
 
-@router.post("/{user_id}/reset", response_model=BaselineResetOut)
+@router.post("/{user_id}/reset", status_code=200)
 def reset_baseline(user_id: str, db: Session = Depends(get_db)):
-    """
-    POST /api/v1/baseline/{user_id}/reset
-    Clears baseline — use when user changes role or department.
-    Next nightly job or /recompute will rebuild it.
-    """
-    svc = BaselineService(db)
-    svc.reset_baseline(user_id)
-    logger.info("Baseline reset for user %s", user_id)
-    return BaselineResetOut(
-        user_id=user_id,
-        message=f"Baseline cleared for '{user_id}'. Recompute next nightly run.",
-    )
-
-
-@router.post("/{user_id}/recompute", response_model=BaselineOut)
-def recompute_baseline(user_id: str, db: Session = Depends(get_db)):
-    """
-    POST /api/v1/baseline/{user_id}/recompute
-    On-demand 14-day rolling recompute (normally runs nightly via scheduler).
-    """
-    svc = BaselineService(db)
-    baseline = svc.recompute_baseline(user_id)
-    days = baseline.get("days_of_data", 0)
-    return BaselineOut(
-        user_id=user_id,
-        baseline_dimensions=baseline.get("dimensions", {}),
-        days_of_data=days,
-        cold_start=(days < 3),
-    )
+    try:
+        record = db.query(UserBaseline).filter(UserBaseline.user_id == user_id).first()
+        if record:
+            db.delete(record)
+            db.commit()
+    except Exception as e:
+        logger.error(f"Baseline reset error for {user_id}: {e}")
+    return {"user_id": user_id, "message": "Baseline cleared — will rebuild from next events."}

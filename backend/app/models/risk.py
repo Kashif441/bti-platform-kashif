@@ -21,7 +21,14 @@ class RiskScore(Base):
 
     # Fused output
     raw_score_r     = Column(Float, nullable=False)    # R = αA + βB + γC + δD
+    probability_p   = Column(Float, nullable=True)     # sigmoid(R) calibrated probability
     risk_band       = Column(String, nullable=False)   # LOW / MEDIUM / HIGH / CRITICAL
+
+    # Weight snapshot at time of computation
+    alpha           = Column(Float, nullable=True)
+    beta            = Column(Float, nullable=True)
+    gamma           = Column(Float, nullable=True)
+    delta           = Column(Float, nullable=True)
 
     # Context snapshot
     context_snapshot = Column(JSON, nullable=True)     # the 5 binary indicators dict

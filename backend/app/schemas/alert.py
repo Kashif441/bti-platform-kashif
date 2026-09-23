@@ -5,7 +5,7 @@ Destination: backend/app/schemas/alert.py
 """
 
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional, List, Any
 from pydantic import BaseModel, Field, EmailStr
 
 
@@ -70,13 +70,14 @@ class AlertDispatchResponse(BaseModel):
 class AlertOut(BaseModel):
     id: int
     user_id: str
-    incident_id: Optional[int]
+    incident_id: Optional[int] = None
     signal_a: float
     risk_band: str
-    message: Optional[str]
-    status: str
-    created_at: datetime
-    resolved_at: Optional[datetime]
+    message: Optional[str] = None
+    status: Any = "pending"
+    created_at: Optional[datetime] = None
+    resolved_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
+        use_enum_values = True

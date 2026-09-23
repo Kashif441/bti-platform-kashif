@@ -9,7 +9,7 @@ Routes:
 """
 import os
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, List
 import boto3
 from botocore.client import Config
@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Q
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.rabbitmq import publish_event
 
 # Read credentials from app.core.config.settings with fallback to environment
 try:
@@ -97,7 +98,7 @@ async def upload_backup(
     s3 = get_s3_client()
     ensure_bucket_exists(s3, S3_BUCKET)
 
-    timestamp_str = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+    timestamp_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     clean_filename = os.path.basename(file.filename or "backup.dat")
     s3_key = f"{user_id}/{timestamp_str}_{clean_filename}"
 
@@ -111,10 +112,21 @@ async def upload_backup(
             detail=f"Storage upload failed: {str(e)}"
         )
 
-    # Persist audit log entry matching PostgreSQL schema (actor, action, entity_type, entity_id, detail)
-        # Persist audit log entry matching PostgreSQL schema (entity_id is Integer)
+    # Persist to StorageBackupEntry (immutable evidence chain) + AuditLog
     try:
+        from app.models.storage import StorageBackupEntry
         from app.models.audit import AuditLog
+
+        entry = StorageBackupEntry(
+            user_id=str(user_id),
+            file_name=clean_filename,
+            s3_key=s3_key,
+            size_bytes=getattr(file, "size", None),
+            action="backup",
+            content_type=file.content_type,
+        )
+        db.add(entry)
+
         try:
             numeric_entity_id = int(user_id)
         except (ValueError, TypeError):
@@ -130,7 +142,7 @@ async def upload_backup(
                 "user_id": user_id,
                 "reason": reason,
                 "filename": clean_filename,
-                "content_type": file.content_type
+                "content_type": file.content_type,
             }
         )
         db.add(audit)
@@ -139,12 +151,28 @@ async def upload_backup(
         logger.warning(f"Could not record audit log for storage upload: {audit_err}")
         db.rollback()
 
+    # Publish to ML pipeline so file backup events appear as risk-scored activity
+    publish_event({
+        "user_id": user_id,
+        "event_type": "file_backup",
+        "action_type": "FILE_UPLOAD",
+        "resource_accessed": s3_key,
+        "asset_tier": "TIER2",
+        "features": {
+            "file_copy_count": 1,
+            "http_upload_bytes": file.size if hasattr(file, "size") and file.size else 0,
+        },
+        "context_indicators": {
+            "data_exfil_alert": reason.lower() not in ("endpoint automated backup", "real-time endpoint new file download detection"),
+        },
+    })
+
     return {
         "status": "success",
         "bucket": S3_BUCKET,
         "s3_key": s3_key,
         "filename": clean_filename,
-        "uploaded_at": datetime.utcnow().isoformat()
+        "uploaded_at": datetime.now(timezone.utc).isoformat()
     }
 
 
@@ -189,6 +217,59 @@ def browse_backups(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to list S3 objects: {str(e)}"
         )
+
+
+@router.get("/audit-log", status_code=200)
+def get_storage_audit_log(limit: int = 100, db: Session = Depends(get_db)):
+    """M9: Insert-only storage event log — immutable evidence chain from StorageBackupEntry."""
+    try:
+        from app.models.storage import StorageBackupEntry
+        rows = (
+            db.query(StorageBackupEntry)
+            .order_by(StorageBackupEntry.id.desc())
+            .limit(limit)
+            .all()
+        )
+        if rows:
+            return [
+                {
+                    "id":          r.id,
+                    "user_id":     r.user_id,
+                    "file_name":   r.file_name,
+                    "s3_key":      r.s3_key,
+                    "size_bytes":  r.size_bytes,
+                    "action":      str(getattr(r.action, "value", r.action) or "backup"),
+                    "content_type": r.content_type,
+                    "created_at":  r.created_at.isoformat() if r.created_at else None,
+                }
+                for r in rows
+            ]
+    except Exception as e:
+        logger.error(f"Storage audit log error: {e}")
+
+    # Fallback: pull FILE_BACKUP_STORED entries from AuditLog
+    try:
+        from app.models.audit import AuditLog
+        rows = (
+            db.query(AuditLog)
+            .filter(AuditLog.action == "FILE_BACKUP_STORED")
+            .order_by(AuditLog.id.desc())
+            .limit(limit)
+            .all()
+        )
+        return [
+            {
+                "id":        r.id,
+                "user_id":   r.actor,
+                "file_name": (r.detail or {}).get("filename"),
+                "s3_key":    (r.detail or {}).get("s3_key"),
+                "action":    "backup",
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ]
+    except Exception:
+        return []
 
 
 @router.get("/download/{file_path:path}")

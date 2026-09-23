@@ -228,10 +228,14 @@ venv/
 .venv/
 *.egg-info/
 
-# ML artifacts (too large for git — use git-lfs or share via drive)
+# ML artifacts — large binary files, share via Kaggle/Drive
 backend/app/ml_artifacts/*.pkl
 backend/app/ml_artifacts/*.h5
-backend/app/ml_artifacts/*.json
+*.h5
+*.pkl
+
+# ML config/threshold JSON files — small, needed at runtime, commit these
+# (*.json NOT ignored here)
 
 # Next.js
 frontend/.next/
@@ -248,21 +252,9 @@ data/cert_dataset/
 .ipynb_checkpoints/
 ml/notebooks/.ipynb_checkpoints/
 
+# Claude Code
+.claude/
+
 # OS
 .DS_Store
 Thumbs.db
-
-cd "F:\fyp project sprint work\bti-platform"
-Add-Content .gitignore "`ndata/cert_dataset/"
-Add-Content .gitignore "data/cert_dataset/*"
-
-Add-Content .gitignore "`nbackend/venv/"
-Add-Content .gitignore "backend/app/ml_artifacts/*.pkl"
-Add-Content .gitignore "backend/app/ml_artifacts/*.h5"
-Add-Content .gitignore "backend/app/ml_artifacts/*.json"
-Add-Content .gitignore ".env"
-
-backend/app/ml_artifacts/*.pkl
-backend/app/ml_artifacts/*.h5
-*.h5
-*.pkl

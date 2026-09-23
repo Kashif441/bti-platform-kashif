@@ -1,0 +1,37 @@
+{
+  "folders": [
+    { "name": "🚀 BTI Root",     "path": "." },
+    { "name": "⚡ Backend",      "path": "./backend" },
+    { "name": "🎨 Frontend",     "path": "./frontend" },
+    { "name": "🤖 ML Notebooks", "path": "./ml" },
+    { "name": "📦 Electron",     "path": "./electron-agent" }
+  ],
+  "settings": {
+    "python.defaultInterpreterPath": "./backend/venv/Scripts/python.exe",
+    "python.terminal.activateEnvironment": true,
+    "editor.formatOnSave": true,
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "[python]": {
+      "editor.defaultFormatter": "ms-python.python"
+    },
+    "files.exclude": {
+      "**/__pycache__": true,
+      "**/*.pyc": true,
+      "**/node_modules": true,
+      "**/.next": true
+    }
+  },
+  "extensions": {
+    "recommendations": [
+      "ms-python.python",
+      "ms-python.pylance",
+      "ms-toolsai.jupyter",
+      "dbaeumer.vscode-eslint",
+      "esbenp.prettier-vscode",
+      "bradlc.vscode-tailwindcss",
+      "rangav.vscode-thunder-client",
+      "eamodio.gitlens",
+      "ms-azuretools.vscode-docker"
+    ]
+  }
+}

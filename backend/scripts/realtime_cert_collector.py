@@ -385,8 +385,14 @@ def main():
                         count = sum(1 for _ in fh) - 1  # subtract header
                     print(f"  📊 {csv_name}: {count} rows collected")
     except KeyboardInterrupt:
-if __name__ == "__main__":
-    import argparse
+        print("\nCtrl+C pressed. Stopping all collectors...")
+        for t in threads:
+            t.join()
+        print("All collectors stopped.")
+        print("Logs saved to:", LOG_DIR.absolute())
+    if __name__ == "__main__":
+
+     import argparse
     parser = argparse.ArgumentParser(description="BTI Real-Time Windows Telemetry Collector")
     parser.add_argument("--user", "-u", default=None, help="Employee username / ID (e.g. abdul_moueed)")
     parser.add_argument("--pc", "-p", default=None, help="Workstation / Device Name (e.g. PC-1)")

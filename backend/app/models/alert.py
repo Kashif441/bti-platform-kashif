@@ -37,6 +37,7 @@ class Alert(Base):
 
     # --- Risk context -------------------------------------------------------
     signal_a = Column(Float, nullable=False)              # snapshot of signal at dispatch
+    risk_score = Column(Float, nullable=True)             # display score (0-100) for frontend
     risk_band = Column(String, nullable=False)            # "LOW" | "MEDIUM" | "HIGH" | "CRITICAL"
     message = Column(Text, nullable=True)                 # human-readable alert body
 

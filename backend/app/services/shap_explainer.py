@@ -13,23 +13,21 @@ from typing import List, Dict, Any, Optional
 
 logger = logging.getLogger(__name__)
 
-# Standard 15 CERT insider threat feature names matching M1/M3 pipeline
+# 13 CERT insider threat feature names — must match feature_columns.json exactly
 FEATURE_NAMES = [
-    "logon_count",
+    "login_count",
+    "after_hours_logins",
     "logoff_count",
-    "after_hours_logons",
-    "file_copy_count",
-    "file_delete_count",
-    "usb_connect_count",
-    "http_upload_bytes",
-    "http_unique_domains",
-    "email_sent_count",
-    "email_recipients_avg",
-    "email_attachment_count",
-    "email_external_ratio",
-    "device_print_count",
-    "session_duration_hrs",
-    "activity_entropy"
+    "file_ops_count",
+    "exe_file_count",
+    "http_count",
+    "unique_urls",
+    "device_events",
+    "emails_sent",
+    "emails_after_hours",
+    "avg_attachments",
+    "session_ratio",
+    "after_hrs_ratio",
 ]
 
 _tree_explainer: Optional[shap.TreeExplainer] = None
@@ -103,7 +101,7 @@ def format_top5(feature_names: List[str], shap_values: np.ndarray, observed_valu
 def explain_isolation_forest(scaled_vector: np.ndarray, feature_names: List[str] = None) -> Dict[str, Any]:
     """
     Computes SHAP values for Isolation Forest single vector of features.
-    scaled_vector shape: (1, 15) or (15,)
+    scaled_vector shape: (1, 13) or (13,)
     """
     global _tree_explainer
     names = feature_names or FEATURE_NAMES
@@ -133,7 +131,7 @@ def explain_isolation_forest(scaled_vector: np.ndarray, feature_names: List[str]
 def explain_lstm(sequence_tensor: np.ndarray, feature_names: List[str] = None) -> Dict[str, Any]:
     """
     Computes SHAP values for LSTM sequence.
-    sequence_tensor shape: (1, 10, 15) -> 10 timesteps, 15 features.
+    sequence_tensor shape: (1, 10, 13) -> 10 timesteps, 13 features.
     Averages SHAP attribution across all 10 timesteps.
     """
     global _lstm_explainer
