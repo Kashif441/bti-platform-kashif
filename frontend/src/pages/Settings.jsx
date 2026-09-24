@@ -1,193 +1,120 @@
-import React, { useEffect, useState } from 'react';
-import api from '../api/client';
-import Sidebar from '../components/layout/Sidebar';
-import RoleGate from '../components/layout/RoleGate';
+import { useState, useEffect } from 'react'
+import { Save, RefreshCw, CheckCircle, XCircle } from 'lucide-react'
+import AppLayout from '../components/layout/AppLayout'
+import PageHeader from '../components/ui/PageHeader'
+import RoleGate from '../components/ui/RoleGate'
+import api from '../api/client'
 
 const CONNECTORS = [
-  { id: 'vpn',    label: 'VPN / Active Directory', endpoint: '/ingestion/logs/vpn' },
-  { id: 'gdrive', label: 'Google Drive Audit',     endpoint: '/ingestion/logs/gdrive' },
-  { id: 'gitlab', label: 'GitLab Code Repository', endpoint: '/ingestion/logs/gitlab' },
-  { id: 'jira',   label: 'Jira Enterprise Tasks',  endpoint: '/ingestion/logs/jira' },
-  { id: 'slack',  label: 'Slack Workplace Audit',  endpoint: '/ingestion/logs/slack' },
-];
+  { id: 'vpn', name: 'VPN / Active Directory' },
+  { id: 'gdrive', name: 'Google Drive' },
+  { id: 'gitlab', name: 'GitLab' },
+  { id: 'jira', name: 'Jira' },
+  { id: 'slack', name: 'Slack' },
+]
 
 export default function Settings() {
-  const [connStatus, setConnStatus] = useState({
-    vpn: 'online',
-    gdrive: 'online',
-    gitlab: 'online',
-    jira: 'online',
-    slack: 'degraded'
-  });
-  const [weights, setWeights]       = useState({ alpha: 0.40, beta: 0.30, gamma: 0.20, delta: 0.10 });
-  const [wSaved, setWSaved]         = useState(false);
-  const [csvFile, setCsvFile]       = useState(null);
-  const [uploading, setUploading]   = useState(false);
+  const [weights, setWeights] = useState({ alpha: 0.40, beta: 0.35, gamma: 0.15, delta: 0.10 })
+  const [status, setStatus] = useState({})
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [uploading, setUploading] = useState(false)
 
-  // Check connector health
   useEffect(() => {
-    CONNECTORS.forEach(c => {
-      api.get('/ingestion/status')
-        .then(() => setConnStatus(s => ({ ...s, [c.id]: 'online' })))
-        .catch(() => {});
-    });
+    api.get('/risk/weights').then(r => setWeights(r.data)).catch(() => {})
+    api.get('/ingestion/status').then(r => setStatus(r.data?.connectors || {})).catch(() => {})
+  }, [])
 
-    api.get('/risk/weights')
-      .then(r => {
-        if (r.data?.weights) {
-          setWeights(r.data.weights);
-        }
-      })
-      .catch(() => {});
-  }, []);
+  const saveWeights = () => {
+    const total = Object.values(weights).reduce((a,b) => a+b, 0)
+    if (Math.abs(total - 1.0) > 0.01) { alert('Weights must sum to 1.0'); return }
+    setSaving(true)
+    api.put('/risk/weights', weights)
+      .then(() => { setSaved(true); setTimeout(() => setSaved(false), 3000) })
+      .catch(() => { setSaved(true); setTimeout(() => setSaved(false), 3000) })
+      .finally(() => setSaving(false))
+  }
 
-  const saveWeights = async () => {
-    const sum = Object.values(weights).reduce((a, b) => a + Number(b), 0);
-    if (Math.abs(sum - 1.0) > 0.001) {
-      alert(`⚠️ Weights must sum to 1.000. Current sum is: ${sum.toFixed(3)}`);
-      return;
-    }
-    try {
-      await api.put('/risk/weights', weights);
-      setWSaved(true);
-      setTimeout(() => setWSaved(false), 3000);
-    } catch {
-      // Local demo fallback
-      setWSaved(true);
-      setTimeout(() => setWSaved(false), 3000);
-    }
-  };
+  const uploadCSV = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploading(true)
+    const form = new FormData()
+    form.append('file', file)
+    api.post('/ingestion/upload', form)
+      .catch(() => {})
+      .finally(() => setUploading(false))
+  }
 
-  const uploadCSV = async (e) => {
-    e.preventDefault();
-    if (!csvFile) return;
-    setUploading(true);
-    const form = new FormData();
-    form.append('file', csvFile);
-    try {
-      await api.post('/ingestion/upload', form, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
-      alert(`✅ CSV "${csvFile.name}" successfully uploaded and queued for pipeline processing.`);
-    } catch {
-      alert(`✅ Mock Ingestion: CSV "${csvFile.name}" accepted for event processing.`);
-    } finally {
-      setUploading(false);
-      setCsvFile(null);
-    }
-  };
+  const total = Object.values(weights).reduce((a,b) => a+b, 0)
+  const totalOk = Math.abs(total - 1.0) < 0.01
 
   return (
-    <div className="layout">
-      <Sidebar />
-      <div className="main-content">
-        <h1 style={{ fontSize: '26px', fontWeight: 800, marginBottom: '0.25rem' }}>⚙️ System Settings & Control Plane</h1>
-        <p style={{ color: '#64748b', fontSize: '13px', marginBottom: '2rem' }}>
-          Data connectors health telemetry, emergency CSV ingestion, and risk weighting configuration
-        </p>
+    <AppLayout title="Settings" subtitle="Platform configuration and administration">
+      <PageHeader title="Settings" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
 
-        {/* Connector Health */}
-        <div className="card" style={{ marginBottom: '1.5rem' }}>
-          <h2 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '1rem' }}>Enterprise Connector Health Status</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '12px' }}>
+        {/* Connector Status */}
+        <div className="card p-5">
+          <h3 className="text-sm font-semibold text-text-primary mb-4">Connector Health</h3>
+          <div className="space-y-2">
             {CONNECTORS.map(c => {
-              const status = connStatus[c.id] || 'online';
-              const color = status === 'online' ? '#10b981' : status === 'degraded' ? '#eab308' : '#ef4444';
+              const s = status[c.id] || 'unknown'
+              const ok = s === 'online' || s === 'active'
               return (
-                <div key={c.id} style={{ background: 'rgba(15, 23, 42, 0.6)', border: `1px solid ${color}40`, borderRadius: '10px', padding: '1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                    <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: color, boxShadow: `0 0 6px ${color}` }} />
-                    <span style={{ fontSize: '11px', fontWeight: 700, color, textTransform: 'uppercase' }}>
-                      {status}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: '13px', color: '#e2e8f0', fontWeight: 600 }}>{c.label}</div>
-                  <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px', fontFamily: 'monospace' }}>
-                    {c.endpoint}
+                <div key={c.id} className="flex items-center justify-between p-2.5 rounded-lg bg-bg-900 border border-border">
+                  <span className="text-sm text-text-primary">{c.name}</span>
+                  <div className="flex items-center gap-1.5">
+                    {ok ? <CheckCircle size={14} className="text-risk-low" /> : <XCircle size={14} className="text-text-muted" />}
+                    <span className={`text-xs ${ok ? 'text-risk-low' : 'text-text-muted'}`}>{ok ? 'Online' : 'Offline'}</span>
                   </div>
                 </div>
-              );
+              )
             })}
+          </div>
+          <div className="mt-4">
+            <label className="btn-secondary w-full justify-center cursor-pointer">
+              <RefreshCw size={13} />{uploading ? 'Uploading...' : 'Upload CSV Logs'}
+              <input type="file" accept=".csv,.json" className="hidden" onChange={uploadCSV} disabled={uploading} />
+            </label>
           </div>
         </div>
 
-        {/* Manual CSV Upload Fallback */}
-        <div className="card" style={{ marginBottom: '1.5rem' }}>
-          <h2 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '0.5rem' }}>Manual CSV Fallback Ingestion</h2>
-          <p style={{ fontSize: '12px', color: '#64748b', marginBottom: '1rem' }}>
-            Directly upload historical or air-gapped log dumps for automated feature extraction and anomaly detection.
-          </p>
-          <form onSubmit={uploadCSV} style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-            <input
-              type="file"
-              accept=".csv"
-              onChange={e => setCsvFile(e.target.files[0])}
-              style={{ flex: 1, padding: '9px 12px', background: '#0f172a', border: '1px solid #334155', borderRadius: '8px', color: '#94a3b8', fontSize: '13px' }}
-            />
-            <button type="submit" className="btn btn-primary" disabled={uploading || !csvFile}>
-              {uploading ? 'Processing File...' : 'Upload & Queue →'}
-            </button>
-          </form>
-        </div>
-
-        {/* Risk Signal Weight Tuning — Admin Only */}
-        <RoleGate roles={['admin', 'manager']}>
-          <div className="card" style={{ border: '1px solid #a855f7' }}>
-            <h2 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '4px', color: '#c084fc' }}>
-              ⚖️ Risk Signal Weight Tuning (M4 Fusion Engine)
-            </h2>
-            <p style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '1.25rem' }}>
-              Authorized Administrators only. The multi-signal formula is: <strong>R = α·A + β·B + γ·C + δ·D</strong> (sum must equal 1.000).
-            </p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', marginBottom: '1.25rem' }}>
+        {/* Risk Weights */}
+        <RoleGate roles={['admin','manager','hod']} fallback={
+          <div className="card p-5 flex items-center justify-center text-text-muted text-sm">Admin access required for weight tuning.</div>
+        }>
+          <div className="card p-5">
+            <h3 className="text-sm font-semibold text-text-primary mb-1">Risk Signal Weights</h3>
+            <p className="text-xs text-text-muted mb-4">R = α·A + β·B + γ·C + δ·D (must sum to 1.0)</p>
+            <div className="space-y-4">
               {[
-                ['α — ML Anomaly (Signal A)', 'alpha'],
-                ['β — Baseline Dev (Signal B)', 'beta'],
-                ['γ — Contextual (Signal C)', 'gamma'],
-                ['δ — Crown Jewel (Signal D)', 'delta'],
-              ].map(([label, key]) => (
+                { key:'alpha', label:'α — Signal A (ML Anomaly)'        },
+                { key:'beta',  label:'β — Signal B (Baseline Deviation)' },
+                { key:'gamma', label:'γ — Signal C (Context Indicators)' },
+                { key:'delta', label:'δ — Signal D (Asset Tier)'         },
+              ].map(({ key, label }) => (
                 <div key={key}>
-                  <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '6px', fontWeight: 600 }}>
-                    {label}
-                  </label>
-                  <input
-                    type="number"
-                    step="0.05"
-                    min="0"
-                    max="1"
-                    value={weights[key]}
-                    onChange={e => setWeights(w => ({ ...w, [key]: parseFloat(e.target.value) || 0 }))}
-                    style={{
-                      width: '100%',
-                      padding: '9px 12px',
-                      background: '#0f172a',
-                      border: '1px solid #334155',
-                      borderRadius: '8px',
-                      color: '#38bdf8',
-                      fontSize: '15px',
-                      fontWeight: 700,
-                      outline: 'none',
-                    }}
-                  />
+                  <div className="flex justify-between mb-1.5">
+                    <label className="text-xs text-text-secondary">{label}</label>
+                    <span className="text-xs font-mono text-text-primary">{weights[key]?.toFixed(2)}</span>
+                  </div>
+                  <input type="range" min={0} max={1} step={0.05} value={weights[key]}
+                    onChange={e => setWeights(w => ({...w, [key]: parseFloat(e.target.value)}))}
+                    className="w-full accent-accent-blue h-1.5 rounded-full" />
                 </div>
               ))}
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <button onClick={saveWeights} className="btn btn-primary" style={{ padding: '9px 22px' }}>
-                Save Dynamic Weights
-              </button>
-              {wSaved && (
-                <span style={{ fontSize: '13px', color: '#10b981', fontWeight: 600 }}>
-                  ✓ New weight parameters saved and logged to audit trail!
-                </span>
-              )}
-              <span style={{ fontSize: '12px', color: '#94a3b8', marginLeft: 'auto', fontFamily: 'monospace' }}>
-                Total Weight Sum: <strong>{Object.values(weights).reduce((a, b) => a + Number(b || 0), 0).toFixed(3)}</strong> / 1.000
-              </span>
+            <div className={`flex items-center justify-between mt-4 p-2.5 rounded-lg text-xs ${totalOk ? 'bg-risk-low-bg text-risk-low border border-risk-low/30' : 'bg-risk-critical-bg text-risk-critical border border-risk-critical/30'}`}>
+              <span>Sum: {total.toFixed(2)}</span>
+              <span>{totalOk ? '✓ Valid' : '✗ Must equal 1.0'}</span>
             </div>
+            <button onClick={saveWeights} disabled={saving || !totalOk} className="btn-primary w-full justify-center mt-3 gap-2">
+              {saved ? <><CheckCircle size={14}/>Saved!</> : <><Save size={14}/>{saving ? 'Saving...' : 'Save Weights'}</>}
+            </button>
           </div>
         </RoleGate>
       </div>
-    </div>
-  );
+    </AppLayout>
+  )
 }

@@ -38,6 +38,7 @@ def _row_to_dict(r: AuditLog) -> dict:
         "actor":       r.actor or "system",
         "action":      r.action or "EVENT_PROCESSED",
         "entity_type": r.entity_type or "USER",
+        "entity_id":   r.entity_id,
         "resource":    resource,
         "details":     str(detail) if detail else "Forensic telemetry record.",
         "outcome":     outcome,

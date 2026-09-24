@@ -18,7 +18,7 @@ class LSTMService:
         self.artifacts_dir = artifacts_dir
         self.model = None
         self.scaler = None
-        self.threshold: float = 0.003902
+        self.threshold: float = 0.4353345
         self.window_size: int = 10
         self.feature_columns: List[str] = []
         self.is_loaded = False
@@ -33,6 +33,35 @@ class LSTMService:
             cls._instance.load()
         return cls._instance
 
+    @staticmethod
+    def _build_architecture(window_size: int, n_features: int):
+        """Rebuilds LSTM Autoencoder with Attention — matches Kaggle training architecture."""
+        import tensorflow as tf
+        import tensorflow.keras.backend as K
+        from tensorflow.keras.models import Model
+        from tensorflow.keras.layers import (Input, LSTM, Dense, RepeatVector,
+                                              TimeDistributed, Dropout,
+                                              Multiply, Softmax, Lambda)
+
+        inputs = Input(shape=(window_size, n_features), name='input')
+        x = LSTM(128, return_sequences=True,  name='enc_lstm1')(inputs)
+        x = Dropout(0.2)(x)
+        x = LSTM(64,  return_sequences=True,  name='enc_lstm2')(x)
+        x = Dropout(0.2)(x)
+        attn_scores  = Dense(1, activation='tanh')(x)
+        attn_weights = Softmax(axis=1)(attn_scores)
+        context      = Multiply()([x, attn_weights])
+        encoded      = Lambda(lambda t: K.sum(t, axis=1), name='bottleneck')(context)
+        encoded      = Dense(32, activation='relu')(encoded)
+        x = RepeatVector(window_size)(encoded)
+        x = LSTM(64,  return_sequences=True,  name='dec_lstm1')(x)
+        x = Dropout(0.2)(x)
+        x = LSTM(128, return_sequences=True,  name='dec_lstm2')(x)
+        outputs = TimeDistributed(Dense(n_features), name='output')(x)
+        model = Model(inputs, outputs, name='LSTM_Autoencoder_Attention')
+        model.compile(optimizer='adam', loss='mse')
+        return model
+
     def load(self):
         """Loads Keras model, MinMaxScaler, and threshold config."""
         try:
@@ -42,20 +71,23 @@ class LSTMService:
             scaler_path = os.path.join(self.artifacts_dir, "lstm_scaler.pkl")
             config_path = os.path.join(self.artifacts_dir, "lstm_threshold.json")
 
+            # Load config first so we know window_size and n_features
+            with open(config_path, "r") as f:
+                config = json.load(f)
+                self.threshold     = float(config.get("threshold", 0.4353345))
+                self.window_size   = int(config.get("window_size", 10))
+                self.feature_columns = config.get("feature_columns", [])
+            n_features = len(self.feature_columns) or config.get("n_features", 13)
+
             logger.info(f"Loading LSTM artifacts from {self.artifacts_dir}...")
-            self.model = tf.keras.models.load_model(model_path, compile=False)
+            # Rebuild architecture then load weights (avoids Keras 2→3 Lambda incompatibility)
+            self.model = self._build_architecture(self.window_size, n_features)
+            self.model.load_weights(model_path)
 
             if os.path.exists(scaler_path):
                 self.scaler = joblib.load(scaler_path)
             else:
-                # Fallback to standard scaler if lstm_scaler not separated
                 self.scaler = joblib.load(os.path.join(self.artifacts_dir, "scaler.pkl"))
-
-            with open(config_path, "r") as f:
-                config = json.load(f)
-                self.threshold = float(config.get("threshold", 0.003902))
-                self.window_size = int(config.get("window_size", 10))
-                self.feature_columns = config.get("feature_columns", [])
 
             self.is_loaded = True
             logger.info(f"✅ LSTM Autoencoder loaded (Window: {self.window_size}, Threshold: {self.threshold:.6f}).")
@@ -92,7 +124,11 @@ class LSTMService:
             matrix.append(row)
 
         X = np.array(matrix)
-        X_scaled = self.scaler.transform(X)
+        # Per-user z-score normalization — matches training (v2 model)
+        mean = X.mean(axis=0)
+        std  = X.std(axis=0)
+        std[std == 0] = 1.0
+        X_scaled = (X - mean) / std
         X_batch = np.expand_dims(X_scaled, axis=0) # (1, 10, 13)
 
         # Predict reconstruction

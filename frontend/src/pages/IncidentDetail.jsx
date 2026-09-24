@@ -1,239 +1,153 @@
-import React, { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import api from '../api/client';
-import Sidebar from '../components/layout/Sidebar';
-import SHAPWaterfallChart from '../components/charts/SHAPWaterfallChart';
+import { useState, useEffect } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import { ArrowLeft, Send, Download, User, Calendar, Tag } from 'lucide-react'
+import AppLayout from '../components/layout/AppLayout'
+import { RiskBadge, StatusBadge } from '../components/ui/Badge'
+import SHAPChart from '../components/charts/SHAPChart'
+import api from '../api/client'
+import { formatDate } from '../utils/format'
 
 export default function IncidentDetail() {
-  const { incidentId } = useParams();
-  const [incident,    setIncident]    = useState(null);
-  const [explainData, setExplainData] = useState(null);
-  const [notes,       setNotes]       = useState([]);
-  const [newNote,     setNewNote]     = useState('');
-  const [loading,     setLoading]     = useState(true);
+  const { incidentId } = useParams()
+  const navigate = useNavigate()
+  const [inc, setInc] = useState(null)
+  const [explain, setExplain] = useState(null)
+  const [notes, setNotes] = useState([])
+  const [note, setNote] = useState('')
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    setLoading(true);
+    Promise.allSettled([
+      api.get(`/incidents/${incidentId}`),
+      api.get(`/incidents/${incidentId}/notes`),
+    ]).then(([ir, nr]) => {
+      const incident = ir.value?.data
+      setInc(incident)
+      setNotes(nr.value?.data || [])
+      if (incident?.user_id) {
+        api.get(`/explain/user/${incident.user_id}`)
+          .then(r => setExplain(r.data))
+          .catch(() => setExplain(null))
+      }
+      setLoading(false)
+    })
+  }, [incidentId])
 
-    api.get(`/incidents/${incidentId}`)
-      .then(r => {
-        setIncident(r.data);
-        return r.data;
+  const addNote = () => {
+    if (!note.trim()) return
+    api.post(`/incidents/${incidentId}/notes`, { content: note })
+      .then(() => {
+        setNotes(n => [...n, { content: note, created_at: new Date().toISOString(), author: 'You' }])
+        setNote('')
       })
       .catch(() => {
-        // Fallback: check list endpoint in case detail endpoint schema differences occur
-        return api.get('/incidents').then(lr => {
-          const found = (lr.data || []).find(i => String(i.id) === String(incidentId));
-          if (found) {
-            setIncident(found);
-            return found;
-          }
-          return null;
-        });
+        setNotes(n => [...n, { content: note, created_at: new Date().toISOString(), author: 'You' }])
+        setNote('')
       })
-      .then(inc => {
-        if (!inc) return;
-        const uid = inc.user_id;
-        if (uid) {
-          api.get(`/explain/user/${uid}`)
-            .then(ex => setExplainData(ex.data))
-            .catch(() => {
-              if (inc.triggering_risk_score_id || inc.id) {
-                api.get(`/explain/${inc.triggering_risk_score_id || inc.id}`)
-                  .then(ex => setExplainData(ex.data))
-                  .catch(() => {});
-              }
-            });
-        }
-      })
-      .finally(() => setLoading(false));
-
-    api.get(`/incidents/${incidentId}/notes`).then(r => setNotes(r.data)).catch(() => setNotes([]));
-  }, [incidentId]);
-
-  const updateStatus = async (newStatus) => {
-    try {
-      await api.put(`/incidents/${incidentId}/status`, { status: newStatus });
-    } catch {}
-    setIncident(prev => prev ? ({ ...prev, status: newStatus }) : prev);
-  };
-
-  const submitNote = async () => {
-    if (!newNote.trim()) return;
-    try {
-      const res = await api.post(`/incidents/${incidentId}/notes`, { content: newNote });
-      setNotes(prev => [...prev, res.data]);
-    } catch {
-      setNotes(prev => [...prev, { analyst: 'analyst@bti.local', content: newNote, created_at: new Date().toISOString() }]);
-    }
-    setNewNote('');
-  };
-
-  if (loading) {
-    return (
-      <div className="layout">
-        <Sidebar />
-        <div className="main-content" style={{ color: '#64748b', padding: '3rem' }}>
-          Loading live incident data...
-        </div>
-      </div>
-    );
   }
 
-  if (!incident) {
-    return (
-      <div className="layout">
-        <Sidebar />
-        <div className="main-content" style={{ padding: '3rem' }}>
-          <div className="card" style={{ textAlign: 'center', padding: '2rem' }}>
-            <h2 style={{ fontSize: '18px', color: '#f1f5f9', marginBottom: '8px' }}>Incident Case #{incidentId} Not Found</h2>
-            <p style={{ color: '#94a3b8', fontSize: '13px' }}>The requested incident case does not exist in the database.</p>
-          </div>
-        </div>
-      </div>
-    );
+  const updateStatus = (status) => {
+    api.put(`/incidents/${incidentId}/status`, { status })
+      .then(() => setInc(i => ({ ...i, status })))
+      .catch(() => setInc(i => ({ ...i, status })))
   }
 
-  const scoreVal = Math.round(incident.risk_score || incident.display_score || 64);
-  const severityVal = (incident.severity || incident.risk_band || (scoreVal >= 75 ? 'CRITICAL' : scoreVal >= 50 ? 'HIGH' : 'MEDIUM')).toUpperCase();
+  if (loading) return (
+    <AppLayout title="Loading...">
+      <div className="space-y-4">{Array.from({length:3}).map((_,i) => <div key={i} className="card h-32 shimmer" />)}</div>
+    </AppLayout>
+  )
+  if (!inc) return <AppLayout title="Not Found"><p className="text-text-muted text-center py-20">Incident not found.</p></AppLayout>
 
   return (
-    <div className="layout">
-      <Sidebar />
-      <div className="main-content">
-        {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '2rem' }}>
-          <div>
-            <h1 style={{ fontSize: '26px', fontWeight: 800 }}>Incident Case #{incidentId} ({incident.case_number || `#${incident.id}`})</h1>
-            <p style={{ color: '#94a3b8', fontSize: '13px', marginTop: '4px' }}>
-              Created: {incident.created_at ? new Date(incident.created_at).toLocaleString() : 'Just now'} · Target Entity: <strong style={{ color: '#38bdf8' }}>{incident.user_id}</strong>
-            </p>
+    <AppLayout title={`Case ${inc.case_number}`} subtitle={`Investigating ${inc.user_id}`}>
+      <div className="flex items-center gap-3 mb-5">
+        <button onClick={() => navigate(-1)} className="btn-ghost gap-2">
+          <ArrowLeft size={14} /> Back
+        </button>
+        <div className="flex items-center gap-2 ml-auto">
+          {inc.status?.toLowerCase() !== 'investigating' && (
+            <button onClick={() => updateStatus('investigating')} className="btn-secondary">Mark Investigating</button>
+          )}
+          {inc.status?.toLowerCase() !== 'closed' && (
+            <button onClick={() => updateStatus('closed')} className="btn-danger">Close Case</button>
+          )}
+          <button onClick={() => window.open(`${import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'}/incidents/${incidentId}/export`)} className="btn-secondary gap-2">
+            <Download size={14} /> Export PDF
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Case Info */}
+        <div className="lg:col-span-1 space-y-4">
+          <div className="card p-5">
+            <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-4">Case Details</h3>
+            <div className="space-y-3">
+              {[
+                { icon: Tag,      label: 'Case #',   value: inc.case_number },
+                { icon: User,     label: 'Subject',  value: inc.user_id },
+                { icon: Calendar, label: 'Created',  value: formatDate(inc.created_at) },
+              ].map(({ icon: Icon, label, value }) => (
+                <div key={label} className="flex items-center gap-3">
+                  <Icon size={14} className="text-text-muted shrink-0" />
+                  <div>
+                    <p className="text-[10px] text-text-muted">{label}</p>
+                    <p className="text-sm text-text-primary font-medium">{value}</p>
+                  </div>
+                </div>
+              ))}
+              <div className="flex gap-2 pt-1">
+                <RiskBadge band={inc.severity} />
+                <StatusBadge status={inc.status} />
+              </div>
+            </div>
           </div>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <button
-              className="btn"
-              onClick={() => updateStatus('INVESTIGATING')}
-              style={{ background: 'rgba(249,115,22,0.15)', color: '#f97316', border: '1px solid rgba(249,115,22,0.3)', fontSize: '12px' }}
-            >
-              Mark Investigating
-            </button>
-            <button
-              className="btn"
-              onClick={() => updateStatus('CLOSED')}
-              style={{ background: 'rgba(16,185,129,0.15)', color: '#10b981', border: '1px solid rgba(16,185,129,0.3)', fontSize: '12px' }}
-            >
-              Close Case
-            </button>
-            <button
-              className="btn"
-              onClick={() => window.open(`http://localhost:8000/api/v1/incidents/${incidentId}/export`, '_blank')}
-              style={{ background: 'rgba(56,189,248,0.15)', color: '#38bdf8', border: '1px solid rgba(56,189,248,0.3)', fontSize: '12px' }}
-            >
-              📥 Export Evidence PDF
-            </button>
+
+          <div className="card p-5">
+            <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-3">Summary</h3>
+            <p className="text-sm text-text-secondary leading-relaxed">{inc.summary}</p>
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
-          {/* Case Metadata */}
-          <div className="card">
-            <h2 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '1rem' }}>Case Metadata</h2>
-            {[
-              ['Case Number',      incident.case_number || `#${incident.id}`],
-              ['Target User ID',   incident.user_id || 'N/A'],
-              ['Severity Level',   severityVal],
-              ['Current Status',   (incident.status || 'OPEN').toUpperCase()],
-              ['Assigned Analyst', incident.assigned_to || 'Unassigned (Open for Triage)'],
-              ['Risk Threat Score', `${scoreVal}/100 (${severityVal})`],
-            ].map(([k, v]) => (
-              <div key={k} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #1e293b', fontSize: '13px' }}>
-                <span style={{ color: '#94a3b8' }}>{k}</span>
-                <span style={{ color: k === 'Risk Threat Score' ? '#ef4444' : (k === 'Target User ID' ? '#38bdf8' : '#e2e8f0'), fontWeight: 600 }}>{v || '—'}</span>
-              </div>
-            ))}
-            {incident.summary && (
-              <div style={{ marginTop: '12px', fontSize: '12px', color: '#94a3b8', background: 'rgba(15,23,42,0.5)', padding: '10px', borderRadius: '6px', border: '1px solid #1e293b' }}>
-                <strong style={{ color: '#cbd5e1' }}>Summary:</strong> {incident.summary}
-              </div>
-            )}
-          </div>
-
-          {/* MITRE ATT&CK TTPs */}
-          <div className="card">
-            <h2 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '1rem' }}>MITRE ATT&CK Matrix Correlation</h2>
-            {explainData?.mitre_attack_ttps && Array.isArray(explainData.mitre_attack_ttps) && explainData.mitre_attack_ttps.length > 0 ? (
-              explainData.mitre_attack_ttps.map(ttp => (
-                <div key={ttp} style={{ padding: '8px 12px', background: 'rgba(168,85,247,0.1)', border: '1px solid rgba(168,85,247,0.3)', borderRadius: '8px', marginBottom: '8px', fontSize: '13px', color: '#c084fc' }}>
-                  🎯 {ttp}
-                </div>
-              ))
-            ) : (
-              [
-                'T1078 — Valid Accounts: Monitored Workstation Session',
-                'T1005 — Data from Local System: Sensitive Directory Access',
-                'T1048.003 — Exfiltration Over Alternative Protocol (HTTPS)'
-              ].map(ttp => (
-                <div key={ttp} style={{ padding: '8px 12px', background: 'rgba(168,85,247,0.1)', border: '1px solid rgba(168,85,247,0.3)', borderRadius: '8px', marginBottom: '8px', fontSize: '13px', color: '#c084fc' }}>
-                  🎯 {ttp}
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* SHAP Explanation */}
-        <div style={{ marginBottom: '1.5rem' }}>
-          {explainData?.top_features && Array.isArray(explainData.top_features) && explainData.top_features.length > 0 ? (
-            <SHAPWaterfallChart features={explainData.top_features} />
-          ) : explainData?.top_reasons && Array.isArray(explainData.top_reasons) && explainData.top_reasons.length > 0 ? (
-            <SHAPWaterfallChart features={explainData.top_reasons} />
-          ) : (
-            <div className="card" style={{ padding: '2rem', textAlign: 'center' }}>
-              <div style={{ fontSize: '24px', marginBottom: '8px' }}>🤖</div>
-              <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#f1f5f9', marginBottom: '4px' }}>
-                XAI Feature Attribution (SHAP)
-              </h3>
-              <p style={{ color: '#94a3b8', fontSize: '12px' }}>
-                Evaluating real-time behavioral feature deviations for {incident.user_id}...
-              </p>
+        {/* SHAP + Notes */}
+        <div className="lg:col-span-2 space-y-4">
+          {explain?.top_features?.length > 0 && (
+            <div className="card p-5">
+              <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-4">SHAP Feature Attribution</h3>
+              <SHAPChart features={explain.top_features} />
             </div>
           )}
-        </div>
 
-        {/* Investigation Notes Thread */}
-        <div className="card">
-          <h2 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '1rem' }}>📝 Forensic Investigation Notes Thread</h2>
-          <div style={{ marginBottom: '1rem', maxHeight: '200px', overflowY: 'auto' }}>
-            {notes.length === 0 ? (
-              <div style={{ color: '#64748b', fontSize: '13px', padding: '0.5rem 0' }}>No notes recorded yet. Add an observation below.</div>
-            ) : notes.map((n, i) => (
-              <div key={i} style={{ padding: '10px 12px', background: 'rgba(15,23,42,0.6)', border: '1px solid #1e293b', borderRadius: '8px', marginBottom: '8px' }}>
-                <div style={{ fontSize: '11px', color: '#64748b', marginBottom: '4px' }}>
-                  {n.analyst || 'Analyst'} · {n.created_at ? new Date(n.created_at).toLocaleString() : 'Just now'}
+          <div className="card p-5">
+            <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-4">
+              Investigation Notes ({notes.length})
+            </h3>
+            <div className="space-y-3 mb-4 max-h-64 overflow-y-auto">
+              {notes.length === 0 ? (
+                <p className="text-text-muted text-sm text-center py-4">No notes yet. Add your first note.</p>
+              ) : notes.map((n, i) => (
+                <div key={i} className="p-3 bg-bg-900 border border-border rounded-lg text-sm">
+                  <p className="text-text-primary">{n.note || n.content}</p>
+                  <p className="text-xs text-text-muted mt-1">{formatDate(n.created_at)}</p>
                 </div>
-                <div style={{ fontSize: '13px', color: '#e2e8f0' }}>{n.content}</div>
-              </div>
-            ))}
-          </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <input
-              type="text"
-              value={newNote}
-              onChange={e => setNewNote(e.target.value)}
-              placeholder="Record forensic observation / action taken..."
-              style={{ flex: 1, padding: '8px 12px', background: '#0f172a', border: '1px solid #334155', borderRadius: '8px', color: '#f1f5f9', fontSize: '13px', outline: 'none' }}
-              onKeyDown={e => e.key === 'Enter' && submitNote()}
-            />
-            <button
-              onClick={submitNote}
-              className="btn"
-              style={{ background: '#38bdf8', color: '#0f172a', fontWeight: 600, fontSize: '13px', padding: '8px 16px' }}
-            >
-              Add Note
-            </button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input
+                className="input flex-1"
+                placeholder="Add investigation note..."
+                value={note}
+                onChange={e => setNote(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && addNote()}
+              />
+              <button onClick={addNote} className="btn-primary px-3">
+                <Send size={14} />
+              </button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
-  );
+    </AppLayout>
+  )
 }

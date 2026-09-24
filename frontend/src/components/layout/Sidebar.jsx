@@ -1,95 +1,149 @@
-import React, { useEffect, useState } from 'react';
-import { NavLink } from 'react-router-dom';
-import api from '../../api/client';
-import { hasRole } from '../../utils/auth';
+import { useState } from 'react'
+import { NavLink, useNavigate } from 'react-router-dom'
+import { getUser, clearAuth, hasRole, getRoleLabel } from '../../utils/auth'
+import api from '../../api/client'
+import { useEffect } from 'react'
+import {
+  LayoutDashboard, ShieldAlert, Siren, Users, Map,
+  HardDrive, FileText, Search, Database, Settings,
+  LogOut, Shield, X
+} from 'lucide-react'
 
-const NAV = [
-  { path: '/dashboard', label: '📊 Dashboard',     roles: null },
-  { path: '/incidents', label: '🚨 Incidents',     roles: null },
-  { path: '/alerts',    label: '🔔 Alerts',        roles: null },
-  { path: '/users/101', label: '👤 Users (UBA)',   roles: null },
-  { path: '/hunt',      label: '🔍 Threat Hunt',   roles: null },
-  { path: '/heatmap',   label: '🗺️ Heatmap',       roles: null },
-  { path: '/assets',    label: '🏛️ Assets',        roles: ['admin'] },
-  { path: '/audit',     label: '📋 Audit Log',     roles: ['admin', 'compliance', 'manager'] },
-  { path: '/storage',   label: '🗄️ Storage Vault', roles: ['team_lead', 'manager', 'hod', 'admin'] },
-  { path: '/settings',  label: '⚙️ Settings',      roles: ['admin'] },
-];
+const NAV_ITEMS = [
+  { to: '/dashboard',  icon: LayoutDashboard, label: 'Dashboard',      roles: null },
+  { to: '/alerts',     icon: Siren,           label: 'Alerts',         roles: null, badge: true },
+  { to: '/incidents',  icon: ShieldAlert,     label: 'Incidents',      roles: null },
+  { to: '/users',      icon: Users,           label: 'User Profiles',  roles: null },
+  { to: '/heatmap',    icon: Map,             label: 'Risk Heatmap',   roles: ['admin','hod','manager','team_lead'] },
+  { to: '/assets',     icon: HardDrive,       label: 'Asset Registry', roles: ['admin','hod','manager'] },
+  { to: '/hunt',       icon: Search,          label: 'Threat Hunt',    roles: ['admin','analyst','team_lead'] },
+  { to: '/audit',      icon: FileText,        label: 'Audit Trail',    roles: ['admin','hod','manager'] },
+  { to: '/storage',    icon: Database,        label: 'Storage Vault',  roles: ['admin','hod','manager','team_lead'] },
+]
+const ADMIN_ITEMS = [
+  { to: '/manage/users', icon: Users,     label: 'User Management', roles: ['admin'] },
+  { to: '/settings',     icon: Settings,  label: 'Settings',        roles: ['admin','hod'] },
+]
 
-export default function Sidebar() {
-  const [alertCount, setAlertCount] = useState(3);
+export default function Sidebar({ isOpen, onClose }) {
+  const [alertCount, setAlertCount] = useState(0)
+  const navigate = useNavigate()
+  const user = getUser()
 
   useEffect(() => {
-    const fetchAlerts = () => {
-      api.get('/alerts')
-        .then(r => {
-          if (Array.isArray(r.data)) {
-            setAlertCount(r.data.length);
-          }
-        })
-        .catch(() => {});
-    };
+    const fetch = () => api.get('/alerts').then(r => setAlertCount((r.data||[]).length)).catch(()=>{})
+    fetch()
+    const t = setInterval(fetch, 15000)
+    return () => clearInterval(t)
+  }, [])
 
-    fetchAlerts();
-    const interval = setInterval(fetchAlerts, 15000);
-    return () => clearInterval(interval);
-  }, []);
+  const handleLogout = () => { clearAuth(); navigate('/login') }
+  const visibleNav = NAV_ITEMS.filter(i => !i.roles || hasRole(i.roles))
+  const visibleAdmin = ADMIN_ITEMS.filter(i => hasRole(i.roles))
 
-  const handleSignOut = () => {
-    localStorage.removeItem('bti_token');
-    window.location.href = '/login';
-  };
+  const displayName = user?.full_name || user?.email?.split('@')[0] || user?.username?.split('@')[0] || 'User'
+  const initials = displayName.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'U'
 
-  // Filter routes according to active user role
-  const visibleNav = NAV.filter(n => !n.roles || hasRole(n.roles));
-
-  return (
-    <aside style={{ width: 'var(--sidebar-width)', background: '#1e293b', borderRight: '1px solid #334155', position: 'fixed', top: 0, left: 0, height: '100vh', display: 'flex', flexDirection: 'column', padding: '1.5rem 0', zIndex: 100 }}>
-      <div style={{ padding: '0 1.5rem 1.5rem', borderBottom: '1px solid #334155' }}>
-        <div style={{ fontSize: '18px', fontWeight: 800, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span>🛡️</span> BTI Platform
+  const sidebarContent = (
+    <aside className="flex flex-col h-full w-64 bg-white border-r border-border">
+      {/* Logo */}
+      <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg flex items-center justify-center"
+            style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}>
+            <Shield size={16} className="text-white" />
+          </div>
+          <div>
+            <p className="text-sm font-bold text-text-primary tracking-wide">BTI Platform</p>
+            <p className="text-[10px] text-text-muted">Threat Intelligence</p>
+          </div>
         </div>
-        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>Behavioral Threat Intelligence</div>
+        <button onClick={onClose} className="lg:hidden p-1 text-text-muted hover:text-text-primary transition-colors">
+          <X size={16} />
+        </button>
       </div>
 
-      <nav style={{ flex: 1, padding: '1rem 0', overflowY: 'auto' }}>
-        {visibleNav.map(n => (
-          <NavLink
-            key={n.path}
-            to={n.path}
-            style={({ isActive }) => ({
-              display: 'block',
-              padding: '10px 1.5rem',
-              fontSize: '13px',
-              fontWeight: 500,
-              color: isActive ? '#38bdf8' : '#94a3b8',
-              textDecoration: 'none',
-              background: isActive ? 'rgba(56,189,248,0.08)' : 'transparent',
-              borderLeft: isActive ? '3px solid #38bdf8' : '3px solid transparent',
-              transition: 'all 0.15s',
-            })}
+      {/* Nav */}
+      <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
+        <div className="pb-1 px-2">
+          <p className="text-[10px] font-semibold text-text-muted uppercase tracking-widest">Navigation</p>
+        </div>
+        {visibleNav.map(({ to, icon: Icon, label, badge }) => (
+          <NavLink key={to} to={to} onClick={onClose}
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-150
+              ${isActive
+                ? 'bg-[#eef2ff] text-[#4f46e5] font-semibold'
+                : 'text-text-secondary hover:bg-bg-800 hover:text-text-primary'}`
+            }
           >
-            <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              {n.label}
-              {n.path === '/alerts' && alertCount > 0 && (
-                <span style={{ background: '#ef4444', color: '#fff', fontSize: '10px', fontWeight: 700, padding: '1px 6px', borderRadius: '999px', minWidth: '18px', textAlign: 'center' }}>
-                  {alertCount}
-                </span>
-              )}
-            </span>
+            <Icon size={16} className="shrink-0" />
+            <span className="flex-1">{label}</span>
+            {badge && alertCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-[#fee2e2] text-[#dc2626] text-[10px] font-bold min-w-[18px] text-center">
+                {alertCount > 99 ? '99+' : alertCount}
+              </span>
+            )}
           </NavLink>
         ))}
+
+        {visibleAdmin.length > 0 && (
+          <>
+            <div className="pt-4 pb-1 px-2">
+              <p className="text-[10px] font-semibold text-text-muted uppercase tracking-widest">Administration</p>
+            </div>
+            {visibleAdmin.map(({ to, icon: Icon, label }) => (
+              <NavLink key={to} to={to} onClick={onClose}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-150
+                  ${isActive
+                    ? 'bg-[#eef2ff] text-[#4f46e5] font-semibold'
+                    : 'text-text-secondary hover:bg-bg-800 hover:text-text-primary'}`
+                }
+              >
+                <Icon size={16} className="shrink-0" />
+                <span className="flex-1">{label}</span>
+              </NavLink>
+            ))}
+          </>
+        )}
       </nav>
 
-      <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid #334155' }}>
-        <button
-          onClick={handleSignOut}
-          className="btn"
-          style={{ width: '100%', background: 'transparent', color: '#94a3b8', border: '1px solid #334155', fontSize: '12px' }}
-        >
-          Sign Out
+      {/* Footer: user + logout */}
+      <div className="p-3 border-t border-border space-y-1">
+        <div className="flex items-center gap-3 px-3 py-2">
+          <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0"
+            style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}>
+            {initials}
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium text-text-primary truncate">{displayName}</p>
+            <p className="text-[10px] text-text-muted">{getRoleLabel(user?.role)}</p>
+          </div>
+        </div>
+        <button onClick={handleLogout}
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-text-muted hover:text-risk-critical hover:bg-risk-critical-bg transition-all duration-150">
+          <LogOut size={16} />
+          <span>Sign Out</span>
         </button>
       </div>
     </aside>
-  );
+  )
+
+  return (
+    <>
+      {/* Desktop */}
+      <div className="hidden lg:flex fixed left-0 top-0 h-screen z-40">
+        {sidebarContent}
+      </div>
+
+      {/* Mobile overlay */}
+      {isOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 flex">
+          <div className="flex">{sidebarContent}</div>
+          <div className="flex-1 bg-black/30" onClick={onClose} />
+        </div>
+      )}
+    </>
+  )
 }

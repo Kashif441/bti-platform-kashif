@@ -1,209 +1,270 @@
-import React, { useEffect, useState } from 'react';
-import {
-  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip,
-  Cell, LineChart, Line, CartesianGrid, Legend
-} from 'recharts';
-import api from '../api/client';
-import Sidebar from '../components/layout/Sidebar';
+import { useState, useEffect } from 'react'
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
+import { TrendingUp, Users, Activity, ChevronRight, AlertTriangle } from 'lucide-react'
+import AppLayout from '../components/layout/AppLayout'
+import { scoreColor } from '../utils/format'
+import api from '../api/client'
 
-const getRiskColor = s => s >= 75 ? '#ef4444' : s >= 50 ? '#f97316' : s >= 25 ? '#eab308' : '#10b981';
+const BAND_META = {
+  CRITICAL: { bg: '#fef2f2', border: '#fecaca', text: '#dc2626', dot: '#dc2626' },
+  HIGH:     { bg: '#fff7ed', border: '#fed7aa', text: '#ea580c', dot: '#ea580c' },
+  MEDIUM:   { bg: '#fefce8', border: '#fde047', text: '#ca8a04', dot: '#ca8a04' },
+  LOW:      { bg: '#f0fdf4', border: '#bbf7d0', text: '#16a34a', dot: '#16a34a' },
+}
 
-const MOCK_DEPTS = [
-  { department: 'Finance', avg_risk_score: 85, user_count: 24 },
-  { department: 'Operations', avg_risk_score: 62, user_count: 48 },
-  { department: 'Engineering', avg_risk_score: 28, user_count: 110 },
-  { department: 'HR', avg_risk_score: 19, user_count: 15 },
-  { department: 'Legal', avg_risk_score: 34, user_count: 8 },
-  { department: 'IT / Security', avg_risk_score: 55, user_count: 19 }
-];
+function getBand(score) {
+  if (score >= 75) return 'CRITICAL'
+  if (score >= 60) return 'HIGH'
+  if (score >= 40) return 'MEDIUM'
+  return 'LOW'
+}
 
-const MOCK_TREND = [
-  { date: 'Day -6', avg_risk_score: 42 },
-  { date: 'Day -5', avg_risk_score: 45 },
-  { date: 'Day -4', avg_risk_score: 48 },
-  { date: 'Day -3', avg_risk_score: 65 },
-  { date: 'Day -2', avg_risk_score: 78 },
-  { date: 'Yesterday', avg_risk_score: 82 },
-  { date: 'Today', avg_risk_score: 85 },
-];
+function RiskPill({ band }) {
+  const m = BAND_META[band] || BAND_META.LOW
+  return (
+    <span style={{
+      fontSize: 9, fontWeight: 700, letterSpacing: '.06em',
+      color: m.text, background: m.bg, border: `1px solid ${m.border}`,
+      borderRadius: 99, padding: '2px 7px'
+    }}>{band}</span>
+  )
+}
 
-export default function Heatmap() {
-  const [depts, setDepts]             = useState([]);
-  const [loading, setLoading]         = useState(true);
-  const [refreshing, setRefreshing]   = useState(false);
-  const [selected, setSelected]       = useState(null);
-  const [trendData, setTrendData]     = useState([]);
-  const [trendLoading, setTrendLoading] = useState(false);
-
-  const fetchDepts = () => {
-    setLoading(true);
-    api.get('/heatmap/departments')
-      .then(r => {
-        if (Array.isArray(r.data) && r.data.length > 0) {
-          setDepts(r.data);
-        } else {
-          setDepts(MOCK_DEPTS);
-        }
-      })
-      .catch(() => setDepts(MOCK_DEPTS))
-      .finally(() => setLoading(false));
-  };
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    try {
-      await api.get('/heatmap/refresh');
-    } catch {}
-    fetchDepts();
-    setRefreshing(false);
-  };
-
-  const handleDeptClick = (dept) => {
-    if (selected === dept) {
-      setSelected(null);
-      setTrendData([]);
-      return;
-    }
-    setSelected(dept);
-    setTrendLoading(true);
-    api.get(`/heatmap/departments/${encodeURIComponent(dept)}/trend`)
-      .then(r => {
-        if (Array.isArray(r.data) && r.data.length > 0) {
-          setTrendData(r.data);
-        } else {
-          setTrendData(MOCK_TREND);
-        }
-      })
-      .catch(() => setTrendData(MOCK_TREND))
-      .finally(() => setTrendLoading(false));
-  };
-
-  useEffect(() => {
-    fetchDepts();
-  }, []);
-
-  const chartData = depts.map(d => ({
-    dept: d.department,
-    score: Math.round(d.avg_risk_score || d.display_score || d.avg_risk || 0),
-    users: d.user_count || d.total_users || 12,
-  }));
+function DeptCard({ dept, selected, onClick }) {
+  const score = dept.avg_risk_score ?? dept.display_score ?? 0
+  const color = scoreColor(score)
+  const band  = dept.risk_band || getBand(score)
+  const isSelected = selected?.department === dept.department
 
   return (
-    <div className="layout">
-      <Sidebar />
-      <div className="main-content">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-          <div>
-            <h1 style={{ fontSize: '26px', fontWeight: 800 }}>🗺️ Department Risk Heatmap (M8)</h1>
-            <p style={{ color: '#64748b', fontSize: '13px', marginTop: '4px' }}>
-              Real-time departmental risk posture · Click a department bar to inspect its 7-day risk trend
-            </p>
-          </div>
-          <button onClick={handleRefresh} className="btn btn-primary" disabled={refreshing}>
-            {refreshing ? 'Refreshing...' : '🔄 Refresh Redis Cache'}
-          </button>
+    <button
+      onClick={onClick}
+      style={{
+        background: isSelected ? '#f5f3ff' : '#fff',
+        border: `1.5px solid ${isSelected ? '#8b5cf6' : '#ebebeb'}`,
+        borderRadius: 14,
+        padding: '16px',
+        textAlign: 'left',
+        width: '100%',
+        cursor: 'pointer',
+        transition: 'all .18s',
+        boxShadow: isSelected ? '0 0 0 3px #8b5cf620' : '0 1px 3px rgba(0,0,0,.04)',
+      }}
+    >
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 }}>
+        <div>
+          <p style={{ fontSize: 13, fontWeight: 600, color: '#111', marginBottom: 4, lineHeight: 1.3 }}>
+            {dept.department}
+          </p>
+          <RiskPill band={band} />
         </div>
-
-        {/* Heatmap Metric Tiles */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '12px', marginBottom: '1.5rem' }}>
-          {chartData.map(d => {
-            const color = getRiskColor(d.score);
-            const isSel = selected === d.dept;
-            return (
-              <div
-                key={d.dept}
-                onClick={() => handleDeptClick(d.dept)}
-                style={{
-                  background: isSel ? `${color}30` : `${color}15`,
-                  border: isSel ? `2px solid ${color}` : `1px solid ${color}40`,
-                  borderRadius: '12px',
-                  padding: '1rem',
-                  cursor: 'pointer',
-                  textAlign: 'center',
-                  transition: 'all 0.2s',
-                }}
-              >
-                <div style={{ fontSize: '24px', fontWeight: 800, color }}>{d.score}</div>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: '#e2e8f0', marginTop: '4px' }}>{d.dept}</div>
-                <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>{d.users} monitored users</div>
-              </div>
-            );
-          })}
+        <div style={{ textAlign: 'right' }}>
+          <p style={{ fontSize: 22, fontWeight: 800, color, lineHeight: 1, fontFamily: 'monospace' }}>{score}</p>
+          <p style={{ fontSize: 10, color: '#bbb', marginTop: 2 }}>/ 100</p>
         </div>
+      </div>
 
-        {/* Main Recharts Bar Chart — RiskHeatmapGrid */}
-        <div className="card" style={{ marginBottom: '1.5rem' }}>
-          <h2 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '1rem' }}>Aggregated Department Risk Comparison</h2>
-          {loading ? (
-            <div style={{ textAlign: 'center', color: '#64748b', padding: '3rem' }}>Loading department telemetry...</div>
-          ) : (
-            <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={chartData} margin={{ top: 10, right: 20, left: -10, bottom: 10 }}
-                onClick={e => e?.activePayload && handleDeptClick(e.activePayload[0]?.payload?.dept)}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.4} />
-                <XAxis dataKey="dept" stroke="#94a3b8" fontSize={11} />
-                <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={11} />
-                <Tooltip
-                  cursor={{ fill: 'rgba(56,189,248,0.05)' }}
-                  contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px', color: '#fff' }}
-                  formatter={(v, n, item) => [`Risk Score: ${v}`, `${item.payload.users} users`]}
-                />
-                <Bar dataKey="score" radius={[6, 6, 0, 0]} cursor="pointer">
-                  {chartData.map((entry, i) => (
-                    <Cell
-                      key={i}
-                      fill={getRiskColor(entry.score)}
-                      opacity={selected && selected !== entry.dept ? 0.35 : 1}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          )}
+      {/* Progress bar */}
+      <div style={{ width: '100%', height: 6, background: '#f0f0f0', borderRadius: 99, overflow: 'hidden', marginBottom: 10 }}>
+        <div style={{
+          height: '100%', borderRadius: 99,
+          width: `${score}%`,
+          background: `linear-gradient(90deg, ${color}88, ${color})`,
+          transition: 'width .4s ease',
+        }} />
+      </div>
+
+      {/* Footer */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <Users size={11} style={{ color: '#bbb' }} />
+          <span style={{ fontSize: 11, color: '#999' }}>{dept.user_count || 0} users</span>
         </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <Activity size={11} style={{ color: '#bbb' }} />
+          <span style={{ fontSize: 11, color: '#999' }}>{dept.total_events || 0} events</span>
+        </div>
+        <ChevronRight size={13} style={{ color: isSelected ? '#8b5cf6' : '#ccc' }} />
+      </div>
+    </button>
+  )
+}
 
-        {/* Drill-Down Trend Line Chart */}
-        {selected && (
-          <div className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <h2 style={{ fontSize: '15px', fontWeight: 700 }}>
-                📈 7-Day Risk Trajectory — <span style={{ color: '#38bdf8' }}>{selected}</span>
-              </h2>
-              <button
-                onClick={() => { setSelected(null); setTrendData([]); }}
-                style={{ fontSize: '12px', color: '#94a3b8', background: 'transparent', border: 'none', cursor: 'pointer' }}
-              >
-                ✕ Close Drill-Down
-              </button>
-            </div>
-            {trendLoading ? (
-              <div style={{ textAlign: 'center', color: '#64748b', padding: '2rem' }}>Loading historical trend...</div>
-            ) : trendData.length === 0 ? (
-              <div style={{ textAlign: 'center', color: '#64748b', padding: '2rem', fontSize: '13px' }}>
-                No trend history available.
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height={220}>
-                <LineChart data={trendData} margin={{ top: 10, right: 20, left: -10, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.4} />
-                  <XAxis dataKey="date" stroke="#94a3b8" fontSize={11} />
-                  <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={11} />
-                  <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px', color: '#fff' }} />
-                  <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  <Line
-                    type="monotone"
-                    dataKey="avg_risk_score"
-                    name="Avg Risk Score"
-                    stroke={getRiskColor(trendData[trendData.length - 1]?.avg_risk_score || 0)}
-                    strokeWidth={3}
-                    dot={{ r: 4 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        )}
+function TrendTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null
+  const val = payload[0]?.value
+  const band = getBand(val)
+  const m = BAND_META[band]
+  return (
+    <div style={{
+      background: '#fff', border: '1px solid #ebebeb', borderRadius: 10,
+      padding: '10px 14px', boxShadow: '0 8px 24px rgba(0,0,0,.10)', minWidth: 150,
+    }}>
+      <p style={{ fontSize: 11, fontWeight: 600, color: '#999', marginBottom: 8 }}>{label}</p>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <span style={{ fontSize: 11, color: '#666' }}>Avg Risk Score</span>
+        <span style={{ fontSize: 14, fontWeight: 800, color: m.text, fontFamily: 'monospace' }}>{val}</span>
+      </div>
+      <div style={{ marginTop: 6 }}>
+        <RiskPill band={band} />
       </div>
     </div>
-  );
+  )
+}
+
+export default function Heatmap() {
+  const [depts, setDepts] = useState([])
+  const [selected, setSelected] = useState(null)
+  const [trend, setTrend] = useState([])
+  const [trendLoading, setTrendLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
+
+  const fetchDepts = () => {
+    setLoading(true)
+    api.get('/heatmap/departments')
+      .then(r => setDepts(Array.isArray(r.data) ? r.data : Object.entries(r.data).map(([k, v]) => ({ department: k, ...v }))))
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }
+
+  useEffect(() => { fetchDepts() }, [])
+
+  const selectDept = (dept) => {
+    setSelected(dept)
+    setTrendLoading(true)
+    api.get(`/heatmap/departments/${dept.department}/trend`)
+      .then(r => setTrend(Array.isArray(r.data) ? r.data : []))
+      .catch(() => setTrend([]))
+      .finally(() => setTrendLoading(false))
+  }
+
+  const topRisk = [...depts].sort((a, b) => (b.avg_risk_score ?? 0) - (a.avg_risk_score ?? 0))[0]
+  const avgScore = depts.length ? Math.round(depts.reduce((s, d) => s + (d.avg_risk_score ?? 0), 0) / depts.length) : 0
+  const criticalCount = depts.filter(d => getBand(d.avg_risk_score ?? 0) === 'CRITICAL').length
+
+  const trendColor = selected ? scoreColor(selected.avg_risk_score ?? 0) : '#4f46e5'
+
+  return (
+    <AppLayout title="Risk Heatmap" subtitle="Departmental threat posture" onRefresh={fetchDepts} loading={loading}>
+
+      {/* Summary bar */}
+      {!loading && depts.length > 0 && (
+        <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
+          {[
+            { label: 'Departments', value: depts.length, icon: <Activity size={14} />, color: '#4f46e5' },
+            { label: 'Avg Risk Score', value: avgScore, icon: <TrendingUp size={14} />, color: scoreColor(avgScore) },
+            { label: 'Critical Depts', value: criticalCount, icon: <AlertTriangle size={14} />, color: '#dc2626' },
+            { label: 'Highest Risk', value: topRisk?.department || '—', icon: <Users size={14} />, color: '#ea580c', small: true },
+          ].map(s => (
+            <div key={s.label} style={{
+              background: '#fff', border: '1px solid #ebebeb', borderRadius: 12,
+              padding: '12px 16px', flex: '1 1 160px', minWidth: 0,
+              boxShadow: '0 1px 3px rgba(0,0,0,.04)',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6, color: s.color }}>
+                {s.icon}
+                <span style={{ fontSize: 10, fontWeight: 600, color: '#aaa', textTransform: 'uppercase', letterSpacing: '.06em' }}>{s.label}</span>
+              </div>
+              <p style={{ fontSize: s.small ? 14 : 22, fontWeight: 800, color: s.color, fontFamily: s.small ? 'Inter' : 'monospace', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {s.value}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Department grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+        {loading
+          ? Array.from({ length: 8 }).map((_, i) => <div key={i} className="card h-32 shimmer" />)
+          : depts.map((d, i) => (
+            <DeptCard key={i} dept={d} selected={selected} onClick={() => selectDept(d)} />
+          ))
+        }
+      </div>
+
+      {/* Trend chart */}
+      {selected && (
+        <div className="card p-5 animate-slide-in">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+            <div>
+              <h3 style={{ fontSize: 14, fontWeight: 700, color: '#111', marginBottom: 4 }}>
+                {selected.department} — 7-Day Risk Trend
+              </h3>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <RiskPill band={selected.risk_band || getBand(selected.avg_risk_score ?? 0)} />
+                <span style={{ fontSize: 11, color: '#aaa' }}>{selected.user_count} users · {selected.total_events} events</span>
+              </div>
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <p style={{ fontSize: 28, fontWeight: 800, color: trendColor, lineHeight: 1, fontFamily: 'monospace' }}>
+                {selected.avg_risk_score}
+              </p>
+              <p style={{ fontSize: 10, color: '#bbb' }}>current score</p>
+            </div>
+          </div>
+
+          {trendLoading ? (
+            <div className="h-48 shimmer rounded-lg" />
+          ) : trend.length === 0 ? (
+            <div className="flex items-center justify-center h-48 text-text-muted text-sm">No trend data</div>
+          ) : (
+            <>
+              <ResponsiveContainer width="100%" height={220}>
+                <AreaChart data={trend} margin={{ top: 10, right: 16, left: -8, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%"   stopColor={trendColor} stopOpacity={0.18} />
+                      <stop offset="100%" stopColor={trendColor} stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="4 4" stroke="#f3f3f3" vertical={false} />
+                  <XAxis dataKey="date" tick={{ fill: '#bbb', fontSize: 11 }} axisLine={{ stroke: '#ebebeb' }} tickLine={false} />
+                  <YAxis domain={[0, 100]} tick={{ fill: '#bbb', fontSize: 11 }} axisLine={false} tickLine={false} width={32} />
+                  <Tooltip content={<TrendTooltip />} cursor={{ stroke: '#e0e0e0', strokeWidth: 1.5, strokeDasharray: '4 2' }} />
+                  <ReferenceLine y={75} stroke="#f59e0b" strokeDasharray="5 3" strokeWidth={1.5}
+                    label={{ value: 'Alert 75', position: 'insideTopRight', fontSize: 10, fill: '#f59e0b', fontWeight: 600, dy: -6 }} />
+                  <ReferenceLine y={60} stroke="#ea580c" strokeDasharray="3 3" strokeWidth={1}
+                    label={{ value: 'High 60', position: 'insideTopRight', fontSize: 10, fill: '#ea580c', fontWeight: 600, dy: -6 }} />
+                  <Area
+                    type="monotone" dataKey="avg_risk_score" name="Risk Score"
+                    stroke={trendColor} strokeWidth={2.5}
+                    fill="url(#trendGrad)"
+                    dot={{ r: 4, fill: '#fff', stroke: trendColor, strokeWidth: 2 }}
+                    activeDot={{ r: 6, fill: '#fff', stroke: trendColor, strokeWidth: 2.5 }}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+
+              {/* Mini legend */}
+              <div style={{ display: 'flex', gap: 16, marginTop: 10, paddingTop: 10, borderTop: '1px solid #f3f3f3', flexWrap: 'wrap' }}>
+                {[
+                  { color: trendColor,  label: 'Avg Risk Score', dashed: false },
+                  { color: '#f59e0b',   label: 'Alert Threshold (75)',  dashed: true },
+                  { color: '#ea580c',   label: 'High Risk (60)', dashed: true },
+                ].map(item => (
+                  <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <svg width="20" height="10">
+                      <line x1="0" y1="5" x2="20" y2="5" stroke={item.color} strokeWidth="2"
+                        strokeDasharray={item.dashed ? '4 2' : undefined} strokeLinecap="round" />
+                    </svg>
+                    <span style={{ fontSize: 11, color: '#666', fontWeight: 500 }}>{item.label}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {!selected && !loading && depts.length > 0 && (
+        <div className="card p-8 text-center">
+          <TrendingUp size={24} className="text-text-muted mx-auto mb-3" />
+          <p className="text-sm font-medium text-text-primary mb-1">Select a department</p>
+          <p className="text-sm text-text-muted">Click any department card above to view its 7-day risk trend.</p>
+        </div>
+      )}
+    </AppLayout>
+  )
 }

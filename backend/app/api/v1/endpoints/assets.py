@@ -3,6 +3,7 @@ app/api/v1/endpoints/assets.py
 M1.1 Critical Crown Jewel Asset Registry — DB-backed CRUD.
 """
 import logging
+from datetime import datetime
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
@@ -49,6 +50,7 @@ class AssetOut(BaseModel):
     d_score: float
     owner: Optional[str] = None
     location: Optional[str] = None
+    created_at: Optional[datetime] = None
 
     model_config = {"from_attributes": True}
 

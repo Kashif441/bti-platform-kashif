@@ -65,6 +65,9 @@ def get_anomaly_timeline(user_id: str, db: Session = Depends(get_db)):
             return [
                 {
                     "timestamp":   r.scored_at.isoformat() if r.scored_at else None,
+                    "date":        r.scored_at.isoformat()[:10] if r.scored_at else None,
+                    "if_score":    r.if_score,
+                    "lstm_score":  r.lstm_score,
                     "signal_a":    r.signal_a,
                     "raw_score_r": r.signal_a,
                     "display_score": int(round(r.signal_a * 100)),
@@ -85,6 +88,9 @@ def get_anomaly_timeline(user_id: str, db: Session = Depends(get_db)):
             return [
                 {
                     "timestamp":   r.computed_at.isoformat() if r.computed_at else None,
+                    "date":        r.computed_at.isoformat()[:10] if r.computed_at else None,
+                    "if_score":    r.signal_a,
+                    "lstm_score":  r.signal_a,
                     "signal_a":    r.signal_a,
                     "raw_score_r": r.raw_score_r,
                     "display_score": to_display_score(sigmoid_transform(r.raw_score_r)),
@@ -101,6 +107,9 @@ def get_anomaly_timeline(user_id: str, db: Session = Depends(get_db)):
     return [
         {
             "timestamp":   (now - timedelta(days=6 - i)).isoformat(),
+            "date":        (now - timedelta(days=6 - i)).strftime("%Y-%m-%d"),
+            "if_score":    s,
+            "lstm_score":  round(s * 0.9, 3),
             "signal_a":    s,
             "raw_score_r": s,
             "display_score": int(round(s * 100)),

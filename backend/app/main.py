@@ -81,6 +81,16 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"⚠️ ML Services startup warning (check artifacts directory): {e}")
 
+    # --- 1b. Startup: Initialize SHAP Explainers ---
+    try:
+        from app.services.shap_explainer import init_shap_explainers
+        if_model = app.state.if_service.model if hasattr(app.state, 'if_service') else None
+        lstm_model = app.state.lstm_service.model if hasattr(app.state, 'lstm_service') else None
+        init_shap_explainers(if_model, lstm_model)
+        logger.info("✅ SHAP Explainers initialized.")
+    except Exception as e:
+        logger.warning(f"⚠️ SHAP initialization warning: {e}")
+
     # --- 2. Startup: Background Scheduler (Nightly Baselines) ---
     scheduler = None
     try:

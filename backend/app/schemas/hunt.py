@@ -21,6 +21,10 @@ class ThreatHuntTimelineItem(BaseModel):
     resource:     Optional[str] = None
     destination:  Optional[str] = None
     bytes:        Optional[int] = None
+    risk_score:   Optional[float] = None
+    risk_band:    Optional[str] = None
+    source:       Optional[str] = None
+    detail:       Optional[Dict[str, Any]] = None
 
 
 class ThreatHuntResponse(BaseModel):

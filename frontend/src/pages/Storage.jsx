@@ -1,135 +1,103 @@
-import React, { useEffect, useState } from 'react';
-import api from '../api/client';
-import Sidebar from '../components/layout/Sidebar';
+import { useState, useEffect } from 'react'
+import { Download, Upload, Database, HardDrive } from 'lucide-react'
+import AppLayout from '../components/layout/AppLayout'
+import PageHeader from '../components/ui/PageHeader'
+import { Table, Th, Td, Tr } from '../components/ui/Table'
+import EmptyState from '../components/ui/EmptyState'
+import api from '../api/client'
+import { formatDate, formatBytes } from '../utils/format'
 
 export default function Storage() {
-  const [files, setFiles]     = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [files, setFiles] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [uploading, setUploading] = useState(false)
 
   const fetchFiles = () => {
-    setLoading(true);
-    // Send role header to pass RBAC check for leadership
-    api.get('/storage/browse', {
-      headers: { 'X-User-Role': 'hod' }
-    })
-      .then(r => {
-        // Backend returns { bucket: "...", total_files: N, files: [...] }
-        const rawList = r.data?.files || (Array.isArray(r.data) ? r.data : []);
-
-        if (rawList.length > 0) {
-          const formatted = rawList.map((item, idx) => {
-            const key = item.key || item.s3_key || item.filename || `file_${idx}`;
-            const parts = key.split('/');
-            const filename = parts.length > 1 ? parts.slice(1).join('/') : key;
-            const uploader = parts.length > 1 ? parts[0] : (item.uploaded_by || 'agent');
-            const sizeKb = item.size_bytes ? (item.size_bytes / 1024).toFixed(1) : (item.size_kb || '1.0');
-            const date = item.last_modified || item.created_at || new Date().toISOString();
-
-            return {
-              id: idx + 1,
-              s3_key: key,
-              filename,
-              uploader,
-              sizeKb,
-              date
-            };
-          });
-          setFiles(formatted);
-        } else {
-          setFiles([]);
-        }
-      })
-      .catch(() => {
-        setFiles([]);
-      })
-      .finally(() => setLoading(false));
-  };
+    api.get('/storage/browse', { headers: { 'X-User-Role': 'hod' } })
+      .then(r => setFiles(r.data.files || []))
+      .catch(() => setFiles([]))
+      .finally(() => setLoading(false))
+  }
 
   useEffect(() => {
-    fetchFiles();
-  }, []);
+    let cancelled = false
+    api.get('/storage/browse', { headers: { 'X-User-Role': 'hod' } })
+      .then(r => { if (!cancelled) { setFiles(r.data.files || []); setLoading(false) } })
+      .catch(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [])
 
-  const download = async (s3Key, filename) => {
-    try {
-      const res = await api.get(`/storage/download/${s3Key}`, {
-        headers: { 'X-User-Role': 'hod' }
-      });
-      const url = res.data?.download_url || res.data?.url;
-      if (url) {
-        window.open(url, '_blank');
-      } else {
-        alert(`Downloaded: ${filename}`);
-      }
-    } catch {
-      alert(`Retrieving presigned URL for ${filename}...`);
-    }
-  };
+  const download = (key) => {
+    api.get(`/storage/download/${encodeURIComponent(key)}`, { headers: { 'X-User-Role': 'hod' } })
+      .then(r => window.open(r.data.download_url))
+      .catch(() => {})
+  }
+
+  const upload = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploading(true)
+    const form = new FormData()
+    form.append('file', file)
+    form.append('user_id', 'manual_upload')
+    form.append('reason', 'Manual vault upload')
+    api.post('/storage/backup', form)
+      .then(() => fetchFiles())
+      .catch(() => {})
+      .finally(() => setUploading(false))
+  }
 
   return (
-    <div className="layout">
-      <Sidebar />
-      <div className="main-content">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-          <div>
-            <h1 style={{ fontSize: '26px', fontWeight: 800 }}>🗄️ Campus Secure Cloud Storage Vault (M9)</h1>
-            <p style={{ color: '#64748b', fontSize: '13px', marginTop: '4px' }}>
-              Live encrypted MinIO S3 Object Store · Role-Gated Leadership Access (HOD / Manager)
-            </p>
+    <AppLayout title="Storage Vault" subtitle="Encrypted S3 backup management" onRefresh={fetchFiles} loading={loading}>
+      <PageHeader title="Campus Secure Cloud Storage"
+        actions={
+          <label className="btn-primary cursor-pointer gap-2">
+            <Upload size={14} />{uploading ? 'Uploading...' : 'Upload File'}
+            <input type="file" className="hidden" onChange={upload} disabled={uploading} />
+          </label>
+        }
+      />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+        {[
+          { icon: Database, label: 'Total Files', value: files.length, color: '#3b82f6' },
+          { icon: HardDrive, label: 'Total Size', value: formatBytes(files.reduce((s,f) => s + (f.size_bytes||0), 0)), color: '#8b5cf6' },
+          { icon: HardDrive, label: 'Bucket', value: 'bti-backups', color: '#06b6d4' },
+        ].map(({ icon: Icon, label, value, color }) => (
+          <div key={label} className="stat-card">
+            <div className="p-2 rounded-lg w-fit" style={{ background: `${color}15`, border: `1px solid ${color}25` }}>
+              <Icon size={14} style={{ color }} />
+            </div>
+            <p className="text-xl font-bold text-text-primary mt-2">{value}</p>
+            <p className="text-xs text-text-secondary">{label}</p>
           </div>
-          <button onClick={fetchFiles} className="btn btn-primary" style={{ padding: '8px 18px', fontSize: '12px' }}>
-            🔄 Refresh Vault
-          </button>
-        </div>
-
-        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-            <thead>
-              <tr style={{ background: '#1e293b' }}>
-                {['Encrypted File Name', 'Object Size', 'Uploader Identity', 'Upload Timestamp', 'Evidence Retrieval'].map(h => (
-                  <th key={h} style={{ padding: '12px 16px', textAlign: 'left', color: '#64748b', fontWeight: 600, fontSize: '11px', textTransform: 'uppercase' }}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
+        ))}
+      </div>
+      <div className="card">
+        {loading ? <div className="p-6 space-y-2">{Array.from({length:4}).map((_,i)=><div key={i} className="h-8 shimmer rounded"/>)}</div>
+        : files.length === 0 ? <EmptyState icon="📦" title="Vault is empty" message="Upload your first backup file." />
+        : (
+          <Table minWidth="600px">
+            <thead><tr className="border-b border-border">
+              <Th>File Key</Th><Th>Size</Th><Th>Modified</Th><Th>ETag</Th><Th></Th>
+            </tr></thead>
             <tbody>
-              {loading ? (
-                <tr><td colSpan="5" style={{ padding: '3rem', textAlign: 'center', color: '#64748b' }}>Accessing encrypted MinIO S3 bucket...</td></tr>
-              ) : files.length === 0 ? (
-                <tr>
-                  <td colSpan="5" style={{ padding: '3rem', textAlign: 'center', color: '#64748b' }}>
-                    No files found in MinIO bucket. Upload one via the Electron Agent!
-                  </td>
-                </tr>
-              ) : files.map((f) => (
-                <tr key={f.s3_key} style={{ borderTop: '1px solid #1e293b' }}>
-                  <td style={{ padding: '12px 16px', color: '#e2e8f0', fontWeight: 600 }}>
-                    <span style={{ marginRight: '8px' }}>🔐</span> {f.filename}
-                  </td>
-                  <td style={{ padding: '12px 16px', color: '#38bdf8', fontFamily: 'monospace' }}>
-                    {f.sizeKb} KB
-                  </td>
-                  <td style={{ padding: '12px 16px', color: '#a855f7', fontWeight: 600 }}>
-                    {f.uploader}
-                  </td>
-                  <td style={{ padding: '12px 16px', color: '#64748b', fontSize: '12px' }}>
-                    {new Date(f.date).toLocaleString()}
-                  </td>
-                  <td style={{ padding: '12px 16px' }}>
-                    <button
-                      onClick={() => download(f.s3_key, f.filename)}
-                      className="btn"
-                      style={{ background: 'rgba(56,189,248,0.15)', color: '#38bdf8', border: '1px solid rgba(56,189,248,0.3)', fontSize: '12px', padding: '6px 14px' }}
-                    >
-                      ⬇ Presigned S3 URL
+              {files.map((f, i) => (
+                <Tr key={i}>
+                  <Td><span className="font-mono text-xs text-text-primary break-all">{f.key}</span></Td>
+                  <Td><span className="text-text-muted text-xs">{formatBytes(f.size_bytes)}</span></Td>
+                  <Td><span className="text-text-muted text-xs">{formatDate(f.last_modified)}</span></Td>
+                  <Td><span className="font-mono text-[10px] text-text-muted">{f.etag?.substring(0,12)}…</span></Td>
+                  <Td>
+                    <button onClick={() => download(f.key)} className="btn-ghost p-1.5 gap-1 text-xs">
+                      <Download size={13}/> Download
                     </button>
-                  </td>
-                </tr>
+                  </Td>
+                </Tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </Table>
+        )}
       </div>
-    </div>
-  );
+    </AppLayout>
+  )
 }

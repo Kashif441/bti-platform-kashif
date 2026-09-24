@@ -60,6 +60,9 @@ def upgrade() -> None:
         sa.Column('mitre_ttp_ids', postgresql.ARRAY(sa.Text()), nullable=True)
     )
 
+    # Add risk_score (display score 0-100) to alerts
+    op.add_column('alerts', sa.Column('risk_score', sa.Float(), nullable=True))
+
     # Add ML weight snapshot columns to risk_scores
     op.add_column('risk_scores', sa.Column('probability_p', sa.Float(), nullable=True))
     op.add_column('risk_scores', sa.Column('alpha', sa.Float(), nullable=True))
@@ -69,6 +72,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.drop_column('alerts', 'risk_score')
     op.drop_column('risk_scores', 'delta')
     op.drop_column('risk_scores', 'gamma')
     op.drop_column('risk_scores', 'beta')

@@ -1,5 +1,5 @@
 {
-  "threshold": 0.0039016195456497375,
+  "threshold": 0.4353345036506653,
   "window_size": 10,
   "n_features": 13,
   "feature_columns": [
@@ -17,14 +17,15 @@
     "session_ratio",
     "after_hrs_ratio"
   ],
-  "val_loss": 0.0011380665237084031,
-  "lstm_auroc": 0.6293,
+  "val_loss": 0.08213772624731064,
+  "lstm_auroc": 0.6912593900554996,
+  "pr_auc": 0.18477712953929423,
   "if_auroc": 0.6065,
-  "best_combined_auroc": 0.6327198629547597,
+  "best_combined_auroc": 0.6276114318890265,
   "best_weights": {
-    "lstm": 0.9,
-    "if": 0.1
+    "lstm": 1.0,
+    "if": 0.0
   },
-  "insider_normal_ratio": 1.61,
-  "version": "v1"
+  "insider_ratio": 0.046103306247900155,
+  "version": "v2"
 }

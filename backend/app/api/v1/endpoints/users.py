@@ -2,13 +2,35 @@
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from datetime import datetime
-from typing import Optional
+from typing import Optional, List
+from passlib.context import CryptContext
 
 from app.core.database import get_db
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.models.audit import AuditLog
 
 router = APIRouter(tags=["Users"])
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+
+class UserOut(BaseModel):
+    id: int
+    full_name: str
+    email: str
+    role: str
+    is_suspended: bool
+    created_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+class UserCreate(BaseModel):
+    full_name: str
+    email: str
+    password: str
+    role: str = "analyst"
 
 
 class SuspendRequest(BaseModel):
@@ -20,6 +42,32 @@ class SuspendResponse(BaseModel):
     is_suspended: bool
     suspended_at: Optional[datetime] = None
     reason: str
+
+
+@router.get("/", response_model=List[UserOut])
+def list_users(db: Session = Depends(get_db)):
+    return db.query(User).order_by(User.created_at.desc()).all()
+
+
+@router.post("/", response_model=UserOut, status_code=201)
+def create_user(req: UserCreate, db: Session = Depends(get_db)):
+    existing = db.query(User).filter(User.email == req.email).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="Email already registered")
+    try:
+        role = UserRole(req.role)
+    except ValueError:
+        role = UserRole.analyst
+    user = User(
+        full_name=req.full_name,
+        email=req.email,
+        hashed_password=pwd_context.hash(req.password),
+        role=role,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
 
 
 @router.put("/{user_id}/suspend", response_model=SuspendResponse)

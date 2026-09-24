@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
 from app.models.risk import RiskScore
+from app.models.anomaly import AnomalyScore
 from app.services.risk_engine import (
     compute_context_score,
     fuse_signals,
@@ -53,8 +54,9 @@ def calculate_baseline_deviation(user_id: str, features: Dict[str, Any]) -> floa
         return round(max(copy_dev, upload_dev) * 0.85, 4)
 
 
-def perform_ml_inference(features: Dict[str, Any], sequence: Optional[list] = None) -> float:
-    """Computes ML anomaly score (Signal A) fusing Isolation Forest and LSTM."""
+def perform_ml_inference(features: Dict[str, Any], sequence: Optional[list] = None) -> Dict[str, float]:
+    """Computes ML anomaly score (Signal A) fusing Isolation Forest and LSTM.
+    Returns dict with if_score, lstm_score, and fused signal_a."""
     if_score = 0.0
     try:
         from app.services.isolation_forest_service import IsolationForestService
@@ -75,12 +77,13 @@ def perform_ml_inference(features: Dict[str, Any], sequence: Optional[list] = No
         except Exception as lstm_err:
             logger.debug(f"LSTM sequence inference fallback: {lstm_err}")
 
-    # Use evaluated best weights: LSTM=0.9, IF=0.1 (from lstm_threshold.json)
+    # Use evaluated best weights: LSTM=1.0, IF=0.0 (from lstm_threshold.json v2)
     if lstm_score > 0.0:
-        signal_a = 0.9 * lstm_score + 0.1 * if_score
+        signal_a = round(lstm_score, 4)
     else:
-        signal_a = if_score  # LSTM unavailable, fall back to IF only
-    return round(signal_a, 4)
+        signal_a = round(if_score, 4)  # LSTM unavailable, fall back to IF only
+
+    return {"if_score": round(if_score, 4), "lstm_score": round(lstm_score, 4), "signal_a": signal_a}
 
 
 def invalidate_heatmap_cache():
@@ -124,9 +127,12 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
         # Step 2: Baseline Deviation -> Signal B
         signal_b = calculate_baseline_deviation(user_id, features)
 
-        # Step 3: ML Anomaly Inference -> Signal A
+        # Step 3: ML Anomaly Inference -> Signal A (+ individual IF/LSTM scores)
         sequence = event_data.get("sequence")
-        signal_a = perform_ml_inference(features, sequence)
+        ml_result = perform_ml_inference(features, sequence)
+        signal_a  = ml_result["signal_a"]
+        if_score  = ml_result["if_score"]
+        lstm_score = ml_result["lstm_score"]
 
         # Step 4: Contextual Indicators -> Signal C
         context_dict = event_data.get("context_indicators", {})
@@ -160,10 +166,24 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
         db.commit()
         db.refresh(risk_record)
 
+        # Save individual model scores to AnomalyScore for timeline chart
+        try:
+            anomaly_record = AnomalyScore(
+                user_id=user_id,
+                if_score=if_score,
+                lstm_score=lstm_score,
+                signal_a=signal_a,
+            )
+            db.add(anomaly_record)
+            db.commit()
+        except Exception as anom_err:
+            logger.warning(f"AnomalyScore save failed: {anom_err}")
+            db.rollback()
+
         explanation_saved = False
 
-        # Step 7: Explainability Layer (Triggered if Threat Score >= 60)
-        if display_score >= 60:
+        # Step 7: Explainability Layer — generate for all risk bands
+        if display_score >= 0:
             try:
                 from app.models.explain import EventExplanation
                 from app.services.shap_explainer import explain_isolation_forest, FEATURE_NAMES
@@ -292,7 +312,7 @@ def start_consumer(
         channel.queue_declare(queue=queue_name, durable=True)
         channel.basic_qos(prefetch_count=1)
 
-        def callback(ch, method, properties, body):
+        def callback(ch, method, _properties, body):
             try:
                 payload = json.loads(body.decode("utf-8"))
                 logger.info(f"Consumed event from RabbitMQ: user={payload.get('user_id')}")

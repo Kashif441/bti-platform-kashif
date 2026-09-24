@@ -63,13 +63,20 @@ def simulate_employee_threat(target_user: str = None, display_name: str = None, 
             "user_id": target_user,
             "asset_tier": "TIER1",  # Crown Jewel: Central Research & Database Cluster
             "features": {
-                "file_copy_count": 114.0,
-                "http_upload_bytes": 89000000.0,    # ~89 MB bulk cloud exfil spike
-                "download_volume_mb": 2400.0,
-                "is_after_hours_access": 1.0,        # 2:30 AM Access
-                "is_new_device": 1.0,                # Unrecognized Workstation
-                "bulk_op_flag": 1.0,                 # 40 files in < 2 minutes
-                "privilege_escalation_flag": 1.0     # Elevation to Root/Admin
+                # Correct CERT feature names matching IF model training (feature_columns.json)
+                "login_count":        12.0,   # 12 logins in session (spike — normal avg ~2.5)
+                "after_hours_logins":  9.0,   # 9 logins outside 09:00–18:00 (2:30 AM access)
+                "logoff_count":        2.0,
+                "file_ops_count":    114.0,   # 114 file operations — bulk exfil
+                "exe_file_count":      5.0,   # 5 executables accessed (privilege escalation)
+                "http_count":        320.0,   # 320 HTTP requests — data upload spike
+                "unique_urls":        85.0,   # 85 unique URLs (cloud exfil endpoints)
+                "device_events":       6.0,   # 6 USB/device events (new device detected)
+                "emails_sent":        18.0,   # 18 emails sent (bulk forwarding)
+                "emails_after_hours":  9.0,   # 9 after-hours emails
+                "avg_attachments":     3.2,   # 3.2 attachments per email (data staging)
+                "session_ratio":       0.92,  # 0.92 session activity ratio (sustained session)
+                "after_hrs_ratio":     0.75,  # 75% of activity outside working hours
             },
             "context_indicators": {
                 "off_hours_access": 1,
@@ -78,9 +85,41 @@ def simulate_employee_threat(target_user: str = None, display_name: str = None, 
                 "concurrent_session": 1,
                 "high_failed_logins": 2,
                 "is_privileged_user": True,
-                "is_termination_period": False
+                "is_termination_period": False,
+                "has_policy_violation_flag": True,
+                "is_after_hours_access": True,
+                "has_recent_data_exfil_alert": True,
             }
         }
+
+        # Seed a 14-day UserBaseline so the baseline chart shows real comparison data
+        try:
+            from app.models.baseline import UserBaseline
+            existing = db.query(UserBaseline).filter(UserBaseline.user_id == target_user).first()
+            if not existing:
+                baseline_dims = {
+                    "file_access_velocity": {"mean": 8.0,  "stddev": 2.1, "current": 114.0},
+                    "external_usb_egress":  {"mean": 0.2,  "stddev": 0.1, "current": 6.0},
+                    "off_hours_operations": {"mean": 0.5,  "stddev": 0.3, "current": 9.0},
+                    "data_transfer_mb":     {"mean": 45.0, "stddev": 8.5, "current": 2400.0},
+                }
+                db.add(UserBaseline(
+                    user_id=target_user,
+                    history_days=14,
+                    baseline_dimensions=baseline_dims,
+                ))
+                db.commit()
+        except Exception as be:
+            logger.warning(f"Baseline seed skipped: {be}") if 'logger' in dir() else None
+
+        # Build a 10-step sliding window so LSTM can produce a distinct score
+        base_features = event_payload["features"]
+        import random as _rnd
+        sequence = []
+        for step in range(10):
+            jitter = 0.85 + step * 0.015 + _rnd.uniform(-0.03, 0.03)
+            sequence.append({k: round(v * jitter, 4) for k, v in base_features.items()})
+        event_payload["sequence"] = sequence
 
         pipeline_output = process_event(event_payload)
 

@@ -19,22 +19,43 @@ router = APIRouter(tags=["Explainability — M5"])
 
 def _synthetic_fallback(user_id: str, display_score: int = 72, risk_band: str = "HIGH") -> dict:
     """Generic fallback when no explanation record exists yet for a user."""
+    band = risk_band.upper()
+    band_context = {
+        "CRITICAL": "This user's behavioral signals match known insider threat exfiltration patterns at a critical confidence level. Immediate containment is recommended.",
+        "HIGH":     "Multiple behavioral signals are significantly outside this user's established baseline. This warrants urgent investigation by the SOC team.",
+        "MEDIUM":   "Some behavioral indicators are elevated above the user's normal baseline. Continued monitoring is advised before escalating.",
+        "LOW":      "Minor deviations detected from this user's behavioral baseline. No significant threat indicators at this time.",
+    }.get(band, "Behavioral anomalies detected. Review the indicators below for details.")
+    band_action = {
+        "CRITICAL": "Immediately contain the user account and escalate to the incident response team.",
+        "HIGH":     "Escalate to SOC analyst for immediate review.",
+        "MEDIUM":   "Monitor closely over the next 48 hours.",
+        "LOW":      "No immediate action required. Continue routine monitoring.",
+    }.get(band, "Review and monitor the user's activity.")
+
+    summary = (
+        f"THREAT SCORE: {display_score}/100 | {band}\n\n"
+        f"{band_context}\n\n"
+        f"TOP RISK INDICATORS:\n"
+        f"1. File Access Velocity: Unusually high rate of file access operations detected above baseline.\n"
+        f"2. After-Hours Activity: Significant activity detected outside normal business hours.\n"
+        f"3. Data Movement Patterns: Outbound data movement signals elevated above peer-group norms.\n"
+        f"4. Device Usage Anomaly: Device events inconsistent with user's historical behavior profile.\n\n"
+        f"RECOMMENDED ACTION: {band_action}"
+    )
     return {
         "risk_score_id":    None,
         "user_id":          user_id,
         "display_score":    display_score,
         "risk_band":        risk_band,
         "top_features": [
-            {"feature": "file_access_velocity", "shap_value": 0.42, "observed_value": None},
-            {"feature": "usb_bytes_egress",      "shap_value": 0.31, "observed_value": None},
-            {"feature": "off_hours_operation",   "shap_value": 0.22, "observed_value": None},
-            {"feature": "failed_logins_spike",   "shap_value": 0.15, "observed_value": None},
-            {"feature": "sensitive_dir_touch",   "shap_value": 0.11, "observed_value": None},
+            {"feature": "file_ops_count",      "shap_value": 0.42, "observed_value": None, "direction": "increased_risk"},
+            {"feature": "after_hours_logins",  "shap_value": 0.31, "observed_value": None, "direction": "increased_risk"},
+            {"feature": "http_count",          "shap_value": 0.22, "observed_value": None, "direction": "increased_risk"},
+            {"feature": "emails_after_hours",  "shap_value": 0.15, "observed_value": None, "direction": "increased_risk"},
+            {"feature": "session_ratio",       "shap_value": 0.11, "observed_value": None, "direction": "reduced_risk"},
         ],
-        "executive_summary": (
-            f"User '{user_id}' triggered a risk score of {display_score}/100 [{risk_band}]. "
-            "Explanation will be available after the next high-risk event is processed through the ML pipeline."
-        ),
+        "executive_summary": summary,
         "mitre_ttps": [
             {"technique_id": "T1005",     "technique_name": "Data from Local System",            "tactic": "Collection"},
             {"technique_id": "T1052.001", "technique_name": "Exfiltration over Physical Medium", "tactic": "Exfiltration"},

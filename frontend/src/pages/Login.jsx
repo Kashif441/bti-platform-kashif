@@ -1,88 +1,137 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import api from '../api/client';
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Shield, Eye, EyeOff, AlertCircle } from 'lucide-react'
+import api from '../api/client'
+import { setAuth } from '../utils/auth'
 
 export default function Login() {
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError]       = useState('');
-  const [loading, setLoading]   = useState(false);
-  const navigate = useNavigate();
+  const [form, setForm] = useState({ username: '', password: '' })
+  const [showPw, setShowPw] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const navigate = useNavigate()
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
-
+  const handleSubmit = async e => {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
     try {
-      const form = new URLSearchParams();
-      form.append('username', username);
-      form.append('password', password);
-
-      const res = await api.post('/auth/login', form, {
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-      });
-
-      localStorage.setItem('bti_token', res.data.access_token);
-      navigate('/dashboard');
-    } catch {
-      // In case backend is offline, allow demo bypass for testing UI
-      if (username === 'analyst@bti.local' && password === 'password') {
-        localStorage.setItem('bti_token', 'mock_analyst_token_day11');
-        navigate('/dashboard');
-      } else {
-        setError('Invalid credentials. Please verify your username and password.');
-      }
+      const params = new URLSearchParams()
+      params.append('username', form.username)
+      params.append('password', form.password)
+      const { data } = await api.post('/auth/login', params)
+      // Fetch full profile for name display in sidebar
+      let fullName = ''
+      try {
+        const me = await api.get('/auth/me', { headers: { Authorization: `Bearer ${data.access_token}` } })
+        fullName = me.data?.full_name || ''
+      } catch (e) { void e }
+      setAuth(data.access_token, { email: form.username, role: data.role, user_id: data.user_id, full_name: fullName })
+      navigate('/dashboard')
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Invalid credentials. Please try again.')
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  };
+  }
 
   return (
-    <div style={{ display:'flex', alignItems:'center', justifyContent:'center', minHeight:'100vh', background:'#0f172a' }}>
-      <div className="card" style={{ width:'420px', padding:'2rem' }}>
-        <div style={{ textAlign:'center', marginBottom:'1.5rem' }}>
-          <div style={{ fontSize:'36px', marginBottom:'8px' }}>🛡️</div>
-          <h1 style={{ fontSize:'24px', fontWeight:800, color:'#f1f5f9' }}>BTI Platform</h1>
-          <p style={{ color:'#94a3b8', fontSize:'13px', marginTop:'4px' }}>Behavioral Threat Intelligence — SOC Portal</p>
+    <div className="min-h-screen bg-bg-900 flex items-center justify-center p-4">
+      {/* Subtle dot grid background */}
+      <div className="absolute inset-0 pointer-events-none"
+        style={{ backgroundImage: 'radial-gradient(#ebebeb 1px, transparent 1px)', backgroundSize: '28px 28px' }} />
+
+      <div className="w-full max-w-md animate-slide-in relative">
+        {/* Header */}
+        <div className="text-center mb-8">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-4"
+            style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)', boxShadow: '0 4px 14px rgba(79,70,229,0.3)' }}>
+            <Shield size={28} className="text-white" />
+          </div>
+          <h1 className="text-2xl font-bold text-text-primary">BTI Platform</h1>
+          <p className="text-text-secondary text-sm mt-1">Behavioral Threat Intelligence</p>
         </div>
 
-        {error && (
-          <div style={{ background:'rgba(239,68,68,0.1)', border:'1px solid rgba(239,68,68,0.3)', color:'#ef4444', padding:'10px 14px', borderRadius:'8px', fontSize:'13px', marginBottom:'1.25rem' }}>
-            ⚠️ {error}
-          </div>
-        )}
+        {/* Card */}
+        <div className="card p-7">
+          <h2 className="text-base font-semibold text-text-primary mb-5">Sign in to your account</h2>
 
-        <form onSubmit={handleSubmit}>
-          <div style={{ marginBottom:'1rem' }}>
-            <label style={{ fontSize:'13px', color:'#94a3b8', display:'block', marginBottom:'6px' }}>Analyst Email</label>
-            <input
-              type="text"
-              value={username}
-              onChange={e => setUsername(e.target.value)}
-              placeholder="analyst@bti.local"
-              required
-              style={{ width:'100%', padding:'10px 12px', background:'#1e293b', border:'1px solid #334155', borderRadius:'8px', color:'#f1f5f9', fontSize:'14px', outline:'none' }}
-            />
-          </div>
+          {error && (
+            <div className="flex items-center gap-2.5 p-3 rounded-lg bg-[#fef2f2] border border-[#fecaca] text-[#dc2626] text-sm mb-5">
+              <AlertCircle size={15} className="shrink-0" />
+              {error}
+            </div>
+          )}
 
-          <div style={{ marginBottom:'1.5rem' }}>
-            <label style={{ fontSize:'13px', color:'#94a3b8', display:'block', marginBottom:'6px' }}>Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-              style={{ width:'100%', padding:'10px 12px', background:'#1e293b', border:'1px solid #334155', borderRadius:'8px', color:'#f1f5f9', fontSize:'14px', outline:'none' }}
-            />
-          </div>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="label">Email Address</label>
+              <input
+                className="input"
+                type="email"
+                placeholder="analyst@bti.local"
+                value={form.username}
+                onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
+                required
+              />
+            </div>
+            <div>
+              <label className="label">Password</label>
+              <div className="relative">
+                <input
+                  className="input pr-10"
+                  type={showPw ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  value={form.password}
+                  onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPw(v => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-secondary transition-colors"
+                >
+                  {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            </div>
 
-          <button type="submit" className="btn btn-primary" style={{ width:'100%', padding:'12px', fontSize:'14px' }} disabled={loading}>
-            {loading ? 'Authenticating...' : 'Sign In →'}
-          </button>
-        </form>
+            <button
+              type="submit"
+              disabled={loading}
+              className="btn-primary w-full justify-center py-2.5 mt-2"
+            >
+              {loading ? (
+                <><span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />Authenticating...</>
+              ) : 'Sign In'}
+            </button>
+          </form>
+
+          <div className="mt-5 pt-4 border-t border-border">
+            <p className="text-xs text-text-muted mb-2">Demo credentials:</p>
+            <div className="grid grid-cols-2 gap-1.5 text-xs font-mono">
+              {[
+                ['admin@bti.local', 'Admin'],
+                ['analyst@bti.local', 'Analyst'],
+                ['manager@bti.local', 'Manager'],
+                ['hod@bti.local', 'HOD'],
+              ].map(([email, role]) => (
+                <button
+                  key={email}
+                  onClick={() => setForm({ username: email, password: 'password' })}
+                  className="text-left px-2.5 py-1.5 rounded-lg bg-bg-900 hover:bg-bg-800 text-text-muted hover:text-text-secondary transition-colors border border-border"
+                >
+                  <span className="text-text-secondary font-semibold">{role}</span><br/>{email}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <p className="text-center text-[11px] text-text-muted mt-5">
+          Secured by BTI Platform &mdash; Internal Use Only
+        </p>
       </div>
     </div>
-  );
+  )
 }

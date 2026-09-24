@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BTI Platform — Modern SaaS Theme Preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', sans-serif; background: #f0f0f0; padding: 32px; color: #111; }
+
+  h1 { font-size: 22px; font-weight: 700; color: #111; margin-bottom: 6px; }
+  .subtitle { font-size: 14px; color: #666; margin-bottom: 32px; }
+
+  /* ─── LAYOUT SHELL ─── */
+  .shell {
+    display: flex;
+    width: 100%;
+    max-width: 1100px;
+    margin: 0 auto;
+    height: 620px;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.08), 0 32px 64px rgba(0,0,0,0.14);
+    background: #fff;
+  }
+
+  /* ─── SIDEBAR ─── */
+  .sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    background: #fff;
+    border-right: 1px solid #ebebeb;
+    display: flex;
+    flex-direction: column;
+    padding: 20px 0;
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 18px 20px;
+    border-bottom: 1px solid #ebebeb;
+  }
+  .logo-icon {
+    width: 30px; height: 30px;
+    background: linear-gradient(135deg, #6366f1, #4f46e5);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; color: white; font-weight: 700;
+  }
+  .logo-text { font-size: 14px; font-weight: 700; color: #111; }
+  .logo-sub  { font-size: 10px; color: #999; font-weight: 500; }
+  .nav { padding: 14px 10px; flex: 1; }
+  .nav-section { font-size: 10px; font-weight: 600; color: #aaa; letter-spacing: .08em; text-transform: uppercase; padding: 0 8px; margin: 12px 0 4px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 9px;
+    padding: 7px 10px; border-radius: 7px;
+    font-size: 13px; font-weight: 500; color: #555;
+    cursor: pointer; transition: all .15s;
+    margin-bottom: 1px;
+  }
+  .nav-item:hover { background: #f5f5f5; color: #111; }
+  .nav-item.active { background: #eef2ff; color: #4f46e5; font-weight: 600; }
+  .nav-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    margin-left: auto;
+  }
+  .nav-badge {
+    margin-left: auto;
+    font-size: 10px; font-weight: 600;
+    background: #fee2e2; color: #dc2626;
+    padding: 1px 6px; border-radius: 99px;
+  }
+  .sidebar-footer {
+    padding: 14px 18px;
+    border-top: 1px solid #ebebeb;
+  }
+  .user-row { display: flex; align-items: center; gap: 9px; }
+  .avatar {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: linear-gradient(135deg, #6366f1, #4f46e5);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: #fff;
+  }
+  .user-name { font-size: 12px; font-weight: 600; color: #111; }
+  .user-role { font-size: 10px; color: #999; }
+
+  /* ─── MAIN ─── */
+  .main { flex: 1; display: flex; flex-direction: column; background: #fafafa; overflow: hidden; }
+
+  .topnav {
+    height: 52px; background: #fff;
+    border-bottom: 1px solid #ebebeb;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 24px;
+    flex-shrink: 0;
+  }
+  .page-title { font-size: 15px; font-weight: 700; color: #111; }
+  .page-sub   { font-size: 11px; color: #999; margin-top: 1px; }
+  .topnav-right { display: flex; align-items: center; gap: 8px; }
+  .icon-btn {
+    width: 32px; height: 32px; border-radius: 8px;
+    border: 1px solid #ebebeb; background: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; cursor: pointer; color: #555;
+    position: relative;
+  }
+  .notif-dot {
+    position: absolute; top: 6px; right: 6px;
+    width: 6px; height: 6px; border-radius: 50%;
+    background: #ef4444; border: 1px solid #fff;
+  }
+  .btn-primary-sm {
+    padding: 6px 14px; border-radius: 7px;
+    background: #4f46e5; color: #fff;
+    font-size: 12px; font-weight: 600; border: none; cursor: pointer;
+  }
+
+  .content { flex: 1; overflow-y: auto; padding: 20px 24px; }
+
+  /* ─── STAT CARDS ─── */
+  .stats { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 18px; }
+  .stat {
+    background: #fff;
+    border: 1px solid #ebebeb;
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.04);
+  }
+  .stat-icon {
+    width: 32px; height: 32px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; margin-bottom: 10px;
+  }
+  .stat-value { font-size: 22px; font-weight: 700; color: #111; line-height: 1; }
+  .stat-label { font-size: 11px; font-weight: 500; color: #888; margin-top: 3px; }
+  .stat-sub   { font-size: 10px; color: #bbb; margin-top: 2px; }
+
+  /* ─── GRID ─── */
+  .grid2 { display: grid; grid-template-columns: 1fr 340px; gap: 14px; }
+  .card {
+    background: #fff;
+    border: 1px solid #ebebeb;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.04);
+    overflow: hidden;
+  }
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid #ebebeb;
+  }
+  .card-title { font-size: 13px; font-weight: 600; color: #111; display: flex; align-items: center; gap: 7px; }
+  .card-meta  { font-size: 11px; color: #bbb; }
+
+  /* ─── TABLE ROWS ─── */
+  .row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 18px;
+    border-bottom: 1px solid #f3f3f3;
+    cursor: pointer; transition: background .12s;
+  }
+  .row:last-child { border-bottom: none; }
+  .row:hover { background: #fafafa; }
+  .row-avatar {
+    width: 30px; height: 30px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: #fff;
+    flex-shrink: 0;
+  }
+  .row-name  { font-size: 13px; font-weight: 600; color: #111; }
+  .row-sub   { font-size: 11px; color: #aaa; margin-top: 1px; }
+  .row-bar-wrap { width: 80px; height: 4px; background: #f0f0f0; border-radius: 99px; overflow: hidden; }
+  .row-bar { height: 100%; border-radius: 99px; }
+  .chevron { color: #ccc; font-size: 13px; margin-left: auto; }
+
+  /* ─── BADGES ─── */
+  .badge {
+    display: inline-flex; align-items: center;
+    padding: 2px 8px; border-radius: 99px;
+    font-size: 10px; font-weight: 700; letter-spacing: .03em;
+    white-space: nowrap;
+  }
+  .badge-critical { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+  .badge-high     { background: #fff7ed; color: #ea580c; border: 1px solid #fed7aa; }
+  .badge-medium   { background: #fefce8; color: #ca8a04; border: 1px solid #fde047; }
+  .badge-low      { background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; }
+
+  /* ─── ALERT ROWS ─── */
+  .alert-row {
+    padding: 11px 18px;
+    border-bottom: 1px solid #f3f3f3;
+    cursor: pointer; transition: background .12s;
+  }
+  .alert-row:hover { background: #fafafa; }
+  .alert-row:last-child { border-bottom: none; }
+  .alert-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
+  .alert-user { font-size: 12px; font-weight: 600; color: #111; }
+  .alert-msg  { font-size: 11px; color: #888; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+  .alert-time { font-size: 10px; color: #ccc; margin-top: 3px; }
+
+  /* ─── SCORE INDICATOR ─── */
+  .score-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11px; font-weight: 600; font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* ─── COLORS ─── */
+  .c-indigo  { color: #4f46e5; }
+  .c-red     { color: #dc2626; }
+  .c-orange  { color: #ea580c; }
+  .c-amber   { color: #d97706; }
+  .c-green   { color: #16a34a; }
+  .bg-indigo { background: #eef2ff; }
+  .bg-red    { background: #fef2f2; }
+  .bg-orange { background: #fff7ed; }
+  .bg-amber  { background: #fffbeb; }
+  .bg-green  { background: #f0fdf4; }
+
+  /* ─── MINI CHART ─── */
+  .sparkline { margin: 0; padding: 8px 18px 14px; }
+  svg text { font-family: 'Inter', sans-serif; }
+</style>
+</head>
+<body>
+
+<h1>BTI Platform — Modern SaaS Theme</h1>
+<p class="subtitle">Linear / Vercel / Notion inspired — clean white, soft shadows, colorful risk badges</p>
+
+<div class="shell">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="logo">
+      <div class="logo-icon">B</div>
+      <div>
+        <div class="logo-text">BTI Platform</div>
+        <div class="logo-sub">Insider Threat Detection</div>
+      </div>
+    </div>
+    <div class="nav">
+      <div class="nav-section">Monitor</div>
+      <div class="nav-item active">
+        <span>⬡</span> Dashboard
+      </div>
+      <div class="nav-item">
+        <span>◈</span> Alerts
+        <span class="nav-badge">6</span>
+      </div>
+      <div class="nav-item">
+        <span>◇</span> Incidents
+        <span class="nav-dot" style="background:#ef4444"></span>
+      </div>
+
+      <div class="nav-section">Investigate</div>
+      <div class="nav-item"><span>◎</span> User Profiles</div>
+      <div class="nav-item"><span>◉</span> Threat Hunt</div>
+      <div class="nav-item"><span>▦</span> Heatmap</div>
+
+      <div class="nav-section">Manage</div>
+      <div class="nav-item"><span>▣</span> Assets</div>
+      <div class="nav-item"><span>◱</span> Audit Log</div>
+      <div class="nav-item"><span>◩</span> Settings</div>
+    </div>
+    <div class="sidebar-footer">
+      <div class="user-row">
+        <div class="avatar">AM</div>
+        <div>
+          <div class="user-name">Abdul Moueed</div>
+          <div class="user-role">Admin</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <!-- TOP NAV -->
+    <div class="topnav">
+      <div>
+        <div class="page-title">Security Operations Center</div>
+        <div class="page-sub">Live threat monitoring dashboard</div>
+      </div>
+      <div class="topnav-right">
+        <div class="icon-btn">↻</div>
+        <div class="icon-btn">
+          🔔
+          <span class="notif-dot"></span>
+        </div>
+        <button class="btn-primary-sm">+ New Incident</button>
+      </div>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="content">
+
+      <!-- STAT CARDS -->
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-icon bg-red" style="color:#dc2626">⚠</div>
+          <div class="stat-value c-red">6</div>
+          <div class="stat-label">Active Alerts</div>
+          <div class="stat-sub">4 critical / high</div>
+        </div>
+        <div class="stat">
+          <div class="stat-icon bg-orange" style="color:#ea580c">⬡</div>
+          <div class="stat-value c-orange">3</div>
+          <div class="stat-label">Open Incidents</div>
+          <div class="stat-sub">Require attention</div>
+        </div>
+        <div class="stat">
+          <div class="stat-icon bg-indigo" style="color:#4f46e5">◉</div>
+          <div class="stat-value c-indigo">8</div>
+          <div class="stat-label">At-Risk Users</div>
+          <div class="stat-sub">Score ≥ 50</div>
+        </div>
+        <div class="stat">
+          <div class="stat-icon bg-green" style="color:#16a34a">◎</div>
+          <div class="stat-value c-green">4.2m</div>
+          <div class="stat-label">Mean Time Detect</div>
+          <div class="stat-sub">Avg response time</div>
+        </div>
+      </div>
+
+      <!-- MAIN GRID -->
+      <div class="grid2">
+
+        <!-- AT-RISK USERS -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><span style="color:#ea580c">⚠</span> Top At-Risk Users</div>
+            <span class="card-meta">8 users monitored</span>
+          </div>
+
+          <div class="row">
+            <div class="row-avatar" style="background:linear-gradient(135deg,#dc2626,#b91c1c)">Z</div>
+            <div style="flex:1;min-width:0">
+              <div class="row-name">zara_ali</div>
+              <div class="row-sub">Updated 2 min ago</div>
+            </div>
+            <div class="row-bar-wrap"><div class="row-bar" style="width:91%;background:#dc2626"></div></div>
+            <span class="score-chip c-red">91</span>
+            <span class="badge badge-critical">CRITICAL</span>
+            <span class="chevron">›</span>
+          </div>
+
+          <div class="row">
+            <div class="row-avatar" style="background:linear-gradient(135deg,#ea580c,#c2410c)">R</div>
+            <div style="flex:1;min-width:0">
+              <div class="row-name">raza_khan</div>
+              <div class="row-sub">Updated 5 min ago</div>
+            </div>
+            <div class="row-bar-wrap"><div class="row-bar" style="width:78%;background:#ea580c"></div></div>
+            <span class="score-chip c-orange">78</span>
+            <span class="badge badge-high">HIGH</span>
+            <span class="chevron">›</span>
+          </div>
+
+          <div class="row">
+            <div class="row-avatar" style="background:linear-gradient(135deg,#d97706,#b45309)">F</div>
+            <div style="flex:1;min-width:0">
+              <div class="row-name">fatima_sheikh</div>
+              <div class="row-sub">Updated 12 min ago</div>
+            </div>
+            <div class="row-bar-wrap"><div class="row-bar" style="width:62%;background:#d97706"></div></div>
+            <span class="score-chip c-amber">62</span>
+            <span class="badge badge-medium">MEDIUM</span>
+            <span class="chevron">›</span>
+          </div>
+
+          <div class="row">
+            <div class="row-avatar" style="background:linear-gradient(135deg,#4f46e5,#4338ca)">A</div>
+            <div style="flex:1;min-width:0">
+              <div class="row-name">ali_hassan</div>
+              <div class="row-sub">Updated 18 min ago</div>
+            </div>
+            <div class="row-bar-wrap"><div class="row-bar" style="width:55%;background:#4f46e5"></div></div>
+            <span class="score-chip c-indigo">55</span>
+            <span class="badge badge-medium">MEDIUM</span>
+            <span class="chevron">›</span>
+          </div>
+
+          <div class="row">
+            <div class="row-avatar" style="background:linear-gradient(135deg,#16a34a,#15803d)">N</div>
+            <div style="flex:1;min-width:0">
+              <div class="row-name">nadia_mir</div>
+              <div class="row-sub">Updated 30 min ago</div>
+            </div>
+            <div class="row-bar-wrap"><div class="row-bar" style="width:32%;background:#16a34a"></div></div>
+            <span class="score-chip c-green">32</span>
+            <span class="badge badge-low">LOW</span>
+            <span class="chevron">›</span>
+          </div>
+
+          <!-- mini sparkline chart -->
+          <div class="sparkline">
+            <div style="font-size:10px;color:#aaa;margin-bottom:6px;font-weight:500">Risk trend — last 7 days</div>
+            <svg width="100%" height="52" viewBox="0 0 500 52" preserveAspectRatio="none">
+              <line x1="0" y1="13" x2="500" y2="13" stroke="#f0f0f0" stroke-width="1"/>
+              <line x1="0" y1="26" x2="500" y2="26" stroke="#f0f0f0" stroke-width="1"/>
+              <line x1="0" y1="39" x2="500" y2="39" stroke="#f0f0f0" stroke-width="1"/>
+              <defs>
+                <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#4f46e5" stop-opacity="0.12"/>
+                  <stop offset="100%" stop-color="#4f46e5" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path d="M0,40 L71,35 L142,28 L214,32 L285,20 L357,15 L428,10 L500,8 L500,52 L0,52 Z" fill="url(#areaGrad)"/>
+              <path d="M0,40 L71,35 L142,28 L214,32 L285,20 L357,15 L428,10 L500,8" fill="none" stroke="#4f46e5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+              <circle cx="0"   cy="40" r="3" fill="#4f46e5"/>
+              <circle cx="71"  cy="35" r="3" fill="#4f46e5"/>
+              <circle cx="142" cy="28" r="3" fill="#4f46e5"/>
+              <circle cx="214" cy="32" r="3" fill="#4f46e5"/>
+              <circle cx="285" cy="20" r="3" fill="#4f46e5"/>
+              <circle cx="357" cy="15" r="3" fill="#4f46e5"/>
+              <circle cx="428" cy="10" r="3" fill="#dc2626"/>
+              <circle cx="500" cy="8"  r="4" fill="#dc2626"/>
+            </svg>
+          </div>
+        </div>
+
+        <!-- RECENT ALERTS -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><span style="color:#dc2626">&#9679;</span> Recent Alerts</div>
+            <span class="card-meta">Live</span>
+          </div>
+
+          <div class="alert-row">
+            <div class="alert-top">
+              <span class="alert-user">zara_ali</span>
+              <span class="badge badge-critical">CRITICAL</span>
+            </div>
+            <div class="alert-msg">Bulk file exfiltration — 340 files</div>
+            <div class="alert-time">2 min ago</div>
+          </div>
+
+          <div class="alert-row">
+            <div class="alert-top">
+              <span class="alert-user">raza_khan</span>
+              <span class="badge badge-high">HIGH</span>
+            </div>
+            <div class="alert-msg">After-hours login from new device</div>
+            <div class="alert-time">14 min ago</div>
+          </div>
+
+          <div class="alert-row">
+            <div class="alert-top">
+              <span class="alert-user">fatima_sheikh</span>
+              <span class="badge badge-high">HIGH</span>
+            </div>
+            <div class="alert-msg">Email forwarding to external domain</div>
+            <div class="alert-time">31 min ago</div>
+          </div>
+
+          <div class="alert-row">
+            <div class="alert-top">
+              <span class="alert-user">ali_hassan</span>
+              <span class="badge badge-medium">MEDIUM</span>
+            </div>
+            <div class="alert-msg">Anomalous USB device usage</div>
+            <div class="alert-time">1 hr ago</div>
+          </div>
+
+          <div class="alert-row">
+            <div class="alert-top">
+              <span class="alert-user">omar_baig</span>
+              <span class="badge badge-medium">MEDIUM</span>
+            </div>
+            <div class="alert-msg">Session 4x above baseline</div>
+            <div class="alert-time">2 hr ago</div>
+          </div>
+
+          <div class="alert-row">
+            <div class="alert-top">
+              <span class="alert-user">nadia_mir</span>
+              <span class="badge badge-low">LOW</span>
+            </div>
+            <div class="alert-msg">8 failed login attempts</div>
+            <div class="alert-time">3 hr ago</div>
+          </div>
+
+          <div style="padding:12px 18px; border-top:1px solid #f3f3f3; display:flex; align-items:center; justify-content:space-between;">
+            <span style="font-size:11px;color:#aaa;">6 alerts total</span>
+            <span style="font-size:11px;font-weight:600;color:#4f46e5;cursor:pointer;">View all →</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div style="margin-top:16px; text-align:center; font-size:12px; color:#aaa;">
+  Modern SaaS — White background · Subtle card shadows · Indigo accent · Colorful risk badges
+</div>
+
+</body>
+</html>

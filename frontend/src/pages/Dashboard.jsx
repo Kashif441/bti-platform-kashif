@@ -1,199 +1,139 @@
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import api from '../api/client';
-import Sidebar from '../components/layout/Sidebar';
+import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { ShieldAlert, Siren, Activity, Clock, TrendingUp, ChevronRight, AlertTriangle } from 'lucide-react'
+import AppLayout from '../components/layout/AppLayout'
+import { RiskBadge } from '../components/ui/Badge'
+import Skeleton from '../components/ui/Skeleton'
+import api from '../api/client'
+import { formatDate, scoreColor } from '../utils/format'
 
-const getRiskColor = s => s >= 75 ? '#ef4444' : s >= 50 ? '#f97316' : s >= 25 ? '#eab308' : '#10b981';
-
-export default function Dashboard() {
-  const [depts, setDepts] = useState([]);
-  const [topUsers, setTopUsers] = useState([]);
-  const [mttd, setMttd] = useState(1.4);
-  const [activeIncidents, setActiveIncidents] = useState(0);
-  const [totalEvents, setTotalEvents] = useState('0');
-  const [loading, setLoading] = useState(true);
-
-  const fetchLiveDatabaseData = async () => {
-    try {
-      const [topRes, incRes, alertRes, auditRes, metricsRes, deptsRes] = await Promise.allSettled([
-        api.get('/risk/scores/top'),
-        api.get('/incidents'),
-        api.get('/alerts'),
-        api.get('/audit'),
-        api.get('/incidents/metrics'),
-        api.get('/heatmap/departments')
-      ]);
-
-      // 1. Live Top Users from DB
-      const userMap = new Map();
-
-      if (topRes.status === 'fulfilled' && Array.isArray(topRes.value?.data)) {
-        for (const u of topRes.value.data) {
-          if (u.user_id && !userMap.has(u.user_id)) {
-            userMap.set(u.user_id, {
-              user_id: u.user_id,
-              username: u.username || u.user_id,
-              department: u.department || 'Monitored Workstation',
-              display_score: u.display_score || Math.round((u.raw_score_r || 0.6) * 100),
-              risk_band: (u.risk_band || 'high').toLowerCase()
-            });
-          }
-        }
-      }
-
-      // Also ingest users from live Incidents in DB
-      if (incRes.status === 'fulfilled' && Array.isArray(incRes.value?.data)) {
-        for (const inc of incRes.value.data) {
-          if (inc.user_id && !userMap.has(inc.user_id)) {
-            const s = Math.round(inc.risk_score || 64);
-            userMap.set(inc.user_id, {
-              user_id: inc.user_id,
-              username: inc.user_id,
-              department: 'Monitored Workstation',
-              display_score: s,
-              risk_band: (inc.severity || (s >= 75 ? 'critical' : 'high')).toLowerCase()
-            });
-          }
-        }
-        const openList = incRes.value.data.filter(i => (i.status || '').toUpperCase() === 'OPEN');
-        setActiveIncidents(openList.length || incRes.value.data.length);
-      }
-
-      // Also ingest users from live Alerts in DB
-      if (alertRes.status === 'fulfilled' && Array.isArray(alertRes.value?.data)) {
-        for (const a of alertRes.value.data) {
-          if (a.user_id && !userMap.has(a.user_id)) {
-            const s = a.risk_score || Math.round((a.signal_a || 0.64) * 100);
-            userMap.set(a.user_id, {
-              user_id: a.user_id,
-              username: a.user_id,
-              department: 'Monitored Workstation',
-              display_score: s,
-              risk_band: (a.risk_band || (s >= 75 ? 'critical' : 'high')).toLowerCase()
-            });
-          }
-        }
-      }
-
-      const usersList = Array.from(userMap.values());
-      usersList.sort((a, b) => b.display_score - a.display_score);
-      setTopUsers(usersList);
-
-      // 2. Total Events from live Audit Log in DB
-      if (auditRes.status === 'fulfilled' && Array.isArray(auditRes.value?.data)) {
-        setTotalEvents(String(auditRes.value.data.length));
-      }
-
-      // 3. Incident Metrics from DB
-      if (metricsRes.status === 'fulfilled' && metricsRes.value?.data) {
-        if (metricsRes.value.data.active_incidents !== undefined) {
-          setActiveIncidents(metricsRes.value.data.active_incidents);
-        }
-        if (metricsRes.value.data.avg_mttd_seconds) {
-          setMttd(metricsRes.value.data.avg_mttd_seconds);
-        }
-      }
-
-      // 4. Departments from DB
-      if (deptsRes.status === 'fulfilled' && Array.isArray(deptsRes.value?.data)) {
-        setDepts(deptsRes.value.data);
-      }
-    } catch (err) {
-      console.error('Failed to fetch live database telemetry:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchLiveDatabaseData();
-    const timer = setInterval(fetchLiveDatabaseData, 5000); // Live poll every 5s
-    return () => clearInterval(timer);
-  }, []);
-
+function StatCard({ icon: Icon, label, value, sub, color = '#3b82f6', loading }) {
   return (
-    <div className="layout">
-      <Sidebar />
-      <div className="main-content">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-          <div>
-            <h1 style={{ fontSize: '26px', fontWeight: 800 }}>SOC Threat Intelligence Dashboard</h1>
-            <p style={{ color: '#64748b', fontSize: '13px', marginTop: '4px' }}>
-              Live PostgreSQL telemetry · Auto-syncing every 5s · Monitored Workstation Cluster
-            </p>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 14px', borderRadius: '999px', background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.3)' }}>
-            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981', boxShadow: '0 0 8px #10b981' }} />
-            <span style={{ fontSize: '12px', color: '#10b981', fontWeight: 700 }}>DATABASE CONNECTED</span>
-          </div>
-        </div>
-
-        {/* 4 Hero Metric Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', marginBottom: '2rem' }}>
-          <div className="metric-card">
-            <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total Events Analyzed</div>
-            <div style={{ fontSize: '32px', fontWeight: 800, color: '#f1f5f9', marginTop: '6px' }}>{totalEvents}</div>
-            <div style={{ fontSize: '12px', color: '#10b981', marginTop: '4px' }}>● Live from PostgreSQL audit table</div>
-          </div>
-          <div className="metric-card">
-            <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>High-Risk Users</div>
-            <div style={{ fontSize: '32px', fontWeight: 800, color: '#ef4444', marginTop: '6px' }}>{topUsers.filter(u => u.display_score >= 50).length}</div>
-            <div style={{ fontSize: '12px', color: '#ef4444', marginTop: '4px' }}>▲ Score ≥ 50 Threshold</div>
-          </div>
-          <div className="metric-card">
-            <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Mean Time To Detect</div>
-            <div style={{ fontSize: '32px', fontWeight: 800, color: '#38bdf8', marginTop: '6px' }}>{mttd}s</div>
-            <div style={{ fontSize: '12px', color: '#38bdf8', marginTop: '4px' }}>⚡ Real-time ML Pipeline</div>
-          </div>
-          <div className="metric-card">
-            <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Active Incidents</div>
-            <div style={{ fontSize: '32px', fontWeight: 800, color: activeIncidents > 0 ? '#ef4444' : '#10b981', marginTop: '6px' }}>{activeIncidents}</div>
-            <div style={{ fontSize: '12px', color: activeIncidents > 0 ? '#f97316' : '#10b981', marginTop: '4px' }}>
-              {activeIncidents > 0 ? '● Active cases pending SOC review' : '✓ No open containment cases'}
-            </div>
-          </div>
-        </div>
-
-        {/* Top At-Risk Users Live Section */}
-        <div className="card" style={{ marginBottom: '2rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-            <div>
-              <h2 style={{ fontSize: '16px', fontWeight: 700 }}>Top At-Risk Monitored Employees</h2>
-              <p style={{ color: '#64748b', fontSize: '12px', marginTop: '2px' }}>Live ML Threat Calibration & Multi-Signal Fusion</p>
-            </div>
-            <Link to="/alerts" className="btn btn-secondary" style={{ fontSize: '12px', padding: '6px 12px' }}>View All Alerts →</Link>
-          </div>
-
-          {loading && topUsers.length === 0 ? (
-            <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>Querying live threat intelligence from database...</div>
-          ) : topUsers.length === 0 ? (
-            <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>No threat events recorded in database yet. Run simulate_user_threat.py to generate live threats.</div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {topUsers.map(u => (
-                <div key={u.user_id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', background: '#0f172a', borderRadius: '8px', border: '1px solid #334155' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, color: '#94a3b8', fontSize: '13px' }}>
-                      {u.user_id.slice(0, 2).toUpperCase()}
-                    </div>
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: '14px', color: '#f1f5f9' }}>{u.username}</div>
-                      <div style={{ fontSize: '12px', color: '#64748b' }}>{u.department} · User ID: <code style={{ color: '#38bdf8' }}>{u.user_id}</code></div>
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: '18px', fontWeight: 800, color: getRiskColor(u.display_score) }}>{u.display_score}/100</div>
-                      <span className={`badge badge-${u.risk_band}`}>{u.risk_band.toUpperCase()}</span>
-                    </div>
-                    <Link to={`/users/${u.user_id}`} className="btn btn-secondary" style={{ fontSize: '12px', padding: '6px 12px' }}>Investigate →</Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+    <div className="stat-card">
+      <div className="flex items-start justify-between">
+        <div className="p-2 rounded-lg" style={{ background: `${color}15`, border: `1px solid ${color}25` }}>
+          <Icon size={16} style={{ color }} />
         </div>
       </div>
+      {loading ? <Skeleton height={28} className="w-20 mt-2" /> : (
+        <p className="text-2xl font-bold text-text-primary mt-2">{value ?? '—'}</p>
+      )}
+      <p className="text-xs text-text-secondary font-medium">{label}</p>
+      {sub && <p className="text-xs text-text-muted">{sub}</p>}
     </div>
-  );
+  )
+}
+
+export default function Dashboard() {
+  const [data, setData] = useState({ stats: null, users: [], alerts: [], incidents: [] })
+  const [loading, setLoading] = useState(true)
+  const navigate = useNavigate()
+
+  const fetchAll = () => {
+    Promise.allSettled([
+      api.get('/risk/scores/top'),
+      api.get('/alerts'),
+      api.get('/incidents'),
+      api.get('/incidents/metrics'),
+    ]).then(([top, alerts, incidents, metrics]) => {
+      setData({
+        users: top.value?.data || [],
+        alerts: alerts.value?.data || [],
+        incidents: incidents.value?.data || [],
+        stats: metrics.value?.data || null,
+      })
+      setLoading(false)
+    })
+  }
+
+  useEffect(() => {
+    fetchAll()
+    const t = setInterval(fetchAll, 10000)
+    return () => clearInterval(t)
+  }, [])
+
+  const openIncidents = data.incidents.filter(i => i.status?.toUpperCase() === 'OPEN').length
+  const criticalAlerts = data.alerts.filter(a => a.risk_band === 'CRITICAL' || a.risk_band === 'HIGH').length
+
+  return (
+    <AppLayout title="Security Operations Center" subtitle="Live threat monitoring dashboard" onRefresh={fetchAll} loading={loading}>
+      {/* Stats Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <StatCard icon={Activity}    label="Active Alerts"    value={data.alerts.length}   sub={`${criticalAlerts} critical/high`} color="#ef4444" loading={loading} />
+        <StatCard icon={ShieldAlert} label="Open Incidents"   value={openIncidents}        sub="Require attention"                color="#f97316" loading={loading} />
+        <StatCard icon={TrendingUp}  label="At-Risk Users"    value={data.users.length}    sub="Score ≥ 50"                       color="#8b5cf6" loading={loading} />
+        <StatCard icon={Clock}       label="Mean Time Detect" value={data.stats?.avg_mttd_seconds >= 60 ? `${(data.stats.avg_mttd_seconds / 60).toFixed(1)}m` : data.stats?.avg_mttd_seconds >= 1 ? `${Math.round(data.stats.avg_mttd_seconds)}s` : '—'} sub="Avg response time" color="#3b82f6" loading={loading} />
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+        {/* Top At-Risk Users */}
+        <div className="lg:col-span-2 card">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+            <h3 className="text-sm font-semibold text-text-primary flex items-center gap-2">
+              <AlertTriangle size={15} className="text-risk-high" /> Top At-Risk Users
+            </h3>
+            <span className="text-xs text-text-muted">{data.users.length} users</span>
+          </div>
+          <div className="divide-y divide-border/50">
+            {loading ? Array.from({length:5}).map((_,i) => (
+              <div key={i} className="px-5 py-3 flex items-center gap-3">
+                <Skeleton height={32} className="w-8 rounded-full" />
+                <div className="flex-1 space-y-1.5"><Skeleton height={13} className="w-32" /><Skeleton height={11} className="w-20" /></div>
+                <Skeleton height={22} className="w-16" />
+              </div>
+            )) : data.users.length === 0 ? (
+              <div className="px-5 py-8 text-center text-text-muted text-sm">No at-risk users detected</div>
+            ) : data.users.slice(0, 8).map((u, i) => (
+              <div
+                key={i}
+                onClick={() => navigate(`/users/${u.user_id}`)}
+                className="flex items-center gap-3 px-5 py-3 hover:bg-bg-700/40 cursor-pointer transition-colors"
+              >
+                <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0" style={{ background: scoreColor(u.display_score) }}>
+                  {u.user_id?.[0]?.toUpperCase() || 'U'}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-text-primary truncate">{u.user_id}</p>
+                  <p className="text-xs text-text-muted">{formatDate(u.computed_at)}</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="w-24 h-1.5 bg-bg-700 rounded-full overflow-hidden">
+                    <div className="h-full rounded-full transition-all" style={{ width: `${u.display_score || 0}%`, background: scoreColor(u.display_score) }} />
+                  </div>
+                  <span className="font-mono text-xs font-semibold w-6 text-right" style={{ color: scoreColor(u.display_score) }}>{u.display_score}</span>
+                  <RiskBadge band={u.risk_band} />
+                </div>
+                <ChevronRight size={14} className="text-text-muted shrink-0" />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Recent Alerts */}
+        <div className="card">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+            <h3 className="text-sm font-semibold text-text-primary flex items-center gap-2">
+              <Siren size={15} className="text-risk-critical" /> Recent Alerts
+            </h3>
+          </div>
+          <div className="divide-y divide-border/50 max-h-80 overflow-y-auto">
+            {loading ? Array.from({length:4}).map((_,i) => (
+              <div key={i} className="px-4 py-3 space-y-1.5"><Skeleton height={13} className="w-full" /><Skeleton height={11} className="w-2/3" /></div>
+            )) : data.alerts.length === 0 ? (
+              <div className="px-4 py-8 text-center text-text-muted text-sm">No active alerts</div>
+            ) : data.alerts.slice(0, 8).map((a, i) => (
+              <div key={i} onClick={() => navigate('/alerts')} className="px-4 py-3 hover:bg-bg-700/40 cursor-pointer transition-colors">
+                <div className="flex items-start justify-between gap-2 mb-0.5">
+                  <p className="text-xs font-medium text-text-primary truncate">{a.user_id}</p>
+                  <RiskBadge band={a.risk_band} />
+                </div>
+                <p className="text-xs text-text-muted line-clamp-1">{a.message || 'Anomaly detected'}</p>
+                <p className="text-[10px] text-text-muted mt-1">{formatDate(a.created_at)}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </AppLayout>
+  )
 }
