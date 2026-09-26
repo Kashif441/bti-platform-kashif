@@ -18,7 +18,7 @@ class LSTMService:
         self.artifacts_dir = artifacts_dir
         self.model = None
         self.scaler = None
-        self.threshold: float = 0.4353345
+        self.threshold: float = 0.1002
         self.window_size: int = 10
         self.feature_columns: List[str] = []
         self.is_loaded = False
@@ -67,14 +67,14 @@ class LSTMService:
         try:
             import tensorflow as tf
 
-            model_path = os.path.join(self.artifacts_dir, "lstm_model.h5")
+            model_path = os.path.join(self.artifacts_dir, "lstm_model.keras")
             scaler_path = os.path.join(self.artifacts_dir, "lstm_scaler.pkl")
             config_path = os.path.join(self.artifacts_dir, "lstm_threshold.json")
 
             # Load config first so we know window_size and n_features
             with open(config_path, "r") as f:
                 config = json.load(f)
-                self.threshold     = float(config.get("threshold", 0.4353345))
+                self.threshold     = float(config.get("threshold", 0.1002))
                 self.window_size   = int(config.get("window_size", 10))
                 self.feature_columns = config.get("feature_columns", [])
             n_features = len(self.feature_columns) or config.get("n_features", 13)
@@ -87,7 +87,7 @@ class LSTMService:
             if os.path.exists(scaler_path):
                 self.scaler = joblib.load(scaler_path)
             else:
-                self.scaler = joblib.load(os.path.join(self.artifacts_dir, "scaler.pkl"))
+                self.scaler = joblib.load(os.path.join(self.artifacts_dir, "if_scaler_retrained.pkl"))
 
             self.is_loaded = True
             logger.info(f"✅ LSTM Autoencoder loaded (Window: {self.window_size}, Threshold: {self.threshold:.6f}).")

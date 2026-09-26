@@ -135,10 +135,13 @@ def predict_anomaly(body: PredictIn):
     """
     try:
         from app.workers.pipeline_worker import perform_ml_inference
-        signal_a = perform_ml_inference(body.features, body.sequence)
+        ml_result = perform_ml_inference(body.features, body.sequence)
+        signal_a  = float(ml_result.get("signal_a", 0.0))
         return {
             "user_id":    body.user_id,
             "signal_a":   signal_a,
+            "if_score":   ml_result.get("if_score", 0.0),
+            "lstm_score": ml_result.get("lstm_score", 0.0),
             "is_anomaly": signal_a >= 0.5,
             "threshold":  0.5,
             "timestamp":  datetime.now(timezone.utc).isoformat(),

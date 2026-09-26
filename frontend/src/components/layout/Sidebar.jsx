@@ -6,19 +6,20 @@ import { useEffect } from 'react'
 import {
   LayoutDashboard, ShieldAlert, Siren, Users, Map,
   HardDrive, FileText, Search, Database, Settings,
-  LogOut, Shield, X
+  LogOut, Shield, X, Plug
 } from 'lucide-react'
 
 const NAV_ITEMS = [
-  { to: '/dashboard',  icon: LayoutDashboard, label: 'Dashboard',      roles: null },
-  { to: '/alerts',     icon: Siren,           label: 'Alerts',         roles: null, badge: true },
-  { to: '/incidents',  icon: ShieldAlert,     label: 'Incidents',      roles: null },
-  { to: '/users',      icon: Users,           label: 'User Profiles',  roles: null },
+  { to: '/dashboard',  icon: LayoutDashboard, label: 'Dashboard',      roles: ['admin','hod','manager','team_lead','analyst'] },
+  { to: '/alerts',     icon: Siren,           label: 'Alerts',         roles: ['admin','hod','manager','team_lead','analyst'], badge: true },
+  { to: '/incidents',  icon: ShieldAlert,     label: 'Incidents',      roles: ['admin','hod','manager','team_lead','analyst'] },
+  { to: '/users',      icon: Users,           label: 'User Profiles',  roles: ['admin','hod','manager','team_lead','analyst'] },
   { to: '/heatmap',    icon: Map,             label: 'Risk Heatmap',   roles: ['admin','hod','manager','team_lead'] },
   { to: '/assets',     icon: HardDrive,       label: 'Asset Registry', roles: ['admin','hod','manager'] },
   { to: '/hunt',       icon: Search,          label: 'Threat Hunt',    roles: ['admin','analyst','team_lead'] },
+  { to: '/connectors', icon: Plug,            label: 'Connectors',     roles: ['admin','hod','manager'] },
   { to: '/audit',      icon: FileText,        label: 'Audit Trail',    roles: ['admin','hod','manager'] },
-  { to: '/storage',    icon: Database,        label: 'Storage Vault',  roles: ['admin','hod','manager','team_lead'] },
+  { to: '/storage',    icon: Database,        label: 'Storage Vault',  roles: ['admin','hod','manager','team_lead','employee'] },
 ]
 const ADMIN_ITEMS = [
   { to: '/manage/users', icon: Users,     label: 'User Management', roles: ['admin'] },

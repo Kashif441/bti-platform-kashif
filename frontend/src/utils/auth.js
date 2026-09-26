@@ -12,10 +12,10 @@ export const clearAuth = () => {
 }
 export const isAuthenticated = () => !!getToken()
 
-// Role hierarchy: admin > hod > manager > team_lead > analyst
-export const ROLES = { ADMIN: 'admin', HOD: 'hod', MANAGER: 'manager', TEAM_LEAD: 'team_lead', ANALYST: 'analyst' }
+// Role hierarchy: admin > hod > manager > team_lead > analyst > employee
+export const ROLES = { ADMIN: 'admin', HOD: 'hod', MANAGER: 'manager', TEAM_LEAD: 'team_lead', ANALYST: 'analyst', EMPLOYEE: 'employee' }
 
-const ROLE_HIERARCHY = { admin: 5, hod: 4, manager: 3, team_lead: 2, analyst: 1 }
+const ROLE_HIERARCHY = { admin: 6, hod: 5, manager: 4, team_lead: 3, analyst: 2, employee: 1 }
 
 export const hasRole = (requiredRoles) => {
   const user = getUser()
@@ -32,10 +32,10 @@ export const hasMinRole = (minRole) => {
 
 export const getRoleLabel = (role) => ({
   admin: 'Administrator', hod: 'Head of Department', manager: 'Manager',
-  team_lead: 'Team Lead', analyst: 'SOC Analyst'
+  team_lead: 'Team Lead', analyst: 'SOC Analyst', employee: 'Employee'
 }[role] || role)
 
 export const getRoleColor = (role) => ({
   admin: 'badge-critical', hod: 'badge-purple', manager: 'badge-blue',
-  team_lead: 'badge-medium', analyst: 'badge-low'
+  team_lead: 'badge-medium', analyst: 'badge-low', employee: 'badge-green'
 }[role] || 'badge-blue')

@@ -115,10 +115,18 @@ import SHAPChart from '../components/charts/SHAPChart'
 import { RiskBadge } from '../components/ui/Badge'
 import api from '../api/client'
 import { scoreColor } from '../utils/format'
+import { getUser } from '../utils/auth'
 
 export default function UserProfile() {
   const { userId } = useParams()
   const navigate = useNavigate()
+  const currentUser = getUser()
+
+  // Employees have no threat analytics access — send them to their storage vault
+  if (currentUser?.role === 'employee') {
+    navigate('/storage', { replace: true })
+    return null
+  }
   const [search, setSearch] = useState('')
   const [allUsers, setAllUsers] = useState([])
   const [usersLoading, setUsersLoading] = useState(true)

@@ -40,6 +40,18 @@ MINIO_SECRET_KEY = os.getenv("MINIO_SECRET_KEY", "minioadminpassword")
 
 
 
+def get_s3_client_public():
+    """S3 client using localhost:9000 — for presigned URLs that browsers can access."""
+    return boto3.client(
+        "s3",
+        endpoint_url="http://localhost:9000",
+        aws_access_key_id=MINIO_ACCESS_KEY,
+        aws_secret_access_key=MINIO_SECRET_KEY,
+        config=Config(signature_version="s3v4"),
+        region_name="us-east-1"
+    )
+
+
 def get_s3_client():
     """Returns a configured boto3 S3 client pointing to MinIO with Signature Version 4."""
     return boto3.client(
@@ -179,12 +191,12 @@ async def upload_backup(
 @router.get("/browse")
 def browse_backups(
     prefix: Optional[str] = Query(None, description="Optional folder prefix to filter objects"),
-    role: str = Depends(require_role(["team_lead", "manager", "hod"]))
+    role: str = Depends(require_role(["admin", "team_lead", "manager", "hod"]))
 ):
     """
     GET /api/v1/storage/browse
     Lists backup artifacts in the MinIO S3 bucket.
-    Protected by RBAC: Requires 'team_lead', 'manager', or 'hod' role.
+    Protected by RBAC: Requires 'admin', 'team_lead', 'manager', or 'hod' role.
     """
     s3 = get_s3_client()
     ensure_bucket_exists(s3, S3_BUCKET)
@@ -272,17 +284,46 @@ def get_storage_audit_log(limit: int = 100, db: Session = Depends(get_db)):
         return []
 
 
+@router.get("/my-files")
+def my_files(
+    user_id: str = Query(..., description="Email/username of the requesting user"),
+    db: Session = Depends(get_db)
+):
+    """
+    GET /api/v1/storage/my-files?user_id=employee@bti.local
+    Returns backup entries for the given user from the DB (no RBAC — user sees only their own files).
+    """
+    from app.models.storage import StorageBackupEntry
+    entries = (
+        db.query(StorageBackupEntry)
+        .filter(StorageBackupEntry.user_id == user_id)
+        .order_by(StorageBackupEntry.created_at.desc())
+        .all()
+    )
+    return [
+        {
+            "id":           e.id,
+            "file_name":    e.file_name,
+            "s3_key":       e.s3_key,
+            "size_bytes":   e.size_bytes,
+            "content_type": e.content_type,
+            "created_at":   e.created_at.isoformat() if e.created_at else None,
+        }
+        for e in entries
+    ]
+
+
 @router.get("/download/{file_path:path}")
 def download_backup(
     file_path: str,
-    role: str = Depends(require_role(["team_lead", "manager", "hod"]))
+    role: str = Depends(require_role(["admin", "team_lead", "manager", "hod"]))
 ):
     """
     GET /api/v1/storage/download/{file_path}
     Generates a secure presigned download URL for the target backup artifact.
-    Protected by RBAC: Requires 'team_lead', 'manager', or 'hod' role.
+    Protected by RBAC: Requires 'admin', 'team_lead', 'manager', or 'hod' role.
     """
-    s3 = get_s3_client()
+    s3 = get_s3_client_public()
     try:
         presigned_url = s3.generate_presigned_url(
             "get_object",
@@ -303,3 +344,273 @@ def download_backup(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Download URL generation failed: {str(e)}"
         )
+
+
+# ── Recovery Request Endpoints ────────────────────────────────────────────────
+
+@router.post("/recovery/request", status_code=status.HTTP_201_CREATED)
+def submit_recovery_request(
+    payload: dict,
+    db: Session = Depends(get_db)
+):
+    """
+    POST /api/v1/storage/recovery/request
+    Employee submits a recovery request for a backed-up file.
+    Body: { user_id, file_name, s3_key, reason }
+    """
+    from app.models.storage import RecoveryRequest
+    from app.models.audit import AuditLog
+
+    user_id   = str(payload.get("user_id", "")).strip()
+    file_name = str(payload.get("file_name", "")).strip()
+    s3_key    = str(payload.get("s3_key", "")).strip()
+    reason    = str(payload.get("reason", "File lost or destroyed")).strip()
+
+    if not user_id or not s3_key:
+        raise HTTPException(status_code=400, detail="user_id and s3_key are required.")
+
+    req = RecoveryRequest(
+        user_id=user_id,
+        file_name=file_name or s3_key.split("/")[-1],
+        s3_key=s3_key,
+        reason=reason,
+    )
+    db.add(req)
+
+    try:
+        audit = AuditLog(
+            actor=user_id,
+            action="RECOVERY_REQUEST_SUBMITTED",
+            entity_type="STORAGE",
+            entity_id=0,
+            detail={"s3_key": s3_key, "file_name": file_name, "reason": reason},
+        )
+        db.add(audit)
+    except Exception:
+        pass
+
+    db.commit()
+    db.refresh(req)
+    logger.info(f"Recovery request #{req.id} submitted by {user_id} for {s3_key}")
+    return {
+        "status": "submitted",
+        "request_id": req.id,
+        "user_id": user_id,
+        "file_name": req.file_name,
+        "s3_key": s3_key,
+    }
+
+
+@router.get("/recovery/requests")
+def list_recovery_requests(
+    status_filter: Optional[str] = Query(None, alias="status"),
+    db: Session = Depends(get_db),
+    role: str = Depends(require_role(["admin", "manager", "hod", "team_lead"]))
+):
+    """
+    GET /api/v1/storage/recovery/requests
+    Manager/Admin lists all recovery requests (optionally filtered by status).
+    """
+    from app.models.storage import RecoveryRequest, RecoveryStatus
+
+    q = db.query(RecoveryRequest)
+    if status_filter:
+        try:
+            q = q.filter(RecoveryRequest.status == RecoveryStatus(status_filter))
+        except ValueError:
+            pass
+    rows = q.order_by(RecoveryRequest.created_at.desc()).all()
+
+    return [
+        {
+            "id":          r.id,
+            "user_id":     r.user_id,
+            "file_name":   r.file_name,
+            "s3_key":      r.s3_key,
+            "reason":      r.reason,
+            "status":      r.status.value if r.status else "pending",
+            "reviewed_by": r.reviewed_by,
+            "review_note": r.review_note,
+            "created_at":  r.created_at.isoformat() if r.created_at else None,
+            "reviewed_at": r.reviewed_at.isoformat() if r.reviewed_at else None,
+        }
+        for r in rows
+    ]
+
+
+@router.get("/recovery/my-requests")
+def my_recovery_requests(
+    user_id: str = Query(...),
+    db: Session = Depends(get_db)
+):
+    """
+    GET /api/v1/storage/recovery/my-requests?user_id=ahmed
+    Employee sees their own recovery requests and their status.
+    """
+    from app.models.storage import RecoveryRequest
+
+    rows = (
+        db.query(RecoveryRequest)
+        .filter(RecoveryRequest.user_id == user_id)
+        .order_by(RecoveryRequest.created_at.desc())
+        .all()
+    )
+    return [
+        {
+            "id":          r.id,
+            "file_name":   r.file_name,
+            "s3_key":      r.s3_key,
+            "reason":      r.reason,
+            "status":      r.status.value if r.status else "pending",
+            "review_note": r.review_note,
+            "created_at":  r.created_at.isoformat() if r.created_at else None,
+            "reviewed_at": r.reviewed_at.isoformat() if r.reviewed_at else None,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/recovery/{request_id}/approve")
+def approve_recovery_request(
+    request_id: int,
+    payload: dict,
+    db: Session = Depends(get_db),
+    role: str = Depends(require_role(["admin", "manager", "hod", "team_lead"]))
+):
+    """
+    POST /api/v1/storage/recovery/{request_id}/approve
+    Manager/Admin approves a recovery request and generates a download URL.
+    Admin can approve their own request (no second approver needed).
+    Body: { reviewed_by, note (optional) }
+    """
+    from app.models.storage import RecoveryRequest, RecoveryStatus
+    from app.models.audit import AuditLog
+
+    req = db.query(RecoveryRequest).filter(RecoveryRequest.id == request_id).first()
+    if not req:
+        raise HTTPException(status_code=404, detail="Recovery request not found.")
+    if req.status != RecoveryStatus.pending:
+        raise HTTPException(status_code=400, detail=f"Request is already {req.status.value}.")
+
+    reviewed_by = str(payload.get("reviewed_by", role))
+    note        = str(payload.get("note", ""))
+
+    req.status      = RecoveryStatus.approved
+    req.reviewed_by = reviewed_by
+    req.review_note = note
+    req.reviewed_at = datetime.now(timezone.utc)
+    db.add(req)
+
+    # Generate pre-signed download URL
+    s3 = get_s3_client_public()
+    try:
+        download_url = s3.generate_presigned_url(
+            "get_object",
+            Params={"Bucket": S3_BUCKET, "Key": req.s3_key},
+            ExpiresIn=3600
+        )
+    except Exception:
+        download_url = None
+
+    try:
+        audit = AuditLog(
+            actor=reviewed_by,
+            action="RECOVERY_REQUEST_APPROVED",
+            entity_type="STORAGE",
+            entity_id=req.id,
+            detail={"s3_key": req.s3_key, "user_id": req.user_id, "note": note},
+        )
+        db.add(audit)
+    except Exception:
+        pass
+
+    db.commit()
+    logger.info(f"Recovery request #{request_id} approved by {reviewed_by}")
+    return {
+        "status":       "approved",
+        "request_id":   request_id,
+        "user_id":      req.user_id,
+        "file_name":    req.file_name,
+        "download_url": download_url,
+        "expires_in":   3600,
+    }
+
+
+@router.post("/recovery/{request_id}/reject")
+def reject_recovery_request(
+    request_id: int,
+    payload: dict,
+    db: Session = Depends(get_db),
+    role: str = Depends(require_role(["admin", "manager", "hod", "team_lead"]))
+):
+    """
+    POST /api/v1/storage/recovery/{request_id}/reject
+    Manager/Admin rejects a recovery request with a reason.
+    Body: { reviewed_by, note }
+    """
+    from app.models.storage import RecoveryRequest, RecoveryStatus
+    from app.models.audit import AuditLog
+
+    req = db.query(RecoveryRequest).filter(RecoveryRequest.id == request_id).first()
+    if not req:
+        raise HTTPException(status_code=404, detail="Recovery request not found.")
+    if req.status != RecoveryStatus.pending:
+        raise HTTPException(status_code=400, detail=f"Request is already {req.status.value}.")
+
+    reviewed_by = str(payload.get("reviewed_by", role))
+    note        = str(payload.get("note", ""))
+
+    req.status      = RecoveryStatus.rejected
+    req.reviewed_by = reviewed_by
+    req.review_note = note
+    req.reviewed_at = datetime.now(timezone.utc)
+    db.add(req)
+
+    try:
+        audit = AuditLog(
+            actor=reviewed_by,
+            action="RECOVERY_REQUEST_REJECTED",
+            entity_type="STORAGE",
+            entity_id=req.id,
+            detail={"s3_key": req.s3_key, "user_id": req.user_id, "note": note},
+        )
+        db.add(audit)
+    except Exception:
+        pass
+
+    db.commit()
+    logger.info(f"Recovery request #{request_id} rejected by {reviewed_by}")
+    return {"status": "rejected", "request_id": request_id}
+
+
+@router.get("/recovery/{request_id}/download-link")
+def recovery_download_link(
+    request_id: int,
+    user_id: str = Query(..., description="Must match the request owner"),
+    db: Session = Depends(get_db),
+):
+    """
+    GET /api/v1/storage/recovery/{request_id}/download-link?user_id=employee@bti.local
+    Generates a fresh presigned download URL for an approved recovery request.
+    Only the original requester can fetch it.
+    """
+    from app.models.storage import RecoveryRequest, RecoveryStatus
+
+    req = db.query(RecoveryRequest).filter(RecoveryRequest.id == request_id).first()
+    if not req:
+        raise HTTPException(status_code=404, detail="Recovery request not found.")
+    if req.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied.")
+    if req.status != RecoveryStatus.approved:
+        raise HTTPException(status_code=400, detail="Request is not approved yet.")
+
+    try:
+        s3 = get_s3_client_public()
+        url = s3.generate_presigned_url(
+            "get_object",
+            Params={"Bucket": S3_BUCKET, "Key": req.s3_key},
+            ExpiresIn=3600,
+        )
+        return {"download_url": url, "file_name": req.file_name, "expires_in": 3600}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Could not generate download link: {e}")

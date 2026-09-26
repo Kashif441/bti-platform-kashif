@@ -34,8 +34,8 @@ class IsolationForestService:
     def load(self):
         """Loads model, scaler, and feature definitions into memory."""
         try:
-            model_path = os.path.join(self.artifacts_dir, "isolation_forest.pkl")
-            scaler_path = os.path.join(self.artifacts_dir, "scaler.pkl")
+            model_path = os.path.join(self.artifacts_dir, "isolation_forest_retrained.pkl")
+            scaler_path = os.path.join(self.artifacts_dir, "if_scaler_retrained.pkl")
             cols_path = os.path.join(self.artifacts_dir, "feature_columns.json")
 
             logger.info(f"Loading Isolation Forest artifacts from {self.artifacts_dir}...")

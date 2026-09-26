@@ -5,6 +5,7 @@ import enum
 from app.core.database import Base
 
 class UserRole(str, enum.Enum):
+    employee   = "employee"
     analyst    = "analyst"
     manager    = "manager"
     team_lead  = "team_lead"

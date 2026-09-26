@@ -46,6 +46,8 @@ def _seed_default_users():
                 ("admin@bti.local",     "password",   UserRole.admin,     "Executive & Admin"),
                 # Zara — Finance demo persona (high-risk user referenced in scenarios)
                 ("zara.ali@bti.local",  "password",   UserRole.analyst,   "Finance & Research"),
+                # Employee — lowest role, can only submit recovery requests
+                ("employee@bti.local",  "password",   UserRole.employee,  "Engineering"),
             ]
             for email, pwd, role, dept_name in seed_users:
                 full_name = email.split("@")[0].replace(".", " ").title()

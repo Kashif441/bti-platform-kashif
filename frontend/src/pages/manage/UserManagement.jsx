@@ -9,7 +9,7 @@ import { getRoleLabel, getRoleColor } from '../../utils/auth'
 import api from '../../api/client'
 import { formatDate } from '../../utils/format'
 
-const ROLES = ['analyst','team_lead','manager','hod','admin']
+const ROLES = ['employee','analyst','team_lead','manager','hod','admin']
 
 export default function UserManagement() {
   const [users, setUsers] = useState([])

@@ -1,5 +1,9 @@
-import { useState } from 'react'
-import { Search, Clock, User, AlertTriangle, Activity, Shield, ChevronDown, ChevronUp, Tag } from 'lucide-react'
+import { useState, useMemo } from 'react'
+import { Search, Clock, User, AlertTriangle, Activity, Shield, ChevronDown, ChevronUp, Tag, BarChart2, List } from 'lucide-react'
+import {
+  ScatterChart, Scatter, XAxis, YAxis, Tooltip, ResponsiveContainer,
+  CartesianGrid, Cell, ReferenceLine, Legend
+} from 'recharts'
 import AppLayout from '../components/layout/AppLayout'
 import api from '../api/client'
 import { formatDate } from '../utils/format'
@@ -55,6 +59,156 @@ function CriteriaTag({ label, value }) {
     }}>
       <span style={{ fontSize: 10, color: '#818cf8', fontWeight: 700, textTransform: 'uppercase' }}>{label}</span>
       <span style={{ fontSize: 11, color: '#4338ca', fontWeight: 600 }}>{value}</span>
+    </div>
+  )
+}
+
+const BAND_COLORS_DOT = {
+  CRITICAL: '#dc2626',
+  HIGH:     '#ea580c',
+  MEDIUM:   '#ca8a04',
+  LOW:      '#16a34a',
+  AUDIT:    '#6366f1',
+  RISK_SCORE: '#0891b2',
+  ALERT:    '#e11d48',
+  INCIDENT: '#7c3aed',
+}
+
+const CustomDot = (props) => {
+  const { cx, cy, payload } = props
+  const color = BAND_COLORS_DOT[payload.band] || '#94a3b8'
+  return <circle cx={cx} cy={cy} r={6} fill={color} fillOpacity={0.8} stroke="#fff" strokeWidth={1.5} />
+}
+
+const CustomTooltip = ({ active, payload }) => {
+  if (!active || !payload?.length) return null
+  const d = payload[0].payload
+  return (
+    <div style={{
+      background: '#fff', border: '1px solid #ebebeb', borderRadius: 10,
+      padding: '10px 14px', boxShadow: '0 4px 12px rgba(0,0,0,.08)', maxWidth: 240,
+    }}>
+      <p style={{ fontSize: 12, fontWeight: 700, color: '#111', marginBottom: 4 }}>{d.user}</p>
+      <p style={{ fontSize: 11, color: '#888', marginBottom: 2 }}>{d.action}</p>
+      {d.score != null && (
+        <p style={{ fontSize: 11, color: BAND_COLORS_DOT[d.band] || '#888', fontWeight: 700 }}>
+          Score: {Math.round(d.score)}/100
+        </p>
+      )}
+      {d.band && (
+        <p style={{ fontSize: 10, fontWeight: 600, color: BAND_COLORS_DOT[d.band] || '#aaa', textTransform: 'uppercase', marginTop: 2 }}>
+          {d.band}
+        </p>
+      )}
+      <p style={{ fontSize: 10, color: '#bbb', marginTop: 4 }}>{d.timeLabel}</p>
+    </div>
+  )
+}
+
+function VisualCanvas({ timeline }) {
+  const points = useMemo(() => {
+    return timeline
+      .filter(r => r.timestamp)
+      .map((r, i) => {
+        const ts = new Date(r.timestamp)
+        const band = (r.risk_band || r.event_type || 'AUDIT').toUpperCase()
+        return {
+          x: ts.getTime(),
+          y: r.risk_score != null ? r.risk_score : (band === 'CRITICAL' ? 85 : band === 'HIGH' ? 65 : band === 'MEDIUM' ? 45 : 20),
+          band,
+          user: r.user_id,
+          action: r.action,
+          score: r.risk_score,
+          source: r.source,
+          timeLabel: ts.toLocaleString(),
+          id: r.id || i,
+        }
+      })
+      .sort((a, b) => a.x - b.x)
+  }, [timeline])
+
+  const bandGroups = useMemo(() => {
+    const groups = {}
+    for (const p of points) {
+      if (!groups[p.band]) groups[p.band] = []
+      groups[p.band].push(p)
+    }
+    return groups
+  }, [points])
+
+  const xMin = points.length ? points[0].x : 0
+  const xMax = points.length ? points[points.length - 1].x : 1
+
+  const formatXAxis = (ts) => {
+    if (!ts) return ''
+    const d = new Date(ts)
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  }
+
+  if (!points.length) return null
+
+  const legendItems = Object.keys(bandGroups).map(band => ({
+    value: band,
+    type: 'circle',
+    color: BAND_COLORS_DOT[band] || '#94a3b8',
+  }))
+
+  return (
+    <div style={{
+      background: '#fff', border: '1px solid #ebebeb', borderRadius: 14,
+      padding: '18px 20px 10px', marginBottom: 14,
+      boxShadow: '0 1px 3px rgba(0,0,0,.04)',
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+        <BarChart2 size={14} style={{ color: '#4f46e5' }} />
+        <span style={{ fontSize: 12, fontWeight: 700, color: '#111' }}>Investigation Canvas</span>
+        <span style={{ fontSize: 11, color: '#bbb' }}>— events plotted over time by risk score</span>
+      </div>
+
+      <ResponsiveContainer width="100%" height={220}>
+        <ScatterChart margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+          <XAxis
+            dataKey="x"
+            type="number"
+            domain={[xMin, xMax]}
+            tickFormatter={formatXAxis}
+            tick={{ fontSize: 10, fill: '#bbb' }}
+            tickLine={false}
+            axisLine={false}
+            scale="time"
+          />
+          <YAxis
+            dataKey="y"
+            type="number"
+            domain={[0, 100]}
+            tick={{ fontSize: 10, fill: '#bbb' }}
+            tickLine={false}
+            axisLine={false}
+            label={{ value: 'Risk', angle: -90, position: 'insideLeft', style: { fontSize: 10, fill: '#ccc' } }}
+          />
+          <Tooltip content={<CustomTooltip />} cursor={{ strokeDasharray: '3 3', stroke: '#e0e7ff' }} />
+          <ReferenceLine y={75} stroke="#dc2626" strokeDasharray="4 2" strokeOpacity={0.3}
+            label={{ value: 'CRITICAL', position: 'right', style: { fontSize: 9, fill: '#dc2626' } }} />
+          <ReferenceLine y={55} stroke="#ea580c" strokeDasharray="4 2" strokeOpacity={0.3}
+            label={{ value: 'HIGH', position: 'right', style: { fontSize: 9, fill: '#ea580c' } }} />
+          <ReferenceLine y={35} stroke="#ca8a04" strokeDasharray="4 2" strokeOpacity={0.3}
+            label={{ value: 'MEDIUM', position: 'right', style: { fontSize: 9, fill: '#ca8a04' } }} />
+
+          {Object.entries(bandGroups).map(([band, pts]) => (
+            <Scatter key={band} data={pts} shape={<CustomDot />} name={band} />
+          ))}
+        </ScatterChart>
+      </ResponsiveContainer>
+
+      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 6, paddingLeft: 4 }}>
+        {legendItems.map(item => (
+          <div key={item.value} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+            <div style={{ width: 8, height: 8, borderRadius: '50%', background: item.color }} />
+            <span style={{ fontSize: 10, color: '#888', fontWeight: 600 }}>{item.value}</span>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -148,6 +302,7 @@ export default function Hunt() {
   const [result, setResult]   = useState(null)
   const [loading, setLoading] = useState(false)
   const [history, setHistory] = useState([])
+  const [viewMode, setViewMode] = useState('both') // 'both' | 'canvas' | 'list'
 
   const hunt = (q = query) => {
     const trimmed = q.trim()
@@ -290,7 +445,7 @@ export default function Hunt() {
             <div style={{ width: 1, height: 16, background: '#ebebeb' }} />
 
             {/* Parsed tags */}
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', flex: 1 }}>
               <Tag size={11} style={{ color: '#aaa' }} />
               {criteria.user_id     && <CriteriaTag label="user"     value={criteria.user_id} />}
               {criteria.time_filter && <CriteriaTag label="time"     value={criteria.time_filter} />}
@@ -301,7 +456,38 @@ export default function Hunt() {
                 <span style={{ fontSize: 11, color: '#bbb', fontStyle: 'italic' }}>No specific criteria detected — showing all records</span>
               )}
             </div>
+
+            {/* View toggle */}
+            <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+              {[
+                { key: 'both',   icon: <><BarChart2 size={11} /><List size={11} /></>, label: 'Both' },
+                { key: 'canvas', icon: <BarChart2 size={11} />, label: 'Canvas' },
+                { key: 'list',   icon: <List size={11} />,       label: 'List'   },
+              ].map(({ key, icon, label }) => (
+                <button
+                  key={key}
+                  onClick={() => setViewMode(key)}
+                  title={label}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 4,
+                    fontSize: 11, fontWeight: 600,
+                    color: viewMode === key ? '#4f46e5' : '#aaa',
+                    background: viewMode === key ? '#eef2ff' : 'transparent',
+                    border: viewMode === key ? '1px solid #c7d2fe' : '1px solid transparent',
+                    borderRadius: 7, padding: '4px 8px', cursor: 'pointer',
+                  }}
+                >
+                  {icon}
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
           </div>
+
+          {/* Investigation Canvas */}
+          {timeline.length > 0 && viewMode !== 'list' && (
+            <VisualCanvas timeline={timeline} />
+          )}
 
           {/* Result list */}
           {timeline.length === 0 ? (
@@ -314,11 +500,11 @@ export default function Hunt() {
               <p style={{ fontSize: 13, fontWeight: 600, color: '#888', marginBottom: 4 }}>No matching events found</p>
               <p style={{ fontSize: 12, color: '#bbb' }}>Try a broader query or run the simulation to generate pipeline events.</p>
             </div>
-          ) : (
+          ) : viewMode !== 'canvas' ? (
             <div style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: 14, padding: '14px', boxShadow: '0 1px 3px rgba(0,0,0,.04)' }}>
               {timeline.map((r, i) => <ResultCard key={r.id || i} r={r} />)}
             </div>
-          )}
+          ) : null}
         </>
       )}
 
