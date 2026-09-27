@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
     SLACK_WEBHOOK_URL: str = ""
+    ALERT_EMAIL_TO: str = ""          # security admin mailbox (comma-separated for several)
+    ALERT_EMAIL_FROM: str = ""        # defaults to SMTP_USER when empty
+    ALERT_DASHBOARD_URL: str = "http://localhost:3000/alerts"
     ALERT_ESCALATION_MINUTES: int = 10
     AUTO_SUSPEND_MINUTES: int = 30
 
