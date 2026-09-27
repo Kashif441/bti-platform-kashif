@@ -1,7 +1,7 @@
-"""011 audit_log hardening (M7): JSONB detail, text entity_id, DB-level immutability
+"""013 audit_log hardening (M7): JSONB detail, text entity_id, DB-level immutability
 
-Revision ID: 011
-Revises: 010
+Revision ID: 013
+Revises: 012
 Create Date: 2026-09-19
 
 audit_log was created in 002. This migration:
@@ -10,11 +10,15 @@ audit_log was created in 002. This migration:
   * installs a BEFORE UPDATE/DELETE/TRUNCATE trigger that raises an exception.
     REVOKE alone does not stop a superuser (the docker-compose POSTGRES_USER is one),
     the trigger does, so the table is immutable for every role.
+
+Renumbered from 011 -> 013 and re-chained onto 012 (was: -> 010) because
+011_event_explanations.py / 012_analyst_feedback.py claimed those numbers first
+on main. Purely a rename + down_revision change; no SQL below was altered.
 """
 from alembic import op
 
-revision = "011"
-down_revision = "010"
+revision = "013"
+down_revision = "012"
 branch_labels = None
 depends_on = None
 

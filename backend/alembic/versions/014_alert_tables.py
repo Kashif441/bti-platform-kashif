@@ -1,14 +1,18 @@
-"""012 alerts + alert_channel_log (M6 Smart Alert Hub)
+"""014 alerts + alert_channel_log (M6 Smart Alert Hub)
 
-Revision ID: 012
-Revises: 011
+Revision ID: 014
+Revises: 013
 Create Date: 2026-09-19
+
+Renumbered from 012 -> 014 (was chained onto local 011, now onto 013) because
+011/012 were already taken by 011_event_explanations.py / 012_analyst_feedback.py
+on main. Purely a rename + down_revision change; no SQL below was altered.
 """
 from alembic import op
 import sqlalchemy as sa
 
-revision = "012"
-down_revision = "011"
+revision = "014"
+down_revision = "013"
 branch_labels = None
 depends_on = None
 
