@@ -1,9 +1,10 @@
 """
-app/schemas/risk.py
+backend/app/schemas/risk.py
+Pydantic schemas for Risk Engine APIs.
 """
 from datetime import datetime
-from typing import Dict, Optional
-from pydantic import BaseModel, Field
+from typing import Dict, Any, Optional
+from pydantic import BaseModel, Field, field_validator
 
 
 class RiskComputeRequest(BaseModel):
@@ -12,7 +13,7 @@ class RiskComputeRequest(BaseModel):
     signal_b: float = Field(..., ge=0.0, le=1.0, description="Baseline deviation score from BaselineService")
     asset_tier: str = Field("TIER3", description="TIER1 | TIER2 | TIER3")
 
-    # Context indicators (all default False → safe for missing context)
+    # Context indicators
     is_privileged_user:          bool = False
     is_termination_period:       bool = False
     has_policy_violation_flag:   bool = False
@@ -36,14 +37,32 @@ class RiskComputeRequest(BaseModel):
 
 
 class RiskComputeResponse(BaseModel):
-    user_id:     str
-    signal_a:    float
-    signal_b:    float
-    signal_c:    float
-    signal_d:    float
-    raw_score_r: float
-    risk_band:   str
-    computed_at: datetime
+    user_id:       str
+    signal_a:      float
+    signal_b:      float
+    signal_c:      float
+    signal_d:      float
+    raw_score_r:   float
+    probability_p: float
+    display_score: int
+    risk_band:     str
+    computed_at:   datetime
 
     class Config:
         from_attributes = True
+
+
+class RiskWeightsUpdate(BaseModel):
+    alpha: float = Field(..., ge=0.0, le=1.0, description="Weight for Signal A (ML)")
+    beta:  float = Field(..., ge=0.0, le=1.0, description="Weight for Signal B (Baseline)")
+    gamma: float = Field(..., ge=0.0, le=1.0, description="Weight for Signal C (Context)")
+    delta: float = Field(..., ge=0.0, le=1.0, description="Weight for Signal D (Asset)")
+
+    @field_validator("delta")
+    @classmethod
+    def validate_sum(cls, v, values):
+        data = values.data
+        total = round(data.get("alpha", 0) + data.get("beta", 0) + data.get("gamma", 0) + v, 4)
+        if total != 1.0:
+            raise ValueError(f"Sum of weights must equal 1.0 (got {total})")
+        return v

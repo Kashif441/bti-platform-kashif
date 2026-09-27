@@ -1,6 +1,6 @@
 """
 app/services/risk_engine.py
-M4 Risk Engine — Signal C computation, signal fusion, risk band classification.
+M4 & M4.2 Risk Engine — Signal Fusion, Sigmoid Transform, Display Score, Band Classification.
 
 Formula:
     R = α·A + β·B + γ·C + δ·D
@@ -10,27 +10,35 @@ Where:
     A = Signal A (anomaly score from IF + LSTM)
     B = Signal B (behavioural baseline deviation, Z-score normalised)
     C = Signal C (context score from 5 binary indicators)
-    D = Asset tier weight (from asset_registry: TIER1=1.0, TIER2=0.75, TIER3=0.5)
+    D = Asset tier weight (TIER1=1.0, TIER2=0.75, TIER3=0.50)
 """
 import math
 import logging
-from typing import Dict, Any
+from typing import Dict, Any, Union
 
 logger = logging.getLogger(__name__)
 
 # ── Fusion weights (must sum to 1.0) ─────────────────────────────────────────
-ALPHA = 0.40   # Signal A weight — ML anomaly
-BETA  = 0.35   # Signal B weight — behavioural baseline
-GAMMA = 0.15   # Signal C weight — context indicators
-DELTA = 0.10   # Signal D weight — asset tier
+DEFAULT_WEIGHTS = {
+    "alpha": 0.40,   # Signal A weight — ML anomaly
+    "beta":  0.35,   # Signal B weight — behavioural baseline
+    "gamma": 0.15,   # Signal C weight — context indicators
+    "delta": 0.10    # Signal D weight — asset tier
+}
 
-# ── Risk band thresholds ──────────────────────────────────────────────────────
-RISK_THRESHOLDS = [
-    (0.80, "CRITICAL"),
-    (0.60, "HIGH"),
-    (0.40, "MEDIUM"),
-    (0.0,  "LOW"),
-]
+CURRENT_WEIGHTS = DEFAULT_WEIGHTS.copy()
+
+
+def get_current_weights() -> Dict[str, float]:
+    """Return active weight configuration."""
+    return CURRENT_WEIGHTS.copy()
+
+
+def set_current_weights(new_weights: Dict[str, float]) -> None:
+    """Update active weights in-memory (called by PUT /risk/weights)."""
+    global CURRENT_WEIGHTS
+    CURRENT_WEIGHTS.update(new_weights)
+
 
 # ── Context indicator keys ────────────────────────────────────────────────────
 CONTEXT_INDICATORS = [
@@ -49,30 +57,35 @@ CONTEXT_INDICATORS = [
 def compute_context_score(context_indicators: Dict[str, bool]) -> float:
     """
     Compute Signal C from 5 binary contextual risk indicators.
-
-    Each indicator contributes equally (weight = 1/5 = 0.20).
+    Each indicator contributes equally (weight = 0.20).
     Returns a float in [0.0, 1.0].
-
-    Args:
-        context_indicators: dict with boolean values for the 5 keys:
-            is_privileged_user, is_termination_period,
-            has_policy_violation_flag, is_after_hours_access,
-            has_recent_data_exfil_alert
-
-    Returns:
-        Signal C float in [0.0, 1.0]
     """
     total = 0.0
     for key in CONTEXT_INDICATORS:
         if context_indicators.get(key, False):
-            total += 0.20   # each indicator = 20% contribution
-    signal_c = min(total, 1.0)
+            total += 0.20
+    signal_c = round(min(total, 1.0), 4)
     logger.debug("Signal C computed: %.4f from %s", signal_c, context_indicators)
     return signal_c
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Signal Fusion
+# Signal D — Asset Tier
+# ─────────────────────────────────────────────────────────────────────────────
+
+def asset_tier_to_signal_d(tier: str) -> float:
+    """
+    Convert asset tier string to Signal D weight.
+    TIER1 (Crown Jewels)  → 1.0
+    TIER2 (Sensitive)     → 0.75
+    TIER3 (Standard)      → 0.50
+    """
+    mapping = {"TIER1": 1.0, "TIER2": 0.75, "TIER3": 0.50}
+    return mapping.get(tier.upper(), 0.50)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Signal Fusion (R)
 # ─────────────────────────────────────────────────────────────────────────────
 
 def fuse_signals(
@@ -80,60 +93,77 @@ def fuse_signals(
     signal_b: float,
     signal_c: float,
     signal_d: float,
+    weights: Dict[str, float] = None,
 ) -> float:
     """
     Fuse the four signals into raw composite risk score R.
-
     R = α·A + β·B + γ·C + δ·D
-
-    All inputs should be in [0.0, 1.0].
     Returns raw_score_r clamped to [0.0, 1.0].
     """
-    raw_score = (
-        ALPHA * signal_a
-        + BETA  * signal_b
-        + GAMMA * signal_c
-        + DELTA * signal_d
-    )
-    raw_score_r = max(0.0, min(1.0, raw_score))
-    logger.debug(
-        "Signal fusion: A=%.4f B=%.4f C=%.4f D=%.4f → R=%.4f",
-        signal_a, signal_b, signal_c, signal_d, raw_score_r,
-    )
+    w = weights or CURRENT_WEIGHTS
+    alpha = w.get("alpha", 0.40)
+    beta  = w.get("beta",  0.35)
+    gamma = w.get("gamma", 0.15)
+    delta = w.get("delta", 0.10)
+
+    a = min(max(signal_a, 0.0), 1.0)
+    b = min(max(signal_b, 0.0), 1.0)
+    c = min(max(signal_c, 0.0), 1.0)
+    d = min(max(signal_d, 0.0), 1.0)
+
+    raw_score = (alpha * a) + (beta * b) + (gamma * c) + (delta * d)
+    raw_score_r = round(max(0.0, min(1.0, raw_score)), 4)
     return raw_score_r
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Risk Band Classification
+# M4.2 — Sigmoid Transform & Display Score
 # ─────────────────────────────────────────────────────────────────────────────
 
-def classify_band(raw_score_r: float) -> str:
+def sigmoid_transform(raw_score_r: float, scale: float = 10.0, shift: float = 0.5) -> float:
     """
-    Map raw composite score R to a categorical risk band.
+    M4.2 Probabilistic Risk Interpretation:
+    Maps raw score R in [0, 1] to calibrated probability P in (0, 1).
+    Formula:
+        P = 1 / (1 + exp(-scale * (R - shift)))
 
-    Thresholds:
-        R >= 0.80 → CRITICAL
-        R >= 0.60 → HIGH
-        R >= 0.40 → MEDIUM
-        R <  0.40 → LOW
+    Properties:
+        R = 0.50  -> P = 0.50
+        R = 0.863 -> P ≈ 0.974
+        R = 1.00  -> P ≈ 0.993
     """
-    for threshold, band in RISK_THRESHOLDS:
-        if raw_score_r >= threshold:
-            return band
+    z = -scale * (raw_score_r - shift)
+    if z > 700:
+        return 0.0
+    if z < -700:
+        return 1.0
+    p = 1.0 / (1.0 + math.exp(z))
+    return round(p, 4)
+
+
+def to_display_score(probability_p: float) -> int:
+    """
+    Convert calibrated probability P to a 0–100 integer for UI display.
+    Example:
+        P = 0.974 -> display_score = 97
+    """
+    return int(round(probability_p * 100))
+
+
+def classify_band(score: Union[float, int]) -> str:
+    """
+    Risk band classification supporting both 0-100 display scores and 0.0-1.0 floats:
+      - >= 80 (or >= 0.80) -> CRITICAL
+      - >= 60 (or >= 0.60) -> HIGH
+      - >= 40 (or >= 0.40) -> MEDIUM
+      - < 40  (or < 0.40)  -> LOW
+    """
+    # Normalize if given as a float between 0 and 1
+    val = score * 100 if isinstance(score, float) and score <= 1.0 else score
+    if val >= 80:
+        return "CRITICAL"
+    elif val >= 60:
+        return "HIGH"
+    elif val >= 40:
+        return "MEDIUM"
     return "LOW"
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Asset Tier → Signal D
-# ─────────────────────────────────────────────────────────────────────────────
-
-def asset_tier_to_signal_d(tier: str) -> float:
-    """
-    Convert asset tier string to Signal D weight.
-
-    TIER1 (Crown Jewels)  → 1.0
-    TIER2 (Sensitive)     → 0.75
-    TIER3 (Standard)      → 0.50
-    """
-    mapping = {"TIER1": 1.0, "TIER2": 0.75, "TIER3": 0.50}
-    return mapping.get(tier.upper(), 0.50)
