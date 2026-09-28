@@ -28,7 +28,6 @@ class IncidentCreateIn(BaseModel):
     assigned_to: Optional[str] = None
 
 @router.post("", status_code=201)
-@router.post("/", status_code=201)
 def create_incident(data: IncidentCreateIn, db: Session = Depends(get_db)):
     """Manually create an incident case."""
     import uuid
@@ -59,7 +58,6 @@ def create_incident(data: IncidentCreateIn, db: Session = Depends(get_db)):
     }
 
 @router.get("", status_code=200)
-@router.get("/", status_code=200)
 def list_incidents(
     status: Optional[str] = None,
     severity: Optional[str] = None,

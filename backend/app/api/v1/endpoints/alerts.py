@@ -15,7 +15,6 @@ logger = logging.getLogger("bti.alerts")
 router = APIRouter(tags=["Alerts — M6"])
 
 @router.get("", status_code=200)
-@router.get("/", status_code=200)
 def list_alerts(
     user_id: Optional[str] = None,
     risk_band: Optional[str] = None,
@@ -139,7 +138,6 @@ def escalate_alert(payload: dict, db: Session = Depends(get_db)):
 
 
 @router.put("/{alert_id}/acknowledge", status_code=200)
-@router.post("/{alert_id}/acknowledge", status_code=200)
 def acknowledge_alert(alert_id: int, db: Session = Depends(get_db)):
     r = db.query(Alert).filter(Alert.id == alert_id).first()
     if not r:

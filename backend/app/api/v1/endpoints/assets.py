@@ -56,7 +56,6 @@ class AssetOut(BaseModel):
 
 
 @router.get("", status_code=200, response_model=list[AssetOut])
-@router.get("/", status_code=200, response_model=list[AssetOut])
 def list_assets(db: Session = Depends(get_db)):
     _seed_defaults(db)
     return db.query(AssetRegistry).order_by(AssetRegistry.tier, AssetRegistry.id).all()
@@ -72,7 +71,6 @@ def get_asset(asset_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("", status_code=201, response_model=AssetOut)
-@router.post("/", status_code=201, response_model=AssetOut)
 def create_asset(data: AssetIn, db: Session = Depends(get_db)):
     asset = AssetRegistry(**data.model_dump())
     db.add(asset)

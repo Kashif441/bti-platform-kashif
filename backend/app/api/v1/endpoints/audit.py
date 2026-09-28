@@ -49,7 +49,6 @@ def _row_to_dict(r: AuditLog) -> dict:
 
 
 @router.get("", status_code=200)
-@router.get("/", status_code=200)
 def get_audit_trail(
     actor: Optional[str] = None,
     entity_type: Optional[str] = None,

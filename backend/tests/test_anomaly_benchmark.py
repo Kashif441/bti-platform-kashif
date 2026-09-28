@@ -61,3 +61,4 @@ def test_normal_employee_baseline_vector():
         heuristic_anomaly += 0.15
 
     assert heuristic_anomaly <= 0.30, "Normal activity must remain in LOW baseline range (< 0.30)"
+    

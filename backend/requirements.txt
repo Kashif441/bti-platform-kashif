@@ -28,6 +28,7 @@ scikit-learn==1.6.1
 numpy==1.26.4
 pandas==2.2.3
 tensorflow-cpu==2.17.0
+xgboost==2.1.1
 
 # Scheduling
 apscheduler==3.10.4

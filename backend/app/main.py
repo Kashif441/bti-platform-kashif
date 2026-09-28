@@ -7,6 +7,7 @@ from app.core.config import settings
 from app.api.v1.router import api_router
 from app.services.isolation_forest_service import IsolationForestService
 from app.services.lstm_service import LSTMService
+from app.services.xgboost_service import XGBoostService
 from app.services.scheduler import start_scheduler, stop_scheduler
 
 logger = logging.getLogger("bti.main")
@@ -77,7 +78,8 @@ async def lifespan(app: FastAPI):
 
     # --- 1. Startup: Initialize ML Services ---
     try:
-        app.state.if_service = IsolationForestService.get_instance()
+        app.state.if_service   = IsolationForestService.get_instance()
+        app.state.xgb_service  = XGBoostService.get_instance()
         app.state.lstm_service = LSTMService.get_instance()
         logger.info("✅ ML Services initialized successfully in app.state.")
     except Exception as e:

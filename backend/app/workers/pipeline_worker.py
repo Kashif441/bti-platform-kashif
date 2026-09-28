@@ -59,11 +59,11 @@ def perform_ml_inference(features: Dict[str, Any], sequence: Optional[list] = No
     Returns dict with if_score, lstm_score, and fused signal_a."""
     if_score = 0.0
     try:
-        from app.services.isolation_forest_service import IsolationForestService
-        if_svc = IsolationForestService.get_instance()
-        if_score = float(if_svc.predict(features))
+        from app.services.xgboost_service import XGBoostService
+        xgb_svc = XGBoostService.get_instance()
+        if_score = float(xgb_svc.predict(features))
     except Exception as if_err:
-        logger.debug(f"Isolation Forest inference fallback: {if_err}")
+        logger.debug(f"XGBoost inference fallback: {if_err}")
         raw_vol = features.get("http_upload_bytes", 0) + features.get("download_volume_mb", 0) * 1024 * 1024
         if_score = 0.85 if raw_vol > 10000000 else 0.25
 
