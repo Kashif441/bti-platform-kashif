@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status as http_sta
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.models.alert import Alert, AlertStatus
+from app.models.alert import Alert, AlertStatus, AlertChannelLog, AlertChannel
 from app.models.user import User
 from app.api.v1.endpoints.auth import get_current_user
 
@@ -36,6 +36,22 @@ def list_alerts(
             q = q.filter(Alert.risk_band.ilike(risk_band.strip()))
 
         rows = q.order_by(Alert.id.desc()).offset(offset).limit(limit).all()
+
+        # Fetch email channel logs for all alert ids in one query
+        alert_ids = [r.id for r in rows]
+        email_logs = {}
+        if alert_ids:
+            logs = (
+                db.query(AlertChannelLog)
+                .filter(
+                    AlertChannelLog.alert_id.in_(alert_ids),
+                    AlertChannelLog.channel == AlertChannel.email,
+                )
+                .all()
+            )
+            for log in logs:
+                email_logs[log.alert_id] = log
+
         results = []
         for r in rows:
             sig = float(r.signal_a) if r.signal_a is not None else 0.5
@@ -50,6 +66,14 @@ def list_alerts(
             c_at = r.created_at.isoformat() if r.created_at else datetime.utcnow().isoformat()
             res_at = r.resolved_at.isoformat() if r.resolved_at else None
 
+            email_log = email_logs.get(r.id)
+            if email_log is None:
+                email_status = "not_sent"
+            elif email_log.success:
+                email_status = "sent"
+            else:
+                email_status = "failed"
+
             results.append({
                 "id": r.id,
                 "user_id": r.user_id,
@@ -61,7 +85,8 @@ def list_alerts(
                 "message": msg,
                 "status": stat,
                 "created_at": c_at,
-                "resolved_at": res_at
+                "resolved_at": res_at,
+                "email_status": email_status,
             })
         return results
     except Exception as e:

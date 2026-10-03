@@ -22,6 +22,11 @@ function parseEventLabel(message = '') {
   return m ? m[1].trim() : null
 }
 
+const EMAIL_BADGE = {
+  sent:   { label: 'Email Already Sent', cls: 'text-green-400 bg-green-400/10 border-green-400/20' },
+  failed: { label: 'Email Not Sent',     cls: 'text-text-muted bg-bg-900 border-border' },
+}
+
 function AlertCard({ alert, onAck }) {
   const [expanded, setExpanded] = useState(false)
   const [explain, setExplain] = useState(null)
@@ -63,6 +68,11 @@ function AlertCard({ alert, onAck }) {
           <div className="flex items-center gap-2 flex-wrap">
             <RiskBadge band={alert.risk_band} />
             <StatusBadge status={alert.status} />
+            {EMAIL_BADGE[alert.email_status] && (
+              <span className={`flex items-center gap-1 text-xs font-medium border rounded px-1.5 py-0.5 ${EMAIL_BADGE[alert.email_status].cls}`}>
+                <Mail size={10}/> {EMAIL_BADGE[alert.email_status].label}
+              </span>
+            )}
             <span className="text-xs text-text-muted ml-auto">{formatDate(alert.created_at)}</span>
           </div>
           {eventLabel && (

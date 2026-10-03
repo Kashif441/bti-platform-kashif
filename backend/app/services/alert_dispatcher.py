@@ -170,11 +170,35 @@ class AlertDispatcher:
 
         # ── Dispatch by band ──────────────────────────────────────────────
         if risk_band in ("CRITICAL", "HIGH"):
-            channel_logs.append(
-                self._send_email(
-                    alert, email_override or self.default_to, signal_a, risk_band
+            # Only send email once per user — skip if already sent successfully
+            already_emailed = (
+                self.db.query(AlertChannelLog)
+                .join(Alert, Alert.id == AlertChannelLog.alert_id)
+                .filter(
+                    Alert.user_id == user_id,
+                    AlertChannelLog.channel == AlertChannel.email,
+                    AlertChannelLog.success == True,
                 )
+                .first()
             )
+            if already_emailed:
+                logger.info("Email already sent for user %s — skipping", user_id)
+                suppressed = AlertChannelLog(
+                    alert_id=alert.id,
+                    channel=AlertChannel.email,
+                    recipient=self.default_to,
+                    success=True,
+                    error_message="Suppressed: email already sent for this user",
+                    attempted_at=datetime.utcnow(),
+                )
+                self.db.add(suppressed)
+                channel_logs.append(suppressed)
+            else:
+                channel_logs.append(
+                    self._send_email(
+                        alert, email_override or self.default_to, signal_a, risk_band
+                    )
+                )
             channel_logs.append(
                 self._send_slack(
                     alert, slack_override or self.slack_channel, signal_a, risk_band
