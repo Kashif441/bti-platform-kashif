@@ -1,0 +1,557 @@
+<title>BTI Log Flow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+
+<style>
+:root {
+  --bg:      #07111F;
+  --bg2:     #0B1829;
+  --srf:     #0E1D30;
+  --srf2:    #132540;
+  --bdr:     #19324E;
+  --bdr2:    #254A78;
+
+  --cyan:    #00D4FF; --cyan-d:   rgba(0,212,255,.12);
+  --orange:  #FF7240; --orange-d: rgba(255,114,64,.12);
+  --green:   #23D18B; --green-d:  rgba(35,209,139,.12);
+  --amber:   #FBBF24; --amber-d:  rgba(251,191,36,.12);
+  --red:     #F87171; --red-d:    rgba(248,113,113,.12);
+  --violet:  #A78BFA; --violet-d: rgba(167,139,250,.12);
+  --blue:    #60A5FA; --blue-d:   rgba(96,165,250,.12);
+  --teal:    #2DD4BF; --teal-d:   rgba(45,212,191,.12);
+
+  --tx:     #C5DCF0;
+  --tx-mid: #6A90B0;
+  --tx-dim: #2A3D52;
+  color-scheme: dark;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg);color:var(--tx);
+  font-family:'Inter',system-ui,sans-serif;
+  font-size:14px;line-height:1.65;
+  padding-inline:16px;padding-block-end:60px;
+}
+code{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--tx-mid)}
+
+/* HEADER */
+.hdr{
+  position:sticky;top:env(safe-area-inset-top,0px);
+  background:rgba(7,17,31,.95);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--bdr);margin-inline:-16px;
+  padding:12px 16px;display:flex;align-items:center;
+  justify-content:space-between;flex-wrap:wrap;gap:8px;z-index:100;
+}
+.hdr-left{display:flex;align-items:center;gap:10px}
+.hdr-icon{width:30px;height:30px;border-radius:7px;background:var(--cyan-d);
+  border:1px solid var(--cyan);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.hdr-name{font-size:15px;font-weight:700;font-family:'JetBrains Mono',monospace;
+  color:var(--cyan);letter-spacing:-.02em}
+.hdr-sub{font-size:11px;color:var(--tx-mid)}
+.hdr-tag{font-size:10px;color:var(--tx-dim);font-family:'JetBrains Mono',monospace;letter-spacing:.04em}
+
+/* LEGEND */
+.legend{display:flex;flex-wrap:wrap;gap:12px;padding:14px 0 4px;max-width:880px;margin:0 auto}
+.leg{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--tx-mid)}
+.leg-d{width:8px;height:8px;border-radius:50%}
+
+/* FLOW */
+.flow{max-width:880px;margin:0 auto;padding-block-start:12px;display:flex;flex-direction:column;gap:0}
+
+/* STAGE CARDS */
+details.stage{
+  border:1px solid var(--bdr);border-radius:8px;background:var(--srf);
+  overflow:hidden;transition:border-color .15s;
+}
+details.stage[open],details.stage:hover{border-color:var(--c,var(--bdr2))}
+details.stage>summary{
+  list-style:none;display:flex;align-items:center;gap:10px;
+  padding:11px 14px;cursor:pointer;user-select:none;
+}
+details.stage>summary::-webkit-details-marker{display:none}
+details.stage>summary::marker{display:none}
+.s-badge{
+  font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;
+  letter-spacing:.05em;padding:2px 8px;border-radius:4px;flex-shrink:0;
+  background:var(--dim,rgba(255,255,255,.07));color:var(--c,var(--tx-mid));
+}
+.s-info{flex:1;min-width:0}
+.s-title{font-weight:600;font-size:13px}
+.s-sub{font-size:11px;color:var(--tx-mid);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s-chev{color:var(--tx-dim);transition:transform .2s;font-size:12px;flex-shrink:0}
+details.stage[open] .s-chev{transform:rotate(180deg)}
+.s-body{border-top:1px solid var(--bdr);padding:12px 14px 14px;display:flex;flex-direction:column;gap:7px}
+
+/* COLOR VARIANTS */
+.src   {--c:var(--orange);--dim:var(--orange-d)}
+.ingest{--c:var(--blue);  --dim:var(--blue-d)}
+.queue {--c:var(--amber);  --dim:var(--amber-d)}
+.pipe  {--c:var(--cyan);   --dim:var(--cyan-d)}
+.risk  {--c:var(--teal);   --dim:var(--teal-d)}
+.alrt  {--c:var(--red);    --dim:var(--red-d)}
+.store {--c:var(--green);  --dim:var(--green-d)}
+.ui    {--c:var(--violet); --dim:var(--violet-d)}
+
+/* GRIDS */
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:600px){.g3,.g2{grid-template-columns:1fr}}
+
+/* ARROWS */
+.arrow{display:flex;flex-direction:column;align-items:center;padding:3px 0}
+.a-lbl{font-size:9px;font-family:'JetBrains Mono',monospace;color:var(--tx-dim);
+  text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+.a-line{width:1px;height:22px;background:var(--bdr2)}
+.a-head{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid var(--bdr2)}
+
+/* CONTENT */
+.fp{
+  display:inline-flex;align-items:center;gap:5px;background:var(--bg2);
+  border:1px solid var(--bdr);border-radius:4px;padding:2px 8px;
+  font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--tx-mid);
+  word-break:break-all;
+}
+.fp-row{display:flex;flex-wrap:wrap;gap:6px}
+.desc{font-size:13px;color:var(--tx);line-height:1.6}
+.slbl{font-size:10px;font-family:'JetBrains Mono',monospace;font-weight:700;
+  letter-spacing:.08em;color:var(--tx-dim);text-transform:uppercase;margin-top:2px}
+.kv{display:flex;gap:10px;align-items:baseline;font-size:13px}
+.kk{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--tx-mid);width:76px;flex-shrink:0}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{background:var(--srf2);border:1px solid var(--bdr);border-radius:4px;
+  padding:2px 8px;font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--tx-mid)}
+
+/* BANDS */
+.bl{background:var(--green-d); color:var(--green); border:1px solid var(--green); border-radius:100px;padding:2px 10px;font-size:10px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.bm{background:var(--amber-d); color:var(--amber); border:1px solid var(--amber); border-radius:100px;padding:2px 10px;font-size:10px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.bh{background:var(--orange-d);color:var(--orange);border:1px solid var(--orange);border-radius:100px;padding:2px 10px;font-size:10px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.bc{background:var(--red-d);   color:var(--red);   border:1px solid var(--red);   border-radius:100px;padding:2px 10px;font-size:10px;font-weight:700;font-family:'JetBrains Mono',monospace}
+
+/* FORMULA */
+.formula{background:var(--bg2);border:1px solid var(--bdr2);border-radius:6px;
+  padding:12px;font-family:'JetBrains Mono',monospace;font-size:14px;text-align:center;letter-spacing:.02em}
+
+/* PAYLOAD PRE */
+pre.payload{
+  background:var(--bg2);border:1px solid var(--bdr);border-radius:5px;
+  padding:10px 12px;font-family:'JetBrains Mono',monospace;font-size:11px;
+  line-height:1.75;overflow-x:auto;margin:0;
+}
+
+/* PIPELINE STEPS */
+.steps{list-style:none;display:flex;flex-direction:column;gap:7px}
+.step{display:flex;gap:10px;align-items:flex-start}
+.sn{width:20px;height:20px;border-radius:50%;border:1px solid var(--cyan);background:var(--cyan-d);
+  color:var(--cyan);font-size:9px;font-weight:700;font-family:'JetBrains Mono',monospace;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px}
+.st{font-size:13px;line-height:1.5}
+.st b{color:var(--cyan);font-weight:600}
+
+/* CALLOUT */
+.callout{background:var(--amber-d);border:1px solid var(--amber);border-radius:6px;
+  padding:10px 12px;font-size:12px;color:var(--amber);display:flex;gap:8px;align-items:flex-start}
+.callout-ico{flex-shrink:0;margin-top:1px}
+
+/* SECTION DIVIDER */
+.sdiv{display:flex;align-items:center;gap:10px;margin-block:18px 10px}
+.sdiv::before,.sdiv::after{content:'';flex:1;height:1px;background:var(--bdr)}
+.sdiv span{font-size:10px;font-family:'JetBrains Mono',monospace;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--tx-dim);white-space:nowrap}
+
+/* OBSERVATIONS */
+.obs{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.obs-item{border-left:3px solid var(--c,var(--bdr2));background:var(--srf);
+  border-radius:0 6px 6px 0;padding:10px 14px}
+.obs-item h4{font-size:13px;font-weight:600;color:var(--c,var(--tx));margin-bottom:4px}
+.obs-item p{font-size:12px;color:var(--tx-mid);line-height:1.55}
+</style>
+
+<!-- HEADER -->
+<header class="hdr">
+  <div class="hdr-left">
+    <div class="hdr-icon">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.5C17.25 22.15 21 17.25 21 12V7L12 2z"/>
+      </svg>
+    </div>
+    <div>
+      <div class="hdr-name">BTI Log Flow</div>
+      <div class="hdr-sub">Behavioral Threat Intelligence — Event Lifecycle</div>
+    </div>
+  </div>
+  <div class="hdr-tag">FastAPI · React · Electron · RabbitMQ</div>
+</header>
+
+<!-- LEGEND -->
+<div class="legend">
+  <div class="leg"><div class="leg-d" style="background:var(--orange)"></div>Source</div>
+  <div class="leg"><div class="leg-d" style="background:var(--blue)"></div>Ingestion</div>
+  <div class="leg"><div class="leg-d" style="background:var(--amber)"></div>Queue</div>
+  <div class="leg"><div class="leg-d" style="background:var(--cyan)"></div>Pipeline</div>
+  <div class="leg"><div class="leg-d" style="background:var(--teal)"></div>Risk Engine</div>
+  <div class="leg"><div class="leg-d" style="background:var(--red)"></div>Alerts</div>
+  <div class="leg"><div class="leg-d" style="background:var(--green)"></div>Storage</div>
+  <div class="leg"><div class="leg-d" style="background:var(--violet)"></div>Frontend</div>
+</div>
+
+<!-- FLOW -->
+<div class="flow">
+
+  <!-- ── SOURCES ── -->
+  <div class="sdiv"><span>Real-World Event Sources</span></div>
+  <div class="g3">
+
+    <!-- A: Electron Agent -->
+    <details class="stage src" open>
+      <summary>
+        <span class="s-badge">A</span>
+        <div class="s-info">
+          <div class="s-title">Electron Agent</div>
+          <div class="s-sub">Desktop file watcher</div>
+        </div>
+        <span class="s-chev">▾</span>
+      </summary>
+      <div class="s-body">
+        <div class="fp-row"><span class="fp">electron-agent/watcher.js</span><span class="fp">uploader.js</span></div>
+        <div class="desc">Chokidar watches <code>~/Downloads</code> after user consent. Ignores pre-existing files by comparing timestamps against <code>AGENT_START_TIME</code>.</div>
+        <div class="slbl">Trigger</div>
+        <div class="kv"><span class="kk">on event</span><span>new file after arm</span></div>
+        <div class="kv"><span class="kk">calls</span><span><code>uploadBackupFile(path, username, reason)</code></span></div>
+        <div class="slbl">Sends to</div>
+        <span class="fp">POST /api/v1/storage/backup</span>
+        <div class="desc" style="font-size:12px;color:var(--tx-mid)">Multipart: file + user_id + reason &nbsp;·&nbsp; Header: X-User-Role: hod</div>
+      </div>
+    </details>
+
+    <!-- B: Connectors -->
+    <details class="stage src" open>
+      <summary>
+        <span class="s-badge">B</span>
+        <div class="s-info">
+          <div class="s-title">Connector Webhooks</div>
+          <div class="s-sub">VPN · GitLab · GDrive · Jira · Slack</div>
+        </div>
+        <span class="s-chev">▾</span>
+      </summary>
+      <div class="s-body">
+        <span class="fp">backend/app/services/connectors/</span>
+        <div class="desc">Each connector normalizes source-specific payloads into a unified <code>features</code> dict + <code>context_indicators</code>. Submitted from the Connectors UI.</div>
+        <div class="slbl">VPN example features</div>
+        <div class="chips">
+          <span class="chip">vpn_login_count</span>
+          <span class="chip">off_hours_login</span>
+          <span class="chip">failed_logins_spike</span>
+          <span class="chip">bytes_in / bytes_out</span>
+        </div>
+        <div class="slbl">Sends to</div>
+        <span class="fp">POST /api/v1/ingestion/logs/{source}</span>
+      </div>
+    </details>
+
+    <!-- C: CSV Upload -->
+    <details class="stage src" open>
+      <summary>
+        <span class="s-badge">C</span>
+        <div class="s-info">
+          <div class="s-title">CSV Bulk Upload</div>
+          <div class="s-sub">CERT v4.2 dataset</div>
+        </div>
+        <span class="s-chev">▾</span>
+      </summary>
+      <div class="s-body">
+        <span class="fp">frontend/src/pages/Connectors.jsx</span>
+        <div class="desc">Drag-and-drop CSV up to 50 MB. Backend auto-detects log type from filename / column headers via <code>_detect_cert_type()</code>.</div>
+        <div class="slbl">Detected types</div>
+        <div class="chips">
+          <span class="chip">logon</span><span class="chip">device</span>
+          <span class="chip">http</span><span class="chip">email</span><span class="chip">file</span>
+        </div>
+        <div class="slbl">Sends to</div>
+        <span class="fp">POST /api/v1/ingestion/upload</span>
+      </div>
+    </details>
+
+  </div><!-- /g3 sources -->
+
+  <!-- Arrow to Ingestion -->
+  <div class="arrow"><div class="a-line"></div><div class="a-head"></div></div>
+
+  <!-- ── M1 INGESTION ── -->
+  <details class="stage ingest" open>
+    <summary>
+      <span class="s-badge">M1</span>
+      <div class="s-info">
+        <div class="s-title">Ingestion &amp; Normalization</div>
+        <div class="s-sub">normalize_event() · lightweight risk_hint pre-score</div>
+      </div>
+      <span class="s-chev">▾</span>
+    </summary>
+    <div class="s-body">
+      <div class="fp-row">
+        <span class="fp">backend/app/api/v1/endpoints/ingestion.py</span>
+        <span class="fp">backend/app/services/ingestion_service.py</span>
+      </div>
+      <div class="desc">Converts raw events into unified schema: source, user_id, event_type, timestamp, ip_address, asset_id, detail (JSONB). Runs before ML pipeline.</div>
+      <div class="slbl">Risk Hint Pre-Scoring (before ML)</div>
+      <div class="chips">
+        <span class="chip">+0.20 after-hours (before 8am / after 6pm)</span>
+        <span class="chip">+0.10 VPN source</span>
+        <span class="chip">+0.40 file_delete / mass_download / admin_access</span>
+      </div>
+      <div class="slbl">Writes to PostgreSQL</div>
+      <div class="chips"><span class="chip">raw_events</span><span class="chip">normalized_events</span></div>
+    </div>
+  </details>
+
+  <!-- PATH SPLIT WARNING -->
+  <div class="callout" style="margin-block:8px">
+    <div class="callout-ico">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+    </div>
+    <span><strong>Path split:</strong> Source A (<code>/storage/backup</code>) calls <code>publish_event()</code> and auto-enters the ML pipeline. Sources B &amp; C write to PostgreSQL only — no automatic RabbitMQ publish. On-demand ML scoring available via <code>POST /api/v1/risk/compute</code>.</span>
+  </div>
+
+  <!-- Arrow to RabbitMQ (Path A only) -->
+  <div class="arrow">
+    <div class="a-lbl">Path A only → RabbitMQ</div>
+    <div class="a-line" style="background:var(--amber)"></div>
+    <div class="a-head" style="border-top-color:var(--amber)"></div>
+  </div>
+
+  <!-- ── RABBITMQ ── -->
+  <details class="stage queue" open>
+    <summary>
+      <span class="s-badge">MQ</span>
+      <div class="s-info">
+        <div class="s-title">RabbitMQ — queue: raw_events</div>
+        <div class="s-sub">Durable · delivery_mode=2 · prefetch=1</div>
+      </div>
+      <span class="s-chev">▾</span>
+    </summary>
+    <div class="s-body">
+      <span class="fp">backend/app/core/rabbitmq.py → publish_event()</span>
+      <div class="desc">Opens a <code>BlockingConnection</code>, declares durable queue, publishes JSON with persistent delivery. Non-blocking — logs warning on failure, returns False.</div>
+      <div class="slbl">Payload Shape</div>
+<pre class="payload"><span style="color:var(--cyan)">"user_id"</span>:            <span style="color:var(--green)">"john.doe"</span>,
+<span style="color:var(--cyan)">"event_type"</span>:         <span style="color:var(--green)">"file_download"</span>,
+<span style="color:var(--cyan)">"action_type"</span>:        <span style="color:var(--green)">"BACKUP_FILE_STORED"</span>,
+<span style="color:var(--cyan)">"resource_accessed"</span>:  <span style="color:var(--green)">"report_Q3.pdf"</span>,
+<span style="color:var(--cyan)">"asset_tier"</span>:         <span style="color:var(--green)">"TIER2"</span>,
+<span style="color:var(--cyan)">"features"</span>:           <span style="color:var(--tx-mid)">{ file_size_mb, download_hour, is_sensitive_ext, ... }</span>,
+<span style="color:var(--cyan)">"context_indicators"</span>: <span style="color:var(--tx-mid)">{ is_after_hours, has_policy_violation, ... }</span></pre>
+    </div>
+  </details>
+
+  <!-- Arrow to Pipeline -->
+  <div class="arrow"><div class="a-line"></div><div class="a-head"></div></div>
+
+  <!-- ── PIPELINE WORKER ── -->
+  <details class="stage pipe" open>
+    <summary>
+      <span class="s-badge">M2–M7</span>
+      <div class="s-info">
+        <div class="s-title">Pipeline Worker — 10-Step Process</div>
+        <div class="s-sub">log_consumer.py → pipeline_worker.py · process_event()</div>
+      </div>
+      <span class="s-chev">▾</span>
+    </summary>
+    <div class="s-body">
+      <span class="fp">backend/app/workers/pipeline_worker.py</span>
+      <div class="desc">RabbitMQ consumer, prefetch_count=1. Acks on success, nacks without requeue on failure.</div>
+      <ul class="steps">
+        <li class="step"><div class="sn">1</div><div class="st"><b>Asset Tier → Signal D</b> — <code>asset_service.get_asset_tier_for_event()</code> maps TIER1→1.0, TIER2→0.75, TIER3→0.50</div></li>
+        <li class="step"><div class="sn">2</div><div class="st"><b>Baseline Deviation → Signal B</b> — <code>baseline_service.compute_deviation()</code>, normalized [0,1] from rolling user behavior (nightly Z-score)</div></li>
+        <li class="step"><div class="sn">3</div><div class="st"><b>ML Inference → Signal A</b> — runs Isolation Forest + LSTM; LSTM preferred (weight=1.0 per <code>lstm_threshold.json v2</code>), IF is fallback</div></li>
+        <li class="step"><div class="sn">4</div><div class="st"><b>Context Score → Signal C</b> — 5 binary flags × 0.20 each: privileged user, termination period, policy violation, after-hours, recent exfil alert</div></li>
+        <li class="step"><div class="sn">5</div><div class="st"><b>Risk Fusion</b> — weighted formula → sigmoid → display score 0–100 → risk band classification</div></li>
+        <li class="step"><div class="sn">6</div><div class="st"><b>Persist</b> — writes RiskScore + AnomalyScore (if_score, lstm_score, signal_a) to PostgreSQL</div></li>
+        <li class="step"><div class="sn">7</div><div class="st"><b>SHAP Explainability (M5)</b> — top-5 feature attributions, plain-language summary, MITRE ATT&amp;CK TTP mapping → EventExplanation table</div></li>
+        <li class="step"><div class="sn">8</div><div class="st"><b>Alert Dispatch (M6)</b> — calls <code>AlertDispatcher.dispatch()</code>, routes by risk band to email/Slack/dashboard</div></li>
+        <li class="step"><div class="sn">9</div><div class="st"><b>Redis Cache Bust</b> — deletes all <code>heatmap:*</code> keys if display_score ≥ 50 (MEDIUM+)</div></li>
+        <li class="step"><div class="sn">10</div><div class="st"><b>Audit Log (M7)</b> — writes EVENT_PIPELINE_PROCESSED with all signal values and risk band</div></li>
+      </ul>
+    </div>
+  </details>
+
+  <!-- Arrow to Risk + Alerts -->
+  <div class="arrow"><div class="a-line"></div><div class="a-head"></div></div>
+
+  <!-- ── RISK ENGINE + ALERT DISPATCHER ── -->
+  <div class="g2">
+
+    <details class="stage risk" open>
+      <summary>
+        <span class="s-badge">M4</span>
+        <div class="s-info">
+          <div class="s-title">Risk Engine</div>
+          <div class="s-sub">Signal fusion · sigmoid · band classify</div>
+        </div>
+        <span class="s-chev">▾</span>
+      </summary>
+      <div class="s-body">
+        <span class="fp">backend/app/services/risk_engine.py</span>
+        <div class="formula">
+          <span style="color:var(--teal);font-weight:700">R</span> =
+          <span style="color:var(--tx-mid)">0.40·</span><span style="color:var(--cyan)">A</span> +
+          <span style="color:var(--tx-mid)">0.35·</span><span style="color:var(--blue)">B</span> +
+          <span style="color:var(--tx-mid)">0.15·</span><span style="color:var(--violet)">C</span> +
+          <span style="color:var(--tx-mid)">0.10·</span><span style="color:var(--green)">D</span>
+          <br><span style="font-size:10px;color:var(--tx-dim)">A=ML · B=Baseline · C=Context · D=AssetTier</span>
+          <br><span style="font-size:11px;color:var(--tx-mid)">sigmoid(R) → 0–100 score</span>
+        </div>
+        <div class="chips"><span class="bl">LOW</span><span class="bm">MEDIUM</span><span class="bh">HIGH</span><span class="bc">CRITICAL</span></div>
+        <div class="desc" style="font-size:12px;color:var(--tx-mid)">Weights tunable via <code>PUT /api/v1/risk/weights</code>. In-memory only — resets on restart.</div>
+      </div>
+    </details>
+
+    <details class="stage alrt" open>
+      <summary>
+        <span class="s-badge">M6</span>
+        <div class="s-info">
+          <div class="s-title">Alert Dispatcher</div>
+          <div class="s-sub">Email · Slack · Dashboard · Auto-escalation</div>
+        </div>
+        <span class="s-chev">▾</span>
+      </summary>
+      <div class="s-body">
+        <span class="fp">backend/app/services/alert_dispatcher.py</span>
+        <div class="kv"><span class="kk" style="color:var(--red)">CRITICAL</span><span>SMTP email (HTML) + Slack webhook</span></div>
+        <div class="kv"><span class="kk" style="color:var(--orange)">HIGH</span><span>SMTP email (HTML) + Slack webhook</span></div>
+        <div class="kv"><span class="kk" style="color:var(--amber)">MEDIUM</span><span>Slack webhook only</span></div>
+        <div class="kv"><span class="kk" style="color:var(--green)">LOW</span><span>Dashboard record only</span></div>
+        <div class="slbl">Scheduler (every 60s)</div>
+        <div class="desc" style="font-size:12px;color:var(--tx-mid)"><code>alert_escalation_worker</code> checks SLA breach. <code>auto_suspension_worker</code> suspends persistently high-risk users. Both write AuditLog entries.</div>
+      </div>
+    </details>
+
+  </div><!-- /g2 risk+alert -->
+
+  <!-- Arrow to Stores -->
+  <div class="arrow"><div class="a-line"></div><div class="a-head"></div></div>
+
+  <!-- ── DATA STORES ── -->
+  <div class="sdiv"><span>Data Stores</span></div>
+  <div class="g3">
+
+    <details class="stage store" open>
+      <summary>
+        <span class="s-badge">PG</span>
+        <div class="s-info">
+          <div class="s-title">PostgreSQL (TimescaleDB)</div>
+          <div class="s-sub">Port 5433 · primary store</div>
+        </div>
+        <span class="s-chev">▾</span>
+      </summary>
+      <div class="s-body">
+        <div class="slbl">Tables (12)</div>
+        <div class="chips">
+          <span class="chip">raw_events</span>
+          <span class="chip">normalized_events</span>
+          <span class="chip">risk_scores</span>
+          <span class="chip">anomaly_scores</span>
+          <span class="chip">event_explanations</span>
+          <span class="chip">alerts</span>
+          <span class="chip">alert_channel_logs</span>
+          <span class="chip">audit_log</span>
+          <span class="chip">storage_backup_entries</span>
+          <span class="chip">incidents</span>
+          <span class="chip">users</span>
+          <span class="chip">recovery_requests</span>
+        </div>
+      </div>
+    </details>
+
+    <details class="stage store" open>
+      <summary>
+        <span class="s-badge">RD</span>
+        <div class="s-info">
+          <div class="s-title">Redis</div>
+          <div class="s-sub">Heatmap cache · Port 6379</div>
+        </div>
+        <span class="s-chev">▾</span>
+      </summary>
+      <div class="s-body">
+        <div class="desc">Caches risk heatmap under <code>heatmap:*</code> keys. Pipeline worker busts all keys when any event scores ≥ 50 (MEDIUM+) to force recompute.</div>
+        <div class="kv"><span class="kk">key pattern</span><span><code>heatmap:*</code></span></div>
+        <div class="kv"><span class="kk">invalidate on</span><span>display_score ≥ 50</span></div>
+      </div>
+    </details>
+
+    <details class="stage store" open>
+      <summary>
+        <span class="s-badge">S3</span>
+        <div class="s-info">
+          <div class="s-title">MinIO (S3-compatible)</div>
+          <div class="s-sub">bti-backups bucket · Port 9000</div>
+        </div>
+        <span class="s-chev">▾</span>
+      </summary>
+      <div class="s-body">
+        <div class="desc">Stores files uploaded by the Electron agent. Only accessible to admin / manager / hod / team_lead roles.</div>
+        <div class="kv"><span class="kk">bucket</span><span><code>bti-backups</code></span></div>
+        <div class="kv"><span class="kk">key format</span><span><code>{user_id}/{ts}_{filename}</code></span></div>
+      </div>
+    </details>
+
+  </div><!-- /g3 stores -->
+
+  <!-- Arrow to Frontend -->
+  <div class="arrow"><div class="a-line"></div><div class="a-head"></div></div>
+
+  <!-- ── FRONTEND ── -->
+  <details class="stage ui" open>
+    <summary>
+      <span class="s-badge">UI</span>
+      <div class="s-info">
+        <div class="s-title">React Frontend — SOC Dashboard</div>
+        <div class="s-sub">Vite · Port 5173 · JWT Bearer · Polls every 10s</div>
+      </div>
+      <span class="s-chev">▾</span>
+    </summary>
+    <div class="s-body">
+      <div class="fp-row">
+        <span class="fp">frontend/src/App.jsx</span>
+        <span class="fp">frontend/src/api/client.js</span>
+      </div>
+      <div class="desc">Axios instance with JWT from <code>localStorage</code>. Auto-redirects to <code>/login</code> on 401.</div>
+      <div class="slbl">Pages and their endpoints</div>
+      <div class="kv"><span class="kk">Dashboard</span><span><code>GET /risk/scores/top · /alerts · /incidents · /incidents/metrics</code></span></div>
+      <div class="kv"><span class="kk">Alerts</span><span><code>GET /alerts</code></span></div>
+      <div class="kv"><span class="kk">Incidents</span><span><code>GET /incidents</code></span></div>
+      <div class="kv"><span class="kk">Heatmap</span><span><code>GET /heatmap</code> (Redis-cached, M8)</span></div>
+      <div class="kv"><span class="kk">Audit</span><span><code>GET /audit</code> · SHA-256 tamper hashes · CSV/PDF export</span></div>
+      <div class="kv"><span class="kk">Storage</span><span><code>GET /storage/browse</code> (RBAC-gated)</span></div>
+      <div class="kv"><span class="kk">Connectors</span><span><code>POST /ingestion/logs/{source} · POST /ingestion/upload</code></span></div>
+      <div class="kv"><span class="kk">Hunt</span><span><code>POST /hunt</code> (M5.1 threat hunting queries)</span></div>
+    </div>
+  </details>
+
+  <!-- ── KEY OBSERVATIONS ── -->
+  <div class="sdiv" style="margin-top:28px"><span>Key Observations</span></div>
+  <div class="obs">
+
+    <div class="obs-item" style="--c:var(--amber)">
+      <h4>Dual ingestion paths — only one triggers the ML pipeline</h4>
+      <p>Connector webhooks and CSV uploads write to PostgreSQL <code>normalized_events</code> only. The Electron agent's <code>/storage/backup</code> path is the sole automatic publisher to RabbitMQ. Connector-sourced events need manual scoring via <code>POST /api/v1/risk/compute</code> or a missing publish call added to <code>ingestion.py</code>.</p>
+    </div>
+
+    <div class="obs-item" style="--c:var(--violet)">
+      <h4>LSTM is primary; Isolation Forest is fallback only</h4>
+      <p>Per <code>lstm_threshold.json v2</code>, LSTM weight = 1.0 when available — IF score is discarded. Current AUROC = 0.63. Both <code>train_isolation_forest.py</code> and <code>train_lstm.py</code> are 0-byte stubs — models are untrained placeholders.</p>
+    </div>
+
+    <div class="obs-item" style="--c:var(--red)">
+      <h4>Risk weights are in-memory only — lost on restart</h4>
+      <p><code>PUT /api/v1/risk/weights</code> updates dict <code>CURRENT_WEIGHTS</code> in memory. Any runtime tuning of alpha/beta/gamma/delta is wiped when the backend container restarts. A single DB row or <code>.env</code> write would make them durable.</p>
+    </div>
+
+    <div class="obs-item" style="--c:var(--cyan)">
+      <h4>Audit log has two separate write paths</h4>
+      <p>The pipeline worker writes <code>EVENT_PIPELINE_PROCESSED</code> entries directly, bypassing <code>audit_service.write_audit()</code>. All other subsystems use the canonical helper. Both paths land in the same <code>audit_log</code> table with SHA-256 tamper-evidence hashes exposed at <code>GET /api/v1/audit</code>.</p>
+    </div>
+
+  </div><!-- /obs -->
+
+</div><!-- /flow -->

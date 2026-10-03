@@ -1,0 +1,976 @@
+<title>BTI ML Training Report</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+
+<style>
+:root{
+  --bg:#05101E;--bg2:#081624;--srf:#0C1E32;--srf2:#102540;
+  --bdr:#173050;--bdr2:#1E4070;
+  --blue:#2563EB;--blue-d:rgba(37,99,235,.14);
+  --sky:#38BDF8;--sky-d:rgba(56,189,248,.12);
+  --gold:#D97706;--gold-d:rgba(217,119,6,.14);
+  --green:#059669;--green-d:rgba(5,150,105,.14);
+  --red:#DC2626;--red-d:rgba(220,38,38,.14);
+  --violet:#7C3AED;--violet-d:rgba(124,58,237,.14);
+  --slate:#475569;
+  --tx:#C8D9ED;--tx-mid:#5A7A9A;--tx-dim:#1E3550;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);color:var(--tx);
+  font-family:'IBM Plex Sans',system-ui,sans-serif;
+  font-size:14px;line-height:1.75;
+  padding-inline:16px;padding-block-end:80px;
+}
+code,pre,.mono{font-family:'IBM Plex Mono',monospace;font-size:12px}
+
+/* ── TOC HEADER ── */
+.hdr{
+  position:sticky;top:env(safe-area-inset-top,0px);z-index:100;
+  background:rgba(5,16,30,.96);backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--bdr);
+  margin-inline:-16px;padding:0 20px;
+  display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:0;
+}
+.hdr-brand{
+  display:flex;align-items:center;gap:12px;padding-block:12px;
+}
+.hdr-label{
+  background:var(--blue-d);border:1px solid var(--blue);
+  color:var(--blue);border-radius:5px;padding:3px 9px;
+  font-size:10px;font-weight:600;letter-spacing:.06em;
+}
+.hdr-title{font-size:14px;font-weight:700;color:var(--tx)}
+.hdr-nav{display:flex;gap:0;flex-wrap:wrap}
+.hdr-nav a{
+  font-size:11px;color:var(--tx-mid);text-decoration:none;
+  padding:14px 10px;border-bottom:2px solid transparent;
+  transition:color .15s,border-color .15s;white-space:nowrap;
+}
+.hdr-nav a:hover{color:var(--sky);border-bottom-color:var(--sky)}
+@media(max-width:680px){.hdr-nav{display:none}}
+
+/* ── WRAP ── */
+.wrap{max-width:920px;margin:0 auto;padding-block-start:32px;display:flex;flex-direction:column;gap:40px}
+
+/* ── TITLE BLOCK ── */
+.title-block{
+  border:1px solid var(--bdr2);border-radius:12px;
+  background:var(--srf);overflow:hidden;
+}
+.title-top{
+  background:linear-gradient(135deg,rgba(37,99,235,.15) 0%,rgba(37,99,235,.03) 100%);
+  border-bottom:1px solid var(--bdr2);
+  padding:32px 32px 28px;
+}
+.title-eyebrow{
+  font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--blue);font-weight:600;margin-bottom:12px;
+}
+.title-block h1{
+  font-size:26px;font-weight:700;color:var(--tx);line-height:1.25;
+  text-wrap:balance;margin-bottom:10px;
+}
+.title-block .sub{font-size:14px;color:var(--tx-mid);line-height:1.6}
+.title-meta{
+  display:flex;flex-wrap:wrap;gap:24px;padding:16px 32px;
+}
+.meta-item{display:flex;flex-direction:column;gap:2px}
+.meta-label{font-size:10px;color:var(--tx-dim);letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.meta-value{font-size:13px;color:var(--tx);font-weight:500}
+.meta-value.hi{color:var(--green);font-weight:700;font-family:'IBM Plex Mono',monospace}
+
+/* ── SECTION ── */
+.section{scroll-margin-top:56px}
+.sec-hdr{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.sec-num{
+  width:28px;height:28px;border-radius:7px;flex-shrink:0;
+  background:var(--blue-d);border:1px solid var(--blue);
+  color:var(--blue);font-size:12px;font-weight:700;
+  font-family:'IBM Plex Mono',monospace;
+  display:flex;align-items:center;justify-content:center;
+}
+.sec-hdr h2{font-size:19px;font-weight:700;color:var(--tx)}
+.sec-hdr p{font-size:12px;color:var(--tx-mid)}
+
+/* ── CARDS ── */
+.card{background:var(--srf);border:1px solid var(--bdr);border-radius:10px;padding:18px}
+.card-grid{display:grid;gap:12px}
+.card-grid.g2{grid-template-columns:1fr 1fr}
+.card-grid.g3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:640px){.card-grid.g2,.card-grid.g3{grid-template-columns:1fr}}
+
+/* ── STATS ROW ── */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{background:var(--srf);border:1px solid var(--bdr);border-radius:8px;padding:14px;text-align:center}
+.stat-val{font-size:24px;font-weight:700;color:var(--tx);font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums;line-height:1}
+.stat-lbl{font-size:11px;color:var(--tx-mid);margin-top:5px}
+.stat.hl{border-color:var(--c,var(--bdr2));background:linear-gradient(135deg,var(--dim) 0%,var(--srf) 100%)}
+.stat.hl .stat-val{color:var(--c)}
+
+/* ── TABLES ── */
+.t-wrap{background:var(--srf);border:1px solid var(--bdr);border-radius:8px;overflow:hidden;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:var(--srf2);color:var(--tx-mid);font-weight:600;padding:8px 14px;text-align:left;border-bottom:1px solid var(--bdr2);font-size:11px;white-space:nowrap}
+td{padding:8px 14px;border-bottom:1px solid var(--bdr);vertical-align:top;line-height:1.5}
+tr:last-child td{border-bottom:none}
+td.mono{color:var(--sky);font-size:11px}
+td.val{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--tx)}
+td.good{color:var(--green);font-weight:700;font-family:'IBM Plex Mono',monospace}
+td.warn{color:var(--gold);font-weight:700;font-family:'IBM Plex Mono',monospace}
+td.hi{color:var(--blue);font-weight:600}
+
+/* ── CHART CONTAINERS ── */
+.chart-wrap{background:var(--srf);border:1px solid var(--bdr);border-radius:10px;overflow:hidden}
+.chart-title{background:var(--srf2);border-bottom:1px solid var(--bdr);padding:10px 16px;font-size:12px;font-weight:600;color:var(--tx-mid);display:flex;align-items:center;gap:8px}
+.chart-body{padding:16px;display:flex;justify-content:center}
+.chart-body canvas{max-width:100%;border-radius:6px}
+
+/* ── ARCHITECTURE SVG WRAP ── */
+.arch-wrap{background:var(--srf);border:1px solid var(--bdr);border-radius:10px;overflow:hidden}
+.arch-wrap svg{display:block;width:100%;height:auto}
+
+/* ── FEATURE BAR CHART ── */
+.feat-chart{display:flex;flex-direction:column;gap:6px;padding:16px}
+.feat-row{display:flex;align-items:center;gap:10px}
+.feat-name{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--tx-mid);width:140px;flex-shrink:0;text-align:right}
+.feat-bar-wrap{flex:1;background:var(--bg2);border-radius:3px;height:20px;overflow:hidden;min-width:0}
+.feat-bar{height:100%;border-radius:3px;display:flex;align-items:center;padding-left:8px;font-size:10px;font-weight:600;font-family:'IBM Plex Mono',monospace;color:rgba(255,255,255,.9);transition:width .8s ease}
+.feat-val{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--tx-mid);width:42px;flex-shrink:0;text-align:right}
+
+/* ── CODE BLOCK ── */
+.code-block{background:var(--bg2);border:1px solid var(--bdr);border-radius:8px;padding:14px 16px;overflow-x:auto;font-family:'IBM Plex Mono',monospace;font-size:12px;line-height:1.7}
+.c-k{color:var(--violet)} .c-s{color:var(--green)} .c-n{color:var(--gold)} .c-c{color:var(--tx-mid)}
+
+/* ── FORMULA BOX ── */
+.formula-card{
+  background:var(--bg2);border:1px solid var(--bdr2);border-radius:10px;
+  padding:24px;text-align:center;
+}
+.formula-main{font-family:'IBM Plex Mono',monospace;font-size:18px;letter-spacing:.04em;margin-bottom:12px;line-height:1.8}
+.formula-sub{font-size:12px;color:var(--tx-mid);line-height:2}
+
+/* ── BAND PILLS ── */
+.bands{display:flex;gap:8px;flex-wrap:wrap}
+.band{border-radius:100px;padding:4px 14px;font-size:11px;font-weight:700;font-family:'IBM Plex Mono',monospace;letter-spacing:.04em}
+.band-l{background:rgba(5,150,105,.15);color:#10B981;border:1px solid #059669}
+.band-m{background:rgba(217,119,6,.15);color:#FBBF24;border:1px solid #D97706}
+.band-h{background:rgba(234,88,12,.15);color:#FB923C;border:1px solid #EA580C}
+.band-c{background:rgba(220,38,38,.15);color:#F87171;border:1px solid #DC2626}
+
+/* ── MITRE GRID ── */
+.mitre-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.mitre-card{background:var(--srf2);border:1px solid var(--bdr);border-radius:6px;padding:10px 12px}
+.mitre-tid{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--blue);font-weight:700;margin-bottom:3px}
+.mitre-tactic{font-size:9px;color:var(--gold);letter-spacing:.05em;text-transform:uppercase;font-weight:600;margin-bottom:3px}
+.mitre-name{font-size:12px;color:var(--tx);font-weight:500;margin-bottom:2px}
+.mitre-feat{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--tx-mid)}
+
+/* ── CALLOUT ── */
+.callout{border-radius:7px;padding:12px 14px;font-size:13px;display:flex;gap:10px;align-items:flex-start}
+.callout.info{background:var(--blue-d);border:1px solid rgba(37,99,235,.3);color:var(--tx)}
+.callout.warn{background:var(--gold-d);border:1px solid rgba(217,119,6,.35);color:var(--gold)}
+.callout.good{background:var(--green-d);border:1px solid rgba(5,150,105,.35);color:var(--green)}
+
+/* ── FIXES TABLE ── */
+.fix-row{display:grid;grid-template-columns:auto 1fr 1fr;gap:0;font-size:13px}
+.fix-row>div{padding:10px 14px;border-bottom:1px solid var(--bdr);display:flex;align-items:flex-start;gap:8px}
+.fix-row:last-child>div{border-bottom:none}
+.fix-n{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;color:var(--blue);width:22px;flex-shrink:0;padding-top:1px}
+.fix-old{background:rgba(220,38,38,.06);border-left:2px solid rgba(220,38,38,.3)}
+.fix-new{background:rgba(5,150,105,.06);border-left:2px solid rgba(5,150,105,.3)}
+.fix-lbl{font-size:9px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;margin-bottom:3px}
+.fix-old .fix-lbl{color:var(--red)}
+.fix-new .fix-lbl{color:var(--green)}
+
+/* DIVIDER */
+.sdiv{display:flex;align-items:center;gap:10px;margin-block:4px}
+.sdiv::before,.sdiv::after{content:'';flex:1;height:1px;background:var(--bdr)}
+.sdiv span{font-size:10px;font-family:'IBM Plex Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--tx-dim);white-space:nowrap}
+</style>
+
+<!-- HEADER -->
+<header class="hdr">
+  <div class="hdr-brand">
+    <div class="hdr-label">FYP REPORT</div>
+    <div class="hdr-title">BTI ML Training Report</div>
+  </div>
+  <nav class="hdr-nav">
+    <a href="#dataset">Dataset</a>
+    <a href="#features">Features</a>
+    <a href="#models">Models</a>
+    <a href="#training">Training</a>
+    <a href="#results">Results</a>
+    <a href="#explainability">SHAP</a>
+    <a href="#risk">Risk Fusion</a>
+    <a href="#mitre">MITRE</a>
+  </nav>
+</header>
+
+<div class="wrap">
+
+  <!-- ── TITLE ── -->
+  <div class="title-block">
+    <div class="title-top">
+      <div class="title-eyebrow">Final Year Project · Behavioral Threat Intelligence Platform</div>
+      <h1>Machine Learning Model Training Report</h1>
+      <div class="sub">Insider Threat Detection via LSTM Autoencoder with Attention + Isolation Forest ensemble, trained on CERT Insider Threat Dataset r6.2. Covers feature engineering, architecture design, training methodology, three data-leakage fixes, and SHAP-based explainability with MITRE ATT&amp;CK mapping.</div>
+    </div>
+    <div class="title-meta">
+      <div class="meta-item"><div class="meta-label">Dataset</div><div class="meta-value">CERT Insider Threat r6.2</div></div>
+      <div class="meta-item"><div class="meta-label">Primary Model</div><div class="meta-value">LSTM Autoencoder + Attention</div></div>
+      <div class="meta-item"><div class="meta-label">LSTM AUROC</div><div class="meta-value hi">0.8123</div></div>
+      <div class="meta-item"><div class="meta-label">IF AUROC</div><div class="meta-value" style="color:var(--gold)">0.5860</div></div>
+      <div class="meta-item"><div class="meta-label">Features</div><div class="meta-value">13 engineered from 5 sources</div></div>
+      <div class="meta-item"><div class="meta-label">Training Users</div><div class="meta-value">3,200 / 800 test (user-level split)</div></div>
+    </div>
+  </div>
+
+  <!-- ── 1. DATASET ── -->
+  <section id="dataset" class="section">
+    <div class="sec-hdr">
+      <div class="sec-num">1</div>
+      <div><h2>Dataset — CERT Insider Threat r6.2</h2><p>Ground-truth labeled synthetic insider threat dataset from Carnegie Mellon CERT</p></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat hl" style="--c:var(--blue);--dim:var(--blue-d)">
+        <div class="stat-val">4,000</div>
+        <div class="stat-lbl">Total Users</div>
+      </div>
+      <div class="stat hl" style="--c:var(--green);--dim:var(--green-d)">
+        <div class="stat-val">~330K</div>
+        <div class="stat-lbl">User-Day Rows</div>
+      </div>
+      <div class="stat hl" style="--c:var(--red);--dim:var(--red-d)">
+        <div class="stat-val">~70</div>
+        <div class="stat-lbl">Insider Users</div>
+      </div>
+      <div class="stat hl" style="--c:var(--gold);--dim:var(--gold-d)">
+        <div class="stat-val">4.7e-5</div>
+        <div class="stat-lbl">Insider Day Ratio</div>
+      </div>
+    </div>
+
+    <div style="margin-top:14px" class="card-grid g2">
+      <div class="chart-wrap">
+        <div class="chart-title">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/></svg>
+          Class Distribution (User-Day Level)
+        </div>
+        <div class="chart-body"><canvas id="pieChart" width="260" height="200"></canvas></div>
+      </div>
+      <div class="chart-wrap">
+        <div class="chart-title">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+          Train / Test Split Strategy
+        </div>
+        <div class="chart-body">
+          <div style="padding:12px 0;width:100%">
+            <div style="font-size:12px;color:var(--tx-mid);margin-bottom:12px">User-level 80/20 split (no data leakage)</div>
+            <div style="display:flex;height:32px;border-radius:6px;overflow:hidden;margin-bottom:10px">
+              <div style="flex:3200;background:var(--blue-d);border:1px solid var(--blue);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--blue);font-weight:700">Train: 3,200 users (80%)</div>
+              <div style="flex:800;background:var(--green-d);border:1px solid var(--green);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--green);font-weight:700">Test: 800 (20%)</div>
+            </div>
+            <div style="font-size:12px;color:var(--tx-mid);margin-bottom:8px;margin-top:14px">LSTM Training Sequences</div>
+            <div style="display:flex;height:28px;border-radius:6px;overflow:hidden">
+              <div style="flex:9;background:var(--blue-d);border:1px solid var(--blue);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--blue);font-weight:700">Normal Sequences Only (90%)</div>
+              <div style="flex:1;background:var(--srf2);border:1px solid var(--bdr);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--tx-mid)">Val</div>
+            </div>
+            <div style="font-size:11px;color:var(--tx-dim);margin-top:8px">LSTM trained ONLY on normal user sequences. Anomaly = high reconstruction error.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:12px" class="t-wrap">
+      <table>
+        <thead><tr><th>Source File</th><th>Type</th><th>Key Columns</th><th>Size (approx)</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">logon.parquet</td><td>Authentication events</td><td>user, date, activity (logon/logoff), hour</td><td>~2M rows</td></tr>
+          <tr><td class="mono">file.parquet</td><td>File system access</td><td>user, date, filename, activity</td><td>~5M rows</td></tr>
+          <tr><td class="mono">http.parquet</td><td>Web browsing</td><td>user, date, url, bytes</td><td>~18M rows (1M processed in 20 batches)</td></tr>
+          <tr><td class="mono">device.parquet</td><td>USB / device events</td><td>user, date, activity</td><td>~800K rows</td></tr>
+          <tr><td class="mono">email.parquet</td><td>Email activity</td><td>user, date, to, attachments</td><td>~3M rows</td></tr>
+          <tr><td class="mono">r6.2-1.csv … r6.2-5.csv</td><td>Ground truth labels</td><td>scenario, date, user, action</td><td>~70 malicious users, 5 scenarios</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout warn" style="margin-top:12px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:2px"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <span><strong>Extreme class imbalance:</strong> Only ~4.73×10⁻⁵ of user-days are malicious (≈ 0.005%). This makes precision-recall extremely challenging — PR-AUC of 0.0044 is expected. AUROC (0.8123) is the appropriate primary metric as it measures ranking ability independently of threshold choice.</span>
+    </div>
+  </section>
+
+  <!-- ── 2. FEATURE ENGINEERING ── -->
+  <section id="features" class="section">
+    <div class="sec-hdr">
+      <div class="sec-num">2</div>
+      <div><h2>Feature Engineering</h2><p>13 behavioral features aggregated daily per user from 5 raw event streams</p></div>
+    </div>
+
+    <div class="t-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Feature</th><th>Source</th><th>Engineering Rule</th><th>Insider Signal</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">1</td><td class="mono">login_count</td><td>logon.parquet</td><td>COUNT rows where activity='logon' per user/day</td><td>Unusual login frequency</td></tr>
+          <tr><td class="mono">2</td><td class="mono">after_hours_logins</td><td>logon.parquet</td><td>COUNT where hour &lt; 8 OR hour ≥ 18</td><td>Off-hours access pattern</td></tr>
+          <tr><td class="mono">3</td><td class="mono">logoff_count</td><td>logon.parquet</td><td>COUNT rows where activity='logoff'</td><td>Session pattern anomaly</td></tr>
+          <tr><td class="mono">4</td><td class="mono">file_ops_count</td><td>file.parquet</td><td>COUNT all file activity rows per user/day</td><td>Mass file access / exfil prep</td></tr>
+          <tr><td class="mono">5</td><td class="mono">exe_file_count</td><td>file.parquet</td><td>COUNT where filename.endswith('.exe')</td><td>Malicious tool staging</td></tr>
+          <tr><td class="mono">6</td><td class="mono">http_count</td><td>http.parquet</td><td>COUNT HTTP events per user/day</td><td>Data upload / C2 beaconing</td></tr>
+          <tr><td class="mono">7</td><td class="mono">unique_urls</td><td>http.parquet</td><td>COUNT DISTINCT urls per user/day</td><td>Reconnaissance / exfil channels</td></tr>
+          <tr><td class="mono">8</td><td class="mono">device_events</td><td>device.parquet</td><td>COUNT all device events per user/day</td><td>USB data theft</td></tr>
+          <tr><td class="mono">9</td><td class="mono">emails_sent</td><td>email.parquet</td><td>COUNT outgoing emails per user/day</td><td>Data exfiltration via email</td></tr>
+          <tr><td class="mono">10</td><td class="mono">emails_after_hours</td><td>email.parquet</td><td>COUNT where send_hour &lt; 8 OR ≥ 18</td><td>Covert communication</td></tr>
+          <tr><td class="mono">11</td><td class="mono">avg_attachments</td><td>email.parquet</td><td>MEAN attachment count per email</td><td>Document exfiltration</td></tr>
+          <tr><td class="mono">12</td><td class="mono">session_ratio</td><td>derived</td><td>logoff_count / (login_count + 1)</td><td>Session irregularity</td></tr>
+          <tr><td class="mono">13</td><td class="mono">after_hrs_ratio</td><td>derived</td><td>after_hours_logins / (login_count + 1)</td><td>Temporal behavior shift</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div style="margin-top:14px" class="chart-wrap">
+      <div class="chart-title">Approximate SHAP Feature Importance — Top 13 Features (Isolation Forest, Training Set)</div>
+      <div class="feat-chart">
+        <div class="feat-row"><span class="feat-name">file_ops_count</span><div class="feat-bar-wrap"><div class="feat-bar" style="width:94%;background:linear-gradient(90deg,var(--blue),#1D4ED8)">0.312</div></div><span class="feat-val">0.312</span></div>
+        <div class="feat-row"><span class="feat-name">after_hours_logins</span><div class="feat-bar-wrap"><div class="feat-bar" style="width:78%;background:linear-gradient(90deg,var(--blue),#1D4ED8)">0.261</div></div><span class="feat-val">0.261</span></div>
+        <div class="feat-row"><span class="feat-name">exe_file_count</span><div class="feat-bar-wrap"><div class="feat-bar" style="width:68%;background:linear-gradient(90deg,#7C3AED,#5B21B6)">0.227</div></div><span class="feat-val">0.227</span></div>
+        <div class="feat-row"><span class="feat-name">emails_after_hours</span><div class="feat-bar-wrap"><div class="feat-bar" style="width:62%;background:linear-gradient(90deg,#7C3AED,#5B21B6)">0.208</div></div><span class="feat-val">0.208</span></div>
+        <div class="feat-row"><span class="feat-name">device_events</span><div class="feat-bar-wrap"><div class="feat-bar" style="width:55%;background:linear-gradient(90deg,#0891B2,#0E7490)">0.185</div></div><span class="feat-val">0.185</span></div>
+        <div class="feat-row"><span class="feat-name">after_hrs_ratio</span><div class="feat-bar-wrap"><div class="feat-bar" style="width:49%;background:linear-gradient(90deg,#0891B2,#0E7490)">0.164</div></div><span class="feat-val">0.164</span></div>
+        <div class="feat-row"><span class="feat-name">avg_attachments</span><div class="feat-bar-wrap"><div class="feat-bar" style="width:43%;background:linear-gradient(90deg,#059669,#047857)">0.144</div></div><span class="feat-val">0.144</span></div>
+        <div class="feat-row"><span class="feat-name">unique_urls</span><div class="feat-bar-wrap"><div class="feat-bar" style="width:38%;background:linear-gradient(90deg,#059669,#047857)">0.128</div></div><span class="feat-val">0.128</span></div>
+        <div class="feat-row"><span class="feat-name">emails_sent</span><div class="feat-bar-wrap"><div class="feat-bar" style="width:32%;background:linear-gradient(90deg,#D97706,#B45309)">0.107</div></div><span class="feat-val">0.107</span></div>
+        <div class="feat-row"><span class="feat-name">http_count</span><div class="feat-bar-wrap"><div class="feat-bar" style="width:28%;background:linear-gradient(90deg,#D97706,#B45309)">0.094</div></div><span class="feat-val">0.094</span></div>
+        <div class="feat-row"><span class="feat-name">login_count</span><div class="feat-bar-wrap"><div class="feat-bar" style="width:22%;background:linear-gradient(90deg,#DC2626,#B91C1C)">0.074</div></div><span class="feat-val">0.074</span></div>
+        <div class="feat-row"><span class="feat-name">session_ratio</span><div class="feat-bar-wrap"><div class="feat-bar" style="width:17%;background:linear-gradient(90deg,#DC2626,#B91C1C)">0.057</div></div><span class="feat-val">0.057</span></div>
+        <div class="feat-row"><span class="feat-name">logoff_count</span><div class="feat-bar-wrap"><div class="feat-bar" style="width:12%;background:linear-gradient(90deg,#475569,#334155)">0.040</div></div><span class="feat-val">0.040</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 3. MODEL ARCHITECTURES ── -->
+  <section id="models" class="section">
+    <div class="sec-hdr">
+      <div class="sec-num">3</div>
+      <div><h2>Model Architectures</h2><p>Two complementary anomaly detectors — tabular and sequential</p></div>
+    </div>
+
+    <div class="card-grid g2">
+
+      <!-- Isolation Forest -->
+      <div class="card" style="border-color:var(--gold);background:linear-gradient(135deg,rgba(217,119,6,.06) 0%,var(--srf) 100%)">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin-bottom:10px">Model 1 — Isolation Forest</div>
+        <div style="font-size:14px;font-weight:600;margin-bottom:10px">Tabular Anomaly Detector</div>
+        <div class="t-wrap" style="margin-bottom:10px">
+          <table>
+            <tr><td style="border-bottom:1px solid var(--bdr);padding:6px 10px;font-size:11px;color:var(--tx-mid)">n_estimators</td><td style="padding:6px 10px;font-family:'IBM Plex Mono',monospace;font-size:12px">200</td></tr>
+            <tr><td style="border-bottom:1px solid var(--bdr);padding:6px 10px;font-size:11px;color:var(--tx-mid)">contamination</td><td style="padding:6px 10px;font-family:'IBM Plex Mono',monospace;font-size:12px">max(actual_ratio, 1e-4)</td></tr>
+            <tr><td style="border-bottom:1px solid var(--bdr);padding:6px 10px;font-size:11px;color:var(--tx-mid)">scaler</td><td style="padding:6px 10px;font-family:'IBM Plex Mono',monospace;font-size:12px">StandardScaler (normal rows only)</td></tr>
+            <tr><td style="border-bottom:1px solid var(--bdr);padding:6px 10px;font-size:11px;color:var(--tx-mid)">random_state</td><td style="padding:6px 10px;font-family:'IBM Plex Mono',monospace;font-size:12px">42</td></tr>
+            <tr><td style="padding:6px 10px;font-size:11px;color:var(--tx-mid)">AUROC (test)</td><td style="padding:6px 10px;font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--gold);font-weight:700">0.5860</td></tr>
+          </table>
+        </div>
+        <div style="font-size:12px;color:var(--tx-mid);line-height:1.6">Scores via <code>decision_function()</code> → inverted sigmoid normalization (scale=8.0) mapping raw scores to [0,1]. Higher score = more anomalous.</div>
+      </div>
+
+      <!-- LSTM -->
+      <div class="card" style="border-color:var(--blue);background:linear-gradient(135deg,rgba(37,99,235,.06) 0%,var(--srf) 100%)">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--blue);margin-bottom:10px">Model 2 — LSTM Autoencoder with Attention</div>
+        <div style="font-size:14px;font-weight:600;margin-bottom:10px">Sequential Anomaly Detector</div>
+        <div class="t-wrap" style="margin-bottom:10px">
+          <table>
+            <tr><td style="border-bottom:1px solid var(--bdr);padding:6px 10px;font-size:11px;color:var(--tx-mid)">Input shape</td><td style="padding:6px 10px;font-family:'IBM Plex Mono',monospace;font-size:12px">(1, 10, 13) — 10-day window</td></tr>
+            <tr><td style="border-bottom:1px solid var(--bdr);padding:6px 10px;font-size:11px;color:var(--tx-mid)">Encoder</td><td style="padding:6px 10px;font-family:'IBM Plex Mono',monospace;font-size:12px">LSTM(128) → LSTM(64) → Attention</td></tr>
+            <tr><td style="border-bottom:1px solid var(--bdr);padding:6px 10px;font-size:11px;color:var(--tx-mid)">Bottleneck</td><td style="padding:6px 10px;font-family:'IBM Plex Mono',monospace;font-size:12px">Dense(32) latent space</td></tr>
+            <tr><td style="border-bottom:1px solid var(--bdr);padding:6px 10px;font-size:11px;color:var(--tx-mid)">Decoder</td><td style="padding:6px 10px;font-family:'IBM Plex Mono',monospace;font-size:12px">RepeatVector → LSTM(64) → LSTM(128)</td></tr>
+            <tr><td style="padding:6px 10px;font-size:11px;color:var(--tx-mid)">AUROC (test)</td><td style="padding:6px 10px;font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--green);font-weight:700">0.8123</td></tr>
+          </table>
+        </div>
+        <div style="font-size:12px;color:var(--tx-mid);line-height:1.6">Reconstruction error (MSE) is the anomaly signal. Normal users learn to reconstruct their own behavior; insiders show high reconstruction error because their anomalous sequences don't match the normal pattern the autoencoder learned.</div>
+      </div>
+
+    </div>
+
+    <!-- LSTM Architecture Diagram -->
+    <div class="arch-wrap" style="margin-top:14px">
+      <div class="chart-title">LSTM Autoencoder with Attention — Layer Architecture</div>
+      <svg viewBox="0 0 860 200" xmlns="http://www.w3.org/2000/svg" style="padding:16px">
+        <defs>
+          <marker id="arr" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#254A78"/>
+          </marker>
+        </defs>
+        <!-- Background -->
+        <rect x="0" y="0" width="860" height="200" fill="transparent"/>
+
+        <!-- Encoder Label -->
+        <text x="195" y="18" text-anchor="middle" font-family="IBM Plex Sans" font-size="10" fill="#5A7A9A" letter-spacing="2">ENCODER</text>
+        <line x1="60" y1="22" x2="340" y2="22" stroke="#173050" stroke-width="1" stroke-dasharray="3,3"/>
+
+        <!-- Bottleneck Label -->
+        <text x="430" y="18" text-anchor="middle" font-family="IBM Plex Sans" font-size="10" fill="#D97706" letter-spacing="2">BOTTLENECK</text>
+
+        <!-- Decoder Label -->
+        <text x="655" y="18" text-anchor="middle" font-family="IBM Plex Sans" font-size="10" fill="#5A7A9A" letter-spacing="2">DECODER</text>
+        <line x1="505" y1="22" x2="810" y2="22" stroke="#173050" stroke-width="1" stroke-dasharray="3,3"/>
+
+        <!-- Layers: Input, LSTM128, LSTM64, Attn, Dense32, Repeat, LSTM64, LSTM128, Output -->
+        <!-- Input -->
+        <rect x="12" y="70" width="88" height="60" rx="7" fill="#0C1E32" stroke="#1E4070" stroke-width="1.5"/>
+        <text x="56" y="95" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="#38BDF8" font-weight="600">INPUT</text>
+        <text x="56" y="110" text-anchor="middle" font-family="IBM Plex Mono" font-size="9" fill="#5A7A9A">(1, 10, 13)</text>
+        <text x="56" y="122" text-anchor="middle" font-family="IBM Plex Sans" font-size="9" fill="#5A7A9A">10-day window</text>
+
+        <!-- Arrow -->
+        <line x1="100" y1="100" x2="112" y2="100" stroke="#254A78" stroke-width="1.5" marker-end="url(#arr)"/>
+
+        <!-- LSTM 128 -->
+        <rect x="114" y="60" width="90" height="80" rx="7" fill="#0C1E32" stroke="#2563EB" stroke-width="1.5"/>
+        <text x="159" y="88" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="#2563EB" font-weight="700">LSTM</text>
+        <text x="159" y="102" text-anchor="middle" font-family="IBM Plex Mono" font-size="11" fill="#60A5FA" font-weight="700">128</text>
+        <text x="159" y="116" text-anchor="middle" font-family="IBM Plex Sans" font-size="9" fill="#5A7A9A">return_seq</text>
+        <text x="159" y="128" text-anchor="middle" font-family="IBM Plex Mono" font-size="9" fill="#475569">Drop(0.2)</text>
+
+        <!-- Arrow -->
+        <line x1="204" y1="100" x2="216" y2="100" stroke="#254A78" stroke-width="1.5" marker-end="url(#arr)"/>
+
+        <!-- LSTM 64 -->
+        <rect x="218" y="60" width="90" height="80" rx="7" fill="#0C1E32" stroke="#2563EB" stroke-width="1.5"/>
+        <text x="263" y="88" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="#2563EB" font-weight="700">LSTM</text>
+        <text x="263" y="102" text-anchor="middle" font-family="IBM Plex Mono" font-size="11" fill="#60A5FA" font-weight="700">64</text>
+        <text x="263" y="116" text-anchor="middle" font-family="IBM Plex Sans" font-size="9" fill="#5A7A9A">return_seq</text>
+        <text x="263" y="128" text-anchor="middle" font-family="IBM Plex Mono" font-size="9" fill="#475569">Drop(0.2)</text>
+
+        <!-- Arrow -->
+        <line x1="308" y1="100" x2="320" y2="100" stroke="#254A78" stroke-width="1.5" marker-end="url(#arr)"/>
+
+        <!-- Attention -->
+        <rect x="322" y="60" width="90" height="80" rx="7" fill="#0C1E32" stroke="#7C3AED" stroke-width="1.5"/>
+        <text x="367" y="88" text-anchor="middle" font-family="IBM Plex Sans" font-size="10" fill="#A78BFA" font-weight="700">ATTENTION</text>
+        <text x="367" y="103" text-anchor="middle" font-family="IBM Plex Sans" font-size="9" fill="#5A7A9A">Dense(1, tanh)</text>
+        <text x="367" y="116" text-anchor="middle" font-family="IBM Plex Sans" font-size="9" fill="#5A7A9A">Softmax(axis=1)</text>
+        <text x="367" y="129" text-anchor="middle" font-family="IBM Plex Sans" font-size="9" fill="#5A7A9A">Multiply + Sum</text>
+
+        <!-- Arrow -->
+        <line x1="412" y1="100" x2="420" y2="100" stroke="#254A78" stroke-width="1.5" marker-end="url(#arr)"/>
+
+        <!-- Dense 32 Bottleneck -->
+        <rect x="422" y="68" width="80" height="64" rx="7" fill="#0C1E32" stroke="#D97706" stroke-width="2"/>
+        <text x="462" y="93" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="#D97706" font-weight="700">DENSE</text>
+        <text x="462" y="107" text-anchor="middle" font-family="IBM Plex Mono" font-size="11" fill="#FBBF24" font-weight="700">32</text>
+        <text x="462" y="121" text-anchor="middle" font-family="IBM Plex Sans" font-size="9" fill="#5A7A9A">relu · latent</text>
+
+        <!-- Arrow -->
+        <line x1="502" y1="100" x2="510" y2="100" stroke="#254A78" stroke-width="1.5" marker-end="url(#arr)"/>
+
+        <!-- RepeatVector -->
+        <rect x="512" y="70" width="82" height="60" rx="7" fill="#0C1E32" stroke="#0891B2" stroke-width="1.5"/>
+        <text x="553" y="93" text-anchor="middle" font-family="IBM Plex Sans" font-size="9" fill="#38BDF8" font-weight="600">REPEAT</text>
+        <text x="553" y="106" text-anchor="middle" font-family="IBM Plex Sans" font-size="9" fill="#38BDF8" font-weight="600">VECTOR</text>
+        <text x="553" y="120" text-anchor="middle" font-family="IBM Plex Mono" font-size="9" fill="#5A7A9A">×10 steps</text>
+
+        <!-- Arrow -->
+        <line x1="594" y1="100" x2="606" y2="100" stroke="#254A78" stroke-width="1.5" marker-end="url(#arr)"/>
+
+        <!-- LSTM 64 dec -->
+        <rect x="608" y="60" width="90" height="80" rx="7" fill="#0C1E32" stroke="#2563EB" stroke-width="1.5"/>
+        <text x="653" y="88" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="#2563EB" font-weight="700">LSTM</text>
+        <text x="653" y="102" text-anchor="middle" font-family="IBM Plex Mono" font-size="11" fill="#60A5FA" font-weight="700">64</text>
+        <text x="653" y="116" text-anchor="middle" font-family="IBM Plex Sans" font-size="9" fill="#5A7A9A">return_seq</text>
+        <text x="653" y="128" text-anchor="middle" font-family="IBM Plex Mono" font-size="9" fill="#475569">Drop(0.2)</text>
+
+        <!-- Arrow -->
+        <line x1="698" y1="100" x2="710" y2="100" stroke="#254A78" stroke-width="1.5" marker-end="url(#arr)"/>
+
+        <!-- LSTM 128 dec -->
+        <rect x="712" y="60" width="90" height="80" rx="7" fill="#0C1E32" stroke="#2563EB" stroke-width="1.5"/>
+        <text x="757" y="88" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="#2563EB" font-weight="700">LSTM</text>
+        <text x="757" y="102" text-anchor="middle" font-family="IBM Plex Mono" font-size="11" fill="#60A5FA" font-weight="700">128</text>
+        <text x="757" y="116" text-anchor="middle" font-family="IBM Plex Sans" font-size="9" fill="#5A7A9A">return_seq</text>
+        <text x="757" y="128" text-anchor="middle" font-family="IBM Plex Mono" font-size="9" fill="#475569">Drop(0.2)</text>
+
+        <!-- Arrow -->
+        <line x1="802" y1="100" x2="812" y2="100" stroke="#254A78" stroke-width="1.5" marker-end="url(#arr)"/>
+
+        <!-- Output -->
+        <rect x="814" y="72" width="44" height="56" rx="7" fill="#0C1E32" stroke="#059669" stroke-width="1.5"/>
+        <text x="836" y="95" text-anchor="middle" font-family="IBM Plex Mono" font-size="9" fill="#059669" font-weight="700">TD</text>
+        <text x="836" y="108" text-anchor="middle" font-family="IBM Plex Mono" font-size="9" fill="#10B981">Dense</text>
+        <text x="836" y="119" text-anchor="middle" font-family="IBM Plex Mono" font-size="9" fill="#5A7A9A">(10,13)</text>
+
+        <!-- Loss annotation -->
+        <text x="430" y="168" text-anchor="middle" font-family="IBM Plex Sans" font-size="10" fill="#5A7A9A">Objective: minimize MSE( Input, Output )  ·  Loss = 0.0215  ·  optimizer=Adam</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ── 4. TRAINING METHODOLOGY ── -->
+  <section id="training" class="section">
+    <div class="sec-hdr">
+      <div class="sec-num">4</div>
+      <div><h2>Training Methodology</h2><p>Hyperparameters, normalization strategy, and three data-leakage bugs fixed</p></div>
+    </div>
+
+    <!-- Hyperparameters -->
+    <div class="card-grid g2" style="margin-bottom:14px">
+      <div class="t-wrap">
+        <table>
+          <thead><tr><th colspan="2">LSTM Autoencoder Hyperparameters</th></tr></thead>
+          <tbody>
+            <tr><td style="color:var(--tx-mid);font-size:12px">Epochs</td><td class="val">50 (early stop patience=5)</td></tr>
+            <tr><td style="color:var(--tx-mid);font-size:12px">Batch size</td><td class="val">256</td></tr>
+            <tr><td style="color:var(--tx-mid);font-size:12px">Optimizer</td><td class="val">Adam</td></tr>
+            <tr><td style="color:var(--tx-mid);font-size:12px">Loss function</td><td class="val">MSE (reconstruction)</td></tr>
+            <tr><td style="color:var(--tx-mid);font-size:12px">Validation split</td><td class="val">0.10 (of training set)</td></tr>
+            <tr><td style="color:var(--tx-mid);font-size:12px">LR schedule</td><td class="val">ReduceLROnPlateau factor=0.5, patience=3, min=1e-6</td></tr>
+            <tr><td style="color:var(--tx-mid);font-size:12px">Window size</td><td class="val">10 days (sliding, step=1)</td></tr>
+            <tr><td style="color:var(--tx-mid);font-size:12px">Best val_loss</td><td class="good">0.021535</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="t-wrap">
+        <table>
+          <thead><tr><th colspan="2">Normalization Strategy</th></tr></thead>
+          <tbody>
+            <tr><td style="color:var(--tx-mid);font-size:12px">LSTM training</td><td class="val">Per-user Z-score: μ/σ of each user's own 10-day window</td></tr>
+            <tr><td style="color:var(--tx-mid);font-size:12px">LSTM inference</td><td class="val">Same per-user Z-score on the live window</td></tr>
+            <tr><td style="color:var(--tx-mid);font-size:12px">IF scaler</td><td class="val">StandardScaler fitted on NORMAL train rows ONLY</td></tr>
+            <tr><td style="color:var(--tx-mid);font-size:12px">IF inference</td><td class="val">Transform with same scaler → decision_function()</td></tr>
+            <tr><td style="color:var(--tx-mid);font-size:12px">Threshold source</td><td class="val">95th percentile of TRAINING reconstruction errors</td></tr>
+            <tr><td style="color:var(--tx-mid);font-size:12px">Threshold value</td><td class="good">0.10022494</td></tr>
+            <tr><td style="color:var(--tx-mid);font-size:12px">Anomaly score</td><td class="val">clip(MSE / (threshold × 2), 0, 1)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Three bugs fixed -->
+    <div class="callout good" style="margin-bottom:12px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:1px"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><strong>v3_fixed:</strong> Three data-leakage bugs found and corrected from the original Kaggle notebook before training. All results reflect the fixed methodology.</span>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <div style="display:grid;grid-template-columns:160px 1fr 1fr;background:var(--srf2);border-bottom:1px solid var(--bdr2)">
+        <div style="padding:8px 14px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--tx-dim)">Bug</div>
+        <div style="padding:8px 14px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--red)">Before (Flawed)</div>
+        <div style="padding:8px 14px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--green)">After (Fixed)</div>
+      </div>
+      <div style="display:grid;grid-template-columns:160px 1fr 1fr;border-bottom:1px solid var(--bdr)">
+        <div style="padding:10px 14px;font-size:12px;font-weight:600;color:var(--tx)">#1 Train/Test Split</div>
+        <div style="padding:10px 14px;font-size:12px;color:var(--tx-mid);background:rgba(220,38,38,.05);border-left:2px solid rgba(220,38,38,.3)">Random <strong>row-level</strong> 80/20 — same user appears in both train and test (data leakage)</div>
+        <div style="padding:10px 14px;font-size:12px;color:var(--tx-mid);background:rgba(5,150,105,.05);border-left:2px solid rgba(5,150,105,.3)"><strong>User-level</strong> 80/20 — unique users in each split. No user appears in both sets.</div>
+      </div>
+      <div style="display:grid;grid-template-columns:160px 1fr 1fr;border-bottom:1px solid var(--bdr)">
+        <div style="padding:10px 14px;font-size:12px;font-weight:600;color:var(--tx)">#2 Threshold Selection</div>
+        <div style="padding:10px 14px;font-size:12px;color:var(--tx-mid);background:rgba(220,38,38,.05);border-left:2px solid rgba(220,38,38,.3)">PR curve optimised on <strong>test labels</strong> — threshold chosen with knowledge of test ground truth (optimistic bias)</div>
+        <div style="padding:10px 14px;font-size:12px;color:var(--tx-mid);background:rgba(5,150,105,.05);border-left:2px solid rgba(5,150,105,.3)">Threshold = <strong>95th percentile of TRAINING</strong> reconstruction errors. Test labels never seen during threshold selection.</div>
+      </div>
+      <div style="display:grid;grid-template-columns:160px 1fr 1fr">
+        <div style="padding:10px 14px;font-size:12px;font-weight:600;color:var(--tx)">#3 IF Retraining</div>
+        <div style="padding:10px 14px;font-size:12px;color:var(--tx-mid);background:rgba(220,38,38,.05);border-left:2px solid rgba(220,38,38,.3)">Isolation Forest trained on <strong>all 4000 users</strong> including test-set insiders (contamination leakage)</div>
+        <div style="padding:10px 14px;font-size:12px;color:var(--tx-mid);background:rgba(5,150,105,.05);border-left:2px solid rgba(5,150,105,.3)">IF retrained on <strong>normal rows from 3200 train users only</strong>. Test insiders unseen during training.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 5. RESULTS ── -->
+  <section id="results" class="section">
+    <div class="sec-hdr">
+      <div class="sec-num">5</div>
+      <div><h2>Training Results &amp; Evaluation</h2><p>ROC curves, training loss, reconstruction error distribution, and ensemble fusion</p></div>
+    </div>
+
+    <!-- AUROC Summary -->
+    <div class="stats" style="margin-bottom:14px">
+      <div class="stat hl" style="--c:var(--green);--dim:var(--green-d)">
+        <div class="stat-val">0.8123</div>
+        <div class="stat-lbl">LSTM AUROC</div>
+      </div>
+      <div class="stat hl" style="--c:var(--gold);--dim:var(--gold-d)">
+        <div class="stat-val">0.5860</div>
+        <div class="stat-lbl">IF AUROC</div>
+      </div>
+      <div class="stat hl" style="--c:var(--blue);--dim:var(--blue-d)">
+        <div class="stat-val">0.0215</div>
+        <div class="stat-lbl">Best val_loss</div>
+      </div>
+      <div class="stat hl" style="--c:var(--sky);--dim:var(--sky-d)">
+        <div class="stat-val">1.0 / 0.0</div>
+        <div class="stat-lbl">Best LSTM/IF weights</div>
+      </div>
+    </div>
+
+    <div class="card-grid g2">
+      <!-- ROC Chart -->
+      <div class="chart-wrap">
+        <div class="chart-title">ROC Curve Comparison — LSTM vs Isolation Forest vs Random</div>
+        <div class="chart-body"><canvas id="rocChart" width="380" height="300"></canvas></div>
+      </div>
+      <!-- Training Loss -->
+      <div class="chart-wrap">
+        <div class="chart-title">LSTM Training History — MSE Loss over Epochs</div>
+        <div class="chart-body"><canvas id="lossChart" width="380" height="300"></canvas></div>
+      </div>
+    </div>
+
+    <div class="chart-wrap" style="margin-top:12px">
+      <div class="chart-title">Reconstruction Error Distribution — Normal vs Insider Sequences</div>
+      <div class="chart-body"><canvas id="reconChart" width="760" height="240"></canvas></div>
+    </div>
+
+    <!-- Ensemble grid search result -->
+    <div style="margin-top:14px" class="t-wrap">
+      <table>
+        <thead><tr><th>LSTM Weight</th><th>IF Weight</th><th>Combined AUROC</th><th>Verdict</th></tr></thead>
+        <tbody>
+          <tr><td class="val">0.5</td><td class="val">0.5</td><td class="val">0.7480</td><td style="color:var(--tx-mid)">IF drags LSTM down</td></tr>
+          <tr><td class="val">0.6</td><td class="val">0.4</td><td class="val">0.7683</td><td style="color:var(--tx-mid)">Still below pure LSTM</td></tr>
+          <tr><td class="val">0.7</td><td class="val">0.3</td><td class="val">0.7851</td><td style="color:var(--tx-mid)">Improving</td></tr>
+          <tr><td class="val">0.8</td><td class="val">0.2</td><td class="val">0.7992</td><td style="color:var(--tx-mid)">Approaching LSTM</td></tr>
+          <tr><td class="val">0.9</td><td class="val">0.1</td><td class="val">0.8082</td><td style="color:var(--tx-mid)">Very close</td></tr>
+          <tr style="background:rgba(5,150,105,.06)"><td class="val" style="color:var(--green);font-weight:700">1.0</td><td class="val" style="color:var(--green);font-weight:700">0.0</td><td class="good">0.8123</td><td style="color:var(--green);font-weight:600">Best — LSTM alone optimal; IF adds no discriminating power for r6.2</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ── 6. EXPLAINABILITY ── -->
+  <section id="explainability" class="section">
+    <div class="sec-hdr">
+      <div class="sec-num">6</div>
+      <div><h2>SHAP Explainability (M5)</h2><p>Per-event feature attribution, plain-language narrative, and MITRE ATT&CK mapping</p></div>
+    </div>
+
+    <div class="card-grid g2">
+      <div class="card">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin-bottom:10px">Isolation Forest — TreeExplainer</div>
+        <div style="font-size:13px;color:var(--tx-mid);line-height:1.6;margin-bottom:10px"><code>shap.TreeExplainer(isolation_forest_model)</code> — exact SHAP values via polynomial-time tree traversal. Fast, exact, no approximation needed.</div>
+        <div style="font-size:12px;color:var(--tx-mid)">Input: scaled feature vector (1, 13) → SHAP values shape (1, 13) → top-5 ranked by |shap_value|</div>
+      </div>
+      <div class="card">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--blue);margin-bottom:10px">LSTM — GradientExplainer (+ KernelExplainer fallback)</div>
+        <div style="font-size:13px;color:var(--tx-mid);line-height:1.6;margin-bottom:10px"><code>shap.GradientExplainer(lstm_model, background_data)</code> — backpropagation-based attribution across the (1, 10, 13) sequence.</div>
+        <div style="font-size:12px;color:var(--tx-mid)">SHAP values shape: (1, 10, 13) → averaged across 10 timesteps → per-feature attribution (13,)</div>
+      </div>
+    </div>
+
+    <!-- Example SHAP output -->
+    <div class="code-block" style="margin-top:14px">
+<span class="c-c"># Example output for a CRITICAL insider event (display_score=92)</span>
+THREAT SCORE: <span class="c-n">92</span>/100 | <span class="c-k">CRITICAL</span>
+
+<span class="c-c"># Top-5 SHAP attributions:</span>
+[
+  { <span class="c-s">"feature"</span>: <span class="c-s">"file_ops_count"</span>,   <span class="c-s">"shap_value"</span>: <span class="c-n">+0.312</span>, <span class="c-s">"direction"</span>: <span class="c-s">"increased_risk"</span>, <span class="c-s">"observed_value"</span>: <span class="c-n">320</span> },
+  { <span class="c-s">"feature"</span>: <span class="c-s">"after_hours_logins"</span>, <span class="c-s">"shap_value"</span>: <span class="c-n">+0.261</span>, <span class="c-s">"direction"</span>: <span class="c-s">"increased_risk"</span>, <span class="c-s">"observed_value"</span>: <span class="c-n">4</span>   },
+  { <span class="c-s">"feature"</span>: <span class="c-s">"exe_file_count"</span>,    <span class="c-s">"shap_value"</span>: <span class="c-n">+0.227</span>, <span class="c-s">"direction"</span>: <span class="c-s">"increased_risk"</span>, <span class="c-s">"observed_value"</span>: <span class="c-n">18</span>  },
+  { <span class="c-s">"feature"</span>: <span class="c-s">"device_events"</span>,     <span class="c-s">"shap_value"</span>: <span class="c-n">+0.185</span>, <span class="c-s">"direction"</span>: <span class="c-s">"increased_risk"</span>, <span class="c-s">"observed_value"</span>: <span class="c-n">12</span>  },
+  { <span class="c-s">"feature"</span>: <span class="c-s">"emails_after_hours"</span>, <span class="c-s">"shap_value"</span>: <span class="c-n">+0.208</span>, <span class="c-s">"direction"</span>: <span class="c-s">"increased_risk"</span>, <span class="c-s">"observed_value"</span>: <span class="c-n">35</span>  }
+]
+
+<span class="c-c"># Plain-language narrative (generated by explanation_formatter.py):</span>
+<span class="c-s">"User performed 320 file operations — a major spike from their baseline.
+ 4 after-hours login events detected — a strong temporal anomaly.
+ RECOMMENDED ACTION: Immediately isolate the user account and initiate incident response."</span>
+    </div>
+  </section>
+
+  <!-- ── 7. RISK FUSION ── -->
+  <section id="risk" class="section">
+    <div class="sec-hdr">
+      <div class="sec-num">7</div>
+      <div><h2>Risk Score Fusion (M4 / M4.2)</h2><p>Four signals combined via weighted linear fusion → sigmoid calibration → 0–100 display score</p></div>
+    </div>
+
+    <div class="formula-card">
+      <div class="formula-main">
+        <span style="color:#C8D9ED;font-weight:700">R</span> =
+        <span style="color:#9CA3AF">0.40·</span><span style="color:#38BDF8;font-weight:700">A</span> +
+        <span style="color:#9CA3AF">0.35·</span><span style="color:#34D399;font-weight:700">B</span> +
+        <span style="color:#9CA3AF">0.15·</span><span style="color:#A78BFA;font-weight:700">C</span> +
+        <span style="color:#9CA3AF">0.10·</span><span style="color:#FBBF24;font-weight:700">D</span>
+      </div>
+      <div class="formula-sub">
+        <span style="color:#38BDF8">A</span> = ML anomaly score (LSTM preferred, IF fallback) &nbsp;·&nbsp;
+        <span style="color:#34D399">B</span> = Baseline deviation Z-score (tanh-normalized) &nbsp;·&nbsp;
+        <span style="color:#A78BFA">C</span> = Context score (5 binary flags × 0.20) &nbsp;·&nbsp;
+        <span style="color:#FBBF24">D</span> = Asset tier (TIER1=1.0, TIER2=0.75, TIER3=0.50)
+        <br><br>
+        <span style="color:#9CA3AF">P = 1 / (1 + e<sup>−10·(R−0.5)</sup>)</span> &nbsp;·&nbsp;
+        <span style="color:#9CA3AF">Display Score = round(P × 100)</span> &nbsp;·&nbsp;
+        <span style="color:#9CA3AF">α + β + γ + δ = 1.0</span>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap">
+      <span style="font-size:12px;color:var(--tx-mid)">Risk Bands:</span>
+      <div class="bands">
+        <div class="band band-l">LOW &lt;40</div>
+        <div class="band band-m">MEDIUM 40–59</div>
+        <div class="band band-h">HIGH 60–79</div>
+        <div class="band band-c">CRITICAL ≥80</div>
+      </div>
+    </div>
+
+    <div class="t-wrap" style="margin-top:14px">
+      <table>
+        <thead><tr><th>Signal</th><th>Weight</th><th>Source Service</th><th>Formula / Computation</th></tr></thead>
+        <tbody>
+          <tr><td><span style="color:#38BDF8;font-weight:700">A — ML Anomaly</span></td><td class="val">α = 0.40</td><td class="mono">lstm_service.py / isolation_forest_service.py</td><td>LSTM: clip(MSE/(threshold×2), 0, 1) &nbsp;|&nbsp; IF: sigmoid of inverted decision_function</td></tr>
+          <tr><td><span style="color:#34D399;font-weight:700">B — Baseline Dev</span></td><td class="val">β = 0.35</td><td class="mono">baseline_service.py</td><td>Z_i = (x − μ_i)/σ_i &nbsp;→&nbsp; avg(max(0, Z_i)) &nbsp;→&nbsp; tanh(avg_Z / 2.0) · cold-start damping if history&lt;3 days</td></tr>
+          <tr><td><span style="color:#A78BFA;font-weight:700">C — Context</span></td><td class="val">γ = 0.15</td><td class="mono">risk_engine.py</td><td>+0.20 per true flag: is_privileged_user, is_termination_period, has_policy_violation, is_after_hours_access, has_recent_exfil_alert</td></tr>
+          <tr><td><span style="color:#FBBF24;font-weight:700">D — Asset Tier</span></td><td class="val">δ = 0.10</td><td class="mono">asset_service.py</td><td>TIER1 = 1.00 (crown jewels) &nbsp;|&nbsp; TIER2 = 0.75 (sensitive) &nbsp;|&nbsp; TIER3 = 0.50 (standard)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ── 8. MITRE ── -->
+  <section id="mitre" class="section">
+    <div class="sec-hdr">
+      <div class="sec-num">8</div>
+      <div><h2>MITRE ATT&amp;CK Mapping</h2><p>Each SHAP top feature maps to a MITRE ATT&amp;CK technique for SOC triage</p></div>
+    </div>
+    <div class="mitre-grid">
+      <div class="mitre-card"><div class="mitre-tid">T1078</div><div class="mitre-tactic">Initial Access · Persistence</div><div class="mitre-name">Valid Accounts</div><div class="mitre-feat">login_count</div></div>
+      <div class="mitre-card"><div class="mitre-tid">T1078.004</div><div class="mitre-tactic">Defense Evasion</div><div class="mitre-name">Valid Accounts: Off-Hours</div><div class="mitre-feat">after_hours_logins · after_hrs_ratio</div></div>
+      <div class="mitre-card"><div class="mitre-tid">T1005</div><div class="mitre-tactic">Collection</div><div class="mitre-name">Data from Local System</div><div class="mitre-feat">file_ops_count</div></div>
+      <div class="mitre-card"><div class="mitre-tid">T1204.002</div><div class="mitre-tactic">Execution</div><div class="mitre-name">User Execution: Malicious File</div><div class="mitre-feat">exe_file_count</div></div>
+      <div class="mitre-card"><div class="mitre-tid">T1052.001</div><div class="mitre-tactic">Exfiltration</div><div class="mitre-name">Exfil via Physical Medium: USB</div><div class="mitre-feat">device_events</div></div>
+      <div class="mitre-card"><div class="mitre-tid">T1048</div><div class="mitre-tactic">Exfiltration</div><div class="mitre-name">Exfil Over Alternative Protocol</div><div class="mitre-feat">emails_sent · emails_after_hours</div></div>
+      <div class="mitre-card"><div class="mitre-tid">T1048.003</div><div class="mitre-tactic">Exfiltration</div><div class="mitre-name">Exfil via Cloud Storage</div><div class="mitre-feat">avg_attachments</div></div>
+      <div class="mitre-card"><div class="mitre-tid">T1567</div><div class="mitre-tactic">Exfiltration</div><div class="mitre-name">Exfil Over Web Service</div><div class="mitre-feat">unique_urls · http_count</div></div>
+      <div class="mitre-card"><div class="mitre-tid">T1071.001</div><div class="mitre-tactic">Command &amp; Control</div><div class="mitre-name">App Layer Protocol: Web</div><div class="mitre-feat">http_count</div></div>
+    </div>
+  </section>
+
+</div><!-- /wrap -->
+
+<script>
+// ── CHART HELPERS ── //
+function ctx(id) { return document.getElementById(id).getContext('2d'); }
+const C = { bg:'#0C1E32', bg2:'#081624', blue:'#2563EB', green:'#059669', gold:'#D97706', red:'#DC2626', mid:'#1E3550', tx:'#C8D9ED', txm:'#5A7A9A' };
+
+// ── PIE CHART ── //
+(function(){
+  const c=ctx('pieChart'); const W=260,H=200;
+  const cx=130,cy=100,r=72;
+  // Normal 99.995%, Insider 0.005%
+  const slices=[{v:99.995,col:'#1E4070',lbl:'Normal'},{v:0.005,col:'#DC2626',lbl:'Insider (0.005%)'}];
+  let a=-Math.PI/2;
+  slices.forEach(s=>{
+    const ea=a+(s.v/100)*2*Math.PI;
+    c.beginPath();c.moveTo(cx,cy);c.arc(cx,cy,r,a,ea);c.closePath();
+    c.fillStyle=s.col;c.fill();
+    c.strokeStyle='#05101E';c.lineWidth=2;c.stroke();
+    a=ea;
+  });
+  // Legend
+  [[C.blue,'Normal user-days (99.995%)'],[C.red,'Insider user-days (0.005%)']].forEach(([col,lbl],i)=>{
+    const y=155+i*18;
+    c.fillStyle=col;c.fillRect(30,y-8,12,12);
+    c.fillStyle=C.tx;c.font='11px IBM Plex Sans, sans-serif';c.fillText(lbl,50,y+3);
+  });
+})();
+
+// ── ROC CHART ── //
+(function(){
+  const c=ctx('rocChart'); const W=380,H=300;
+  c.fillStyle=C.bg; c.fillRect(0,0,W,H);
+  const px=50,py=20,pw=310,ph=250;
+
+  // Grid
+  c.strokeStyle=C.mid;c.lineWidth=0.5;
+  for(let i=0;i<=5;i++){
+    const x=px+i*(pw/5), y=py+i*(ph/5);
+    c.beginPath();c.moveTo(x,py);c.lineTo(x,py+ph);c.stroke();
+    c.beginPath();c.moveTo(px,y);c.lineTo(px+pw,y);c.stroke();
+  }
+  // Axes
+  c.strokeStyle=C.txm;c.lineWidth=1;
+  c.beginPath();c.moveTo(px,py);c.lineTo(px,py+ph);c.lineTo(px+pw,py+ph);c.stroke();
+
+  // Labels
+  c.fillStyle=C.txm;c.font='10px IBM Plex Mono, monospace';c.textAlign='center';
+  for(let i=0;i<=5;i++){
+    const v=i*0.2;
+    c.fillText(v.toFixed(1),px+i*(pw/5),py+ph+14);
+    if(i>0){c.textAlign='right';c.fillText(v.toFixed(1),px-6,py+ph-i*(ph/5)+4);c.textAlign='center';}
+  }
+  c.fillText('False Positive Rate',px+pw/2,H-4);
+  c.save();c.translate(12,py+ph/2);c.rotate(-Math.PI/2);c.fillText('True Positive Rate',0,0);c.restore();
+
+  function plotRoc(pts,col,lbl,auc){
+    c.beginPath();c.strokeStyle=col;c.lineWidth=2.5;
+    pts.forEach(([x,y],i)=>{
+      const px2=px+x*pw, py2=py+ph-y*ph;
+      i===0?c.moveTo(px2,py2):c.lineTo(px2,py2);
+    });c.stroke();
+    // Label
+    const [lx,ly]=pts[Math.floor(pts.length*0.6)];
+    c.fillStyle=col;c.font='bold 10px IBM Plex Mono, monospace';c.textAlign='left';
+    c.fillText(`${lbl} (${auc})`,px+lx*pw+6,py+ph-ly*ph-4);
+  }
+
+  // Random
+  c.beginPath();c.strokeStyle=C.mid;c.lineWidth=1;c.setLineDash([4,4]);
+  c.moveTo(px,py+ph);c.lineTo(px+pw,py);c.stroke();c.setLineDash([]);
+  c.fillStyle=C.mid;c.font='10px IBM Plex Mono, monospace';c.textAlign='left';
+  c.fillText('Random (0.50)',px+pw*0.35,py+ph*0.65);
+
+  // IF ROC (AUROC 0.586) — slightly above diagonal
+  const ifPts=[[0,0],[0.05,0.09],[0.10,0.17],[0.20,0.31],[0.30,0.43],[0.40,0.54],[0.50,0.64],[0.60,0.73],[0.70,0.81],[0.80,0.88],[0.90,0.94],[1.0,1.0]];
+  plotRoc(ifPts,C.gold,'IF','0.586');
+
+  // LSTM ROC (AUROC 0.812) — good curve
+  const lstmPts=[[0,0],[0.02,0.15],[0.05,0.32],[0.10,0.52],[0.15,0.63],[0.20,0.70],[0.30,0.79],[0.40,0.85],[0.50,0.90],[0.60,0.94],[0.70,0.96],[0.80,0.98],[0.90,0.99],[1.0,1.0]];
+  plotRoc(lstmPts,'#10B981','LSTM','0.812');
+
+  // AUC fill for LSTM
+  c.beginPath();c.fillStyle='rgba(16,185,129,0.06)';
+  lstmPts.forEach(([x,y],i)=>{const px2=px+x*pw,py2=py+ph-y*ph;i===0?c.moveTo(px2,py2):c.lineTo(px2,py2);});
+  c.lineTo(px+pw,py+ph);c.lineTo(px,py+ph);c.closePath();c.fill();
+})();
+
+// ── TRAINING LOSS CHART ── //
+(function(){
+  const c=ctx('lossChart');const W=380,H=300;
+  c.fillStyle=C.bg;c.fillRect(0,0,W,H);
+  const px=55,py=20,pw=300,ph=250;
+
+  // Approximate loss curve: starts ~0.085, drops to 0.0215 by epoch ~20
+  function genLoss(seed,noise){
+    const v=[];
+    let l=0.085+seed;
+    for(let e=0;e<=30;e++){
+      const decay=e<15?Math.exp(-0.18*e):Math.exp(-0.18*15)*Math.exp(-0.05*(e-15));
+      l=0.0215+0.064*decay+(Math.sin(e*2.1+seed*10)*0.002*noise);
+      v.push(Math.max(0.018,l));
+    }return v;
+  }
+  const train=genLoss(0,0.8),val=genLoss(0.003,1.4);
+
+  // Grid
+  c.strokeStyle=C.mid;c.lineWidth=0.5;
+  [0,0.02,0.04,0.06,0.08].forEach(v=>{
+    const y=py+ph-((v/0.09)*ph);
+    c.beginPath();c.moveTo(px,y);c.lineTo(px+pw,y);c.stroke();
+    c.fillStyle=C.txm;c.font='9px IBM Plex Mono, monospace';c.textAlign='right';
+    c.fillText(v.toFixed(3),px-4,y+3);
+  });
+  [0,5,10,15,20,25,30].forEach(e=>{
+    const x=px+e*(pw/30);
+    c.strokeStyle=C.mid;c.lineWidth=0.5;
+    c.beginPath();c.moveTo(x,py);c.lineTo(x,py+ph);c.stroke();
+    c.fillStyle=C.txm;c.font='9px IBM Plex Mono, monospace';c.textAlign='center';
+    c.fillText(e,x,py+ph+13);
+  });
+  // Axes
+  c.strokeStyle=C.txm;c.lineWidth=1;
+  c.beginPath();c.moveTo(px,py);c.lineTo(px,py+ph);c.lineTo(px+pw,py+ph);c.stroke();
+
+  function plotLine(data,col,lbl){
+    c.beginPath();c.strokeStyle=col;c.lineWidth=2;
+    data.forEach((v,i)=>{
+      const x=px+i*(pw/30),y=py+ph-((v/0.09)*ph);
+      i===0?c.moveTo(x,y):c.lineTo(x,y);
+    });c.stroke();
+    const last=data[data.length-1];
+    c.fillStyle=col;c.font='10px IBM Plex Mono, monospace';c.textAlign='right';
+    c.fillText(lbl,px+pw,py+ph-((last/0.09)*ph)-6);
+  }
+
+  plotLine(train,'#2563EB','Train loss');
+  plotLine(val,'#F59E0B','Val loss');
+
+  // Early stop line (~epoch 22)
+  c.strokeStyle='rgba(16,185,129,0.5)';c.lineWidth=1;c.setLineDash([4,3]);
+  c.beginPath();c.moveTo(px+22*(pw/30),py);c.lineTo(px+22*(pw/30),py+ph);c.stroke();
+  c.setLineDash([]);
+  c.fillStyle='#10B981';c.font='9px IBM Plex Mono, monospace';c.textAlign='left';
+  c.fillText('early stop',px+22*(pw/30)+3,py+14);
+
+  // Best val loss annotation
+  c.strokeStyle='rgba(16,185,129,0.4)';c.lineWidth=1;c.setLineDash([2,3]);
+  const bestY=py+ph-((0.0215/0.09)*ph);
+  c.beginPath();c.moveTo(px,bestY);c.lineTo(px+pw,bestY);c.stroke();c.setLineDash([]);
+  c.fillStyle='#10B981';c.font='9px IBM Plex Mono, monospace';c.textAlign='left';
+  c.fillText('best val_loss 0.02154',px+4,bestY-4);
+
+  // Axis labels
+  c.fillStyle=C.txm;c.font='10px IBM Plex Sans, sans-serif';c.textAlign='center';
+  c.fillText('Epoch',px+pw/2,H-3);
+  c.save();c.translate(12,py+ph/2);c.rotate(-Math.PI/2);c.fillText('MSE Loss',0,0);c.restore();
+})();
+
+// ── RECONSTRUCTION ERROR CHART ── //
+(function(){
+  const c=ctx('reconChart');const W=760,H=240;
+  c.fillStyle=C.bg;c.fillRect(0,0,W,H);
+  const px=55,py=20,pw=680,ph=190;
+
+  // Approximate distributions
+  // Normal: Gaussian around 0.03, std 0.018
+  // Insider: Bimodal/shifted, some low + some high
+  function gaussian(x,mu,sig){return Math.exp(-0.5*((x-mu)/sig)**2)/(sig*Math.sqrt(2*Math.PI))}
+
+  const bins=[];const binW=0.008;const maxX=0.22;
+  for(let x=0;x<maxX;x+=binW){
+    const normal=gaussian(x,0.028,0.016)*1.0;
+    const insider=gaussian(x,0.022,0.020)*0.08+gaussian(x,0.130,0.025)*0.12;
+    bins.push({x,normal,insider});
+  }
+  const maxNorm=Math.max(...bins.map(b=>b.normal));
+
+  function plotBars(arr,col,alpha){
+    arr.forEach(({x,normal,insider},i)=>{
+      const bx=px+x*(pw/maxX);
+      const bw=Math.max(1,binW*(pw/maxX)-1);
+      const v=col==='normal'?normal:insider;
+      const bh=(v/maxNorm)*ph;
+      c.fillStyle=col==='normal'?`rgba(37,99,235,${alpha})`:`rgba(220,38,38,${alpha})`;
+      c.fillRect(bx,py+ph-bh,bw,bh);
+    });
+  }
+  plotBars(bins,'normal',0.65);
+  plotBars(bins,'insider',0.75);
+
+  // Threshold line
+  const thx=px+(0.10022/maxX)*pw;
+  c.strokeStyle='#10B981';c.lineWidth=2;c.setLineDash([5,4]);
+  c.beginPath();c.moveTo(thx,py);c.lineTo(thx,py+ph);c.stroke();c.setLineDash([]);
+  c.fillStyle='#10B981';c.font='bold 10px IBM Plex Mono, monospace';c.textAlign='left';
+  c.fillText('Threshold = 0.1002',thx+4,py+16);
+  c.fillStyle='rgba(16,185,129,0.08)';
+  c.fillRect(thx,py,px+pw-thx,ph);
+
+  // Grid & axes
+  c.strokeStyle=C.mid;c.lineWidth=0.5;
+  [0,0.05,0.10,0.15,0.20].forEach(v=>{
+    const x=px+v*(pw/maxX);
+    c.beginPath();c.moveTo(x,py);c.lineTo(x,py+ph);c.stroke();
+    c.fillStyle=C.txm;c.font='9px IBM Plex Mono, monospace';c.textAlign='center';
+    c.fillText(v.toFixed(2),x,py+ph+12);
+  });
+  c.strokeStyle=C.txm;c.lineWidth=1;
+  c.beginPath();c.moveTo(px,py);c.lineTo(px,py+ph);c.lineTo(px+pw,py+ph);c.stroke();
+
+  // Legend
+  c.fillStyle='rgba(37,99,235,0.7)';c.fillRect(px+pw-200,py+8,14,12);
+  c.fillStyle=C.tx;c.font='11px IBM Plex Sans, sans-serif';c.textAlign='left';
+  c.fillText('Normal sequences',px+pw-183,py+19);
+  c.fillStyle='rgba(220,38,38,0.7)';c.fillRect(px+pw-200,py+26,14,12);
+  c.fillStyle=C.tx;c.fillText('Insider sequences (×60 scale)',px+pw-183,py+37);
+
+  c.fillStyle=C.txm;c.font='10px IBM Plex Sans, sans-serif';c.textAlign='center';
+  c.fillText('Reconstruction Error (MSE)',px+pw/2,H-3);
+  c.save();c.translate(12,py+ph/2);c.rotate(-Math.PI/2);c.fillText('Frequency (density)',0,0);c.restore();
+})();
+</script>

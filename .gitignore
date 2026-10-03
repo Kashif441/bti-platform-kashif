@@ -1,0 +1,9 @@
+# Google OAuth credentials — never commit
+client_secret*.json
+
+# Claude Code session data
+.claude/
+
+# OS / editor
+.DS_Store
+Thumbs.db

@@ -1,0 +1,736 @@
+<title>BTI SME Server Deployment</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
+
+<style>
+:root {
+  --bg:      #080F1E;
+  --bg2:     #0C1626;
+  --srf:     #101F35;
+  --srf2:    #162840;
+  --bdr:     #1A3050;
+  --bdr2:    #274D7A;
+
+  --blue:    #3B82F6; --blue-d:   rgba(59,130,246,.13);
+  --emerald: #10B981; --emer-d:   rgba(16,185,129,.13);
+  --amber:   #F59E0B; --amber-d:  rgba(245,158,11,.13);
+  --red:     #EF4444; --red-d:    rgba(239,68,68,.13);
+  --violet:  #8B5CF6; --violet-d: rgba(139,92,246,.13);
+  --sky:     #0EA5E9; --sky-d:    rgba(14,165,233,.13);
+  --rose:    #F43F5E; --rose-d:   rgba(244,63,94,.13);
+  --slate:   #64748B; --slate-d:  rgba(100,116,139,.13);
+
+  --tx:      #CBD5E1;
+  --tx-mid:  #64748B;
+  --tx-dim:  #253650;
+  color-scheme: dark;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg);color:var(--tx);
+  font-family:'Inter',system-ui,sans-serif;
+  font-size:14px;line-height:1.7;
+  padding-inline:16px;padding-block-end:60px;
+}
+h1,h2,h3,h4{font-family:'IBM Plex Sans',system-ui,sans-serif;text-wrap:balance}
+code{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--tx-mid)}
+
+/* ── HEADER ── */
+.hdr{
+  position:sticky;top:env(safe-area-inset-top,0px);
+  background:rgba(8,15,30,.96);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--bdr);margin-inline:-16px;
+  padding:14px 20px;display:flex;align-items:center;
+  justify-content:space-between;flex-wrap:wrap;gap:8px;z-index:100;
+}
+.hdr-left{display:flex;align-items:center;gap:12px}
+.hdr-badge{
+  background:var(--blue-d);border:1px solid var(--blue);
+  color:var(--blue);border-radius:6px;padding:4px 10px;
+  font-size:11px;font-weight:700;font-family:'JetBrains Mono',monospace;
+  letter-spacing:.04em;
+}
+.hdr h1{font-size:16px;font-weight:700;color:var(--tx);line-height:1.2}
+.hdr-sub{font-size:11px;color:var(--tx-mid)}
+
+/* ── LAYOUT ── */
+.wrap{max-width:900px;margin:0 auto;padding-block-start:28px;display:flex;flex-direction:column;gap:32px}
+
+/* ── SECTION TITLES ── */
+.sec-title{
+  display:flex;align-items:center;gap:10px;margin-bottom:14px;
+}
+.sec-num{
+  width:26px;height:26px;border-radius:6px;background:var(--blue-d);
+  border:1px solid var(--blue);color:var(--blue);
+  font-size:11px;font-weight:700;font-family:'JetBrains Mono',monospace;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.sec-title h2{font-size:17px;font-weight:700;color:var(--tx)}
+.sec-title p{font-size:12px;color:var(--tx-mid);margin-top:2px}
+
+/* ── NETWORK TOPOLOGY DIAGRAM ── */
+.topo{
+  background:var(--srf);border:1px solid var(--bdr2);border-radius:12px;
+  overflow:hidden;
+}
+.topo-header{
+  background:var(--srf2);border-bottom:1px solid var(--bdr);
+  padding:10px 16px;font-size:11px;font-weight:700;
+  font-family:'JetBrains Mono',monospace;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--tx-mid);
+}
+.topo-body{padding:20px 16px;overflow-x:auto}
+.topo-grid{
+  display:grid;
+  grid-template-columns:180px 48px 1fr 48px 160px;
+  gap:0;
+  align-items:center;
+  min-width:640px;
+}
+
+/* Topo zone */
+.topo-zone{
+  background:var(--bg2);border:1px solid var(--bdr);border-radius:8px;
+  padding:12px;display:flex;flex-direction:column;gap:6px;align-self:stretch;
+}
+.topo-zone-label{
+  font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  font-family:'JetBrains Mono',monospace;color:var(--tx-dim);margin-bottom:4px;
+}
+.topo-node{
+  background:var(--srf);border:1px solid var(--bdr);border-radius:5px;
+  padding:5px 8px;font-size:11px;color:var(--tx-mid);
+  display:flex;align-items:center;gap:6px;
+}
+.topo-node-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.topo-node b{font-weight:600;color:var(--tx);font-size:11px}
+
+/* Topo server (center) */
+.topo-server{
+  background:var(--bg2);border:2px solid var(--blue);border-radius:8px;
+  padding:12px;align-self:stretch;
+}
+.topo-server-label{
+  font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  font-family:'JetBrains Mono',monospace;color:var(--blue);margin-bottom:8px;
+  display:flex;align-items:center;gap:6px;
+}
+.srv-components{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.srv-comp{
+  background:var(--srf);border:1px solid var(--bdr2);border-radius:4px;
+  padding:5px 8px;font-size:10px;font-family:'JetBrains Mono',monospace;
+  color:var(--tx-mid);
+}
+.srv-comp b{color:var(--tx);display:block;font-size:11px;margin-bottom:1px}
+
+/* Topo arrow col */
+.topo-arrow{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;
+}
+.topo-arrow-line{flex:1;width:1px;background:var(--bdr2);min-height:40px}
+.topo-arrow-head-r{/* right-pointing */ display:flex;align-items:center;justify-content:center}
+.ah-right{width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:7px solid var(--bdr2)}
+.ah-left{width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-right:7px solid var(--bdr2)}
+.topo-arrow-lbl{font-size:9px;color:var(--tx-dim);font-family:'JetBrains Mono',monospace;text-align:center;writing-mode:vertical-rl;letter-spacing:.05em;padding:4px 0}
+
+/* ── FLOW STEPS (numbered timeline) ── */
+.flow-timeline{display:flex;flex-direction:column;gap:0}
+.flow-step{display:flex;gap:16px;align-items:flex-start;padding-bottom:20px;position:relative}
+.flow-step:not(:last-child)::after{
+  content:'';position:absolute;left:13px;top:28px;bottom:0;
+  width:1px;background:var(--bdr);
+}
+.flow-step-num{
+  width:28px;height:28px;border-radius:50%;flex-shrink:0;
+  border:1px solid var(--blue);background:var(--blue-d);
+  color:var(--blue);font-size:11px;font-weight:700;
+  font-family:'JetBrains Mono',monospace;
+  display:flex;align-items:center;justify-content:center;
+  z-index:1;
+}
+.flow-step-body{flex:1;padding-top:3px}
+.flow-step-body h4{font-size:14px;font-weight:600;color:var(--tx);font-family:'IBM Plex Sans',sans-serif;margin-bottom:4px}
+.flow-step-body p{font-size:13px;color:var(--tx-mid);line-height:1.6}
+.flow-step-body .tag{
+  display:inline-block;background:var(--srf2);border:1px solid var(--bdr);
+  border-radius:4px;padding:1px 7px;font-size:10px;
+  font-family:'JetBrains Mono',monospace;color:var(--tx-mid);margin:3px 2px 0 0;
+}
+
+/* ── SOURCE CARDS ── */
+.source-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(max-width:620px){.source-grid{grid-template-columns:1fr}}
+.source-card{
+  background:var(--srf);border:1px solid var(--bdr);border-radius:8px;
+  padding:14px;display:flex;flex-direction:column;gap:8px;
+}
+.source-card:hover{border-color:var(--bdr2)}
+.src-head{display:flex;align-items:center;gap:8px}
+.src-icon{
+  width:32px;height:32px;border-radius:7px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--dim);border:1px solid var(--c);
+}
+.src-name{font-weight:700;font-size:13px;color:var(--tx);font-family:'IBM Plex Sans',sans-serif}
+.src-type{font-size:10px;color:var(--tx-mid)}
+.src-desc{font-size:12px;color:var(--tx-mid);line-height:1.55}
+.src-how{background:var(--bg2);border:1px solid var(--bdr);border-radius:5px;padding:7px 10px;font-size:12px}
+.src-how-lbl{font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  font-family:'JetBrains Mono',monospace;color:var(--tx-dim);margin-bottom:3px}
+
+/* ── CONFIG TABLE ── */
+.config-table{width:100%;border-collapse:collapse;font-size:12px}
+.config-table th{
+  background:var(--srf2);color:var(--tx-mid);font-weight:600;
+  padding:7px 12px;text-align:left;font-family:'IBM Plex Sans',sans-serif;
+  border-bottom:1px solid var(--bdr2);font-size:11px;
+}
+.config-table td{
+  padding:7px 12px;border-bottom:1px solid var(--bdr);
+  vertical-align:top;line-height:1.5;color:var(--tx);
+}
+.config-table td:first-child{
+  font-family:'JetBrains Mono',monospace;font-size:11px;
+  color:var(--blue);white-space:nowrap;
+}
+.config-table tr:last-child td{border-bottom:none}
+.t-wrap{background:var(--srf);border:1px solid var(--bdr);border-radius:8px;overflow:hidden}
+
+/* ── CHECKLIST ── */
+.checklist{display:flex;flex-direction:column;gap:5px}
+.check-item{
+  display:flex;gap:10px;align-items:flex-start;padding:8px 12px;
+  background:var(--srf);border:1px solid var(--bdr);border-radius:6px;
+  font-size:13px;
+}
+.check-ico{flex-shrink:0;margin-top:2px}
+.check-item.done .check-ico{color:var(--emerald)}
+.check-item.warn .check-ico{color:var(--amber)}
+.check-item.todo .check-ico{color:var(--tx-dim)}
+.check-item.done{border-color:rgba(16,185,129,.2);background:rgba(16,185,129,.04)}
+.check-item.warn{border-color:rgba(245,158,11,.2);background:rgba(245,158,11,.04)}
+.check-item h5{font-size:13px;font-weight:600;color:var(--tx);margin-bottom:2px}
+.check-item p{font-size:12px;color:var(--tx-mid);line-height:1.5}
+
+/* ── CALLOUT ── */
+.callout{
+  border-radius:7px;padding:12px 14px;font-size:13px;
+  display:flex;gap:10px;align-items:flex-start;
+}
+.callout.info{background:var(--blue-d);border:1px solid rgba(59,130,246,.35);color:var(--tx)}
+.callout.warn{background:var(--amber-d);border:1px solid rgba(245,158,11,.35);color:var(--amber)}
+.callout svg{flex-shrink:0;margin-top:2px}
+
+/* ── STAT ROW ── */
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media(max-width:560px){.stat-row{grid-template-columns:repeat(2,1fr)}}
+.stat{
+  background:var(--srf);border:1px solid var(--bdr);border-radius:8px;
+  padding:12px;text-align:center;
+}
+.stat-val{font-size:22px;font-weight:700;font-family:'IBM Plex Sans',sans-serif;color:var(--tx);font-variant-numeric:tabular-nums}
+.stat-lbl{font-size:11px;color:var(--tx-mid);margin-top:2px}
+
+/* ── GAP CARDS ── */
+.gap-grid{display:flex;flex-direction:column;gap:8px}
+.gap-card{
+  border-left:3px solid var(--c,var(--bdr2));
+  background:var(--srf);border-radius:0 7px 7px 0;
+  padding:10px 14px;
+}
+.gap-card h4{font-size:13px;font-weight:700;color:var(--c,var(--tx));font-family:'IBM Plex Sans',sans-serif;margin-bottom:3px}
+.gap-card p{font-size:12px;color:var(--tx-mid);line-height:1.55}
+.gap-card code{color:var(--c,var(--tx-mid))}
+
+/* ── MISC ── */
+.sdiv{display:flex;align-items:center;gap:10px;margin-block:4px 14px}
+.sdiv::before,.sdiv::after{content:'';flex:1;height:1px;background:var(--bdr)}
+.sdiv span{font-size:10px;font-family:'JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--tx-dim);white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.chip{background:var(--srf2);border:1px solid var(--bdr);border-radius:4px;padding:2px 8px;font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--tx-mid)}
+.fp{display:inline-block;background:var(--bg2);border:1px solid var(--bdr);border-radius:4px;padding:1px 7px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--tx-mid)}
+</style>
+
+<!-- HEADER -->
+<header class="hdr">
+  <div class="hdr-left">
+    <div class="hdr-badge">SME DEPLOYMENT</div>
+    <div>
+      <h1>BTI Platform — Real-World Server Deployment</h1>
+      <div class="hdr-sub">How logs flow from employee machines and SaaS tools to your server in a live SME environment</div>
+    </div>
+  </div>
+  <div style="font-size:11px;color:var(--tx-dim);font-family:'JetBrains Mono',monospace">BTI Platform v1 · 2026</div>
+</header>
+
+<div class="wrap">
+
+  <!-- ── 1. SCENARIO ── -->
+  <section>
+    <div class="sec-title">
+      <div class="sec-num">1</div>
+      <div><h2>The Scenario</h2><p>A 50-person SME runs one BTI server. Logs come from everywhere automatically.</p></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><div class="stat-val">50</div><div class="stat-lbl">Employees monitored</div></div>
+      <div class="stat"><div class="stat-val">~5K</div><div class="stat-lbl">Events per day</div></div>
+      <div class="stat"><div class="stat-val">1</div><div class="stat-lbl">BTI server (Docker)</div></div>
+      <div class="stat"><div class="stat-val">2–3</div><div class="stat-lbl">SOC analysts</div></div>
+    </div>
+  </section>
+
+  <!-- ── 2. NETWORK TOPOLOGY ── -->
+  <section>
+    <div class="sec-title">
+      <div class="sec-num">2</div>
+      <div><h2>Network Topology</h2><p>How everything connects to the BTI server</p></div>
+    </div>
+    <div class="topo">
+      <div class="topo-header">Full Network Diagram — SME to BTI Server</div>
+      <div class="topo-body">
+        <div class="topo-grid">
+
+          <!-- LEFT: Endpoints -->
+          <div class="topo-zone">
+            <div class="topo-zone-label">Employee Endpoints</div>
+            <div class="topo-node">
+              <div class="topo-node-dot" style="background:var(--blue)"></div>
+              <div><b>Employee PCs (×50)</b><br>Windows/Mac with Electron Agent installed via Group Policy / MDM</div>
+            </div>
+            <div class="topo-node" style="margin-top:6px">
+              <div class="topo-node-dot" style="background:var(--emerald)"></div>
+              <div><b>VPN Appliance</b><br>Cisco / Fortinet / Palo Alto — syslog forwarded to adapter</div>
+            </div>
+            <div class="topo-node" style="margin-top:6px">
+              <div class="topo-node-dot" style="background:var(--violet)"></div>
+              <div><b>SaaS Tools</b><br>GitLab · Google Workspace · Jira · Slack (webhooks)</div>
+            </div>
+            <div class="topo-node" style="margin-top:6px">
+              <div class="topo-node-dot" style="background:var(--amber)"></div>
+              <div><b>SOC Analysts (×3)</b><br>Browser access to BTI dashboard</div>
+            </div>
+          </div>
+
+          <!-- ARROW LEFT→CENTER -->
+          <div class="topo-arrow">
+            <div class="topo-arrow-line"></div>
+            <div style="display:flex;align-items:center;gap:2px;padding:3px 0">
+              <div class="ah-right"></div>
+            </div>
+            <div class="topo-arrow-lbl">HTTPS :443 / TLS</div>
+            <div class="topo-arrow-line"></div>
+          </div>
+
+          <!-- CENTER: Server -->
+          <div class="topo-server">
+            <div class="topo-server-label">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+              BTI Server — Docker Compose
+            </div>
+            <div class="srv-components">
+              <div class="srv-comp"><b>FastAPI :8000</b>REST API · auth · ingestion · risk endpoints</div>
+              <div class="srv-comp"><b>RabbitMQ :5672</b>Queue: raw_events · durable · persistent</div>
+              <div class="srv-comp"><b>Pipeline Worker</b>Consumer · 10-step ML processing</div>
+              <div class="srv-comp"><b>Scheduler</b>Alert escalation · auto-suspension · 60s loop</div>
+              <div class="srv-comp"><b>PostgreSQL :5433</b>TimescaleDB · 12 tables · primary store</div>
+              <div class="srv-comp"><b>Redis :6379</b>Heatmap cache · session store</div>
+              <div class="srv-comp" style="grid-column:span 2"><b>MinIO :9000</b> — S3-compatible object store for Electron agent file uploads (bti-backups bucket)</div>
+            </div>
+          </div>
+
+          <!-- ARROW CENTER→RIGHT -->
+          <div class="topo-arrow">
+            <div class="topo-arrow-line"></div>
+            <div style="display:flex;align-items:center;gap:2px;padding:3px 0">
+              <div class="ah-right"></div>
+            </div>
+            <div class="topo-arrow-lbl">Alerts / API</div>
+            <div class="topo-arrow-line"></div>
+          </div>
+
+          <!-- RIGHT: Outputs -->
+          <div class="topo-zone">
+            <div class="topo-zone-label">SOC Outputs</div>
+            <div class="topo-node">
+              <div class="topo-node-dot" style="background:var(--violet)"></div>
+              <div><b>Browser Dashboard</b><br>Analysts log into <code>https://bti.company.com</code></div>
+            </div>
+            <div class="topo-node" style="margin-top:6px">
+              <div class="topo-node-dot" style="background:var(--red)"></div>
+              <div><b>Email Alerts</b><br>CRITICAL/HIGH events → SMTP to SOC team inbox</div>
+            </div>
+            <div class="topo-node" style="margin-top:6px">
+              <div class="topo-node-dot" style="background:var(--emerald)"></div>
+              <div><b>Slack Alerts</b><br>MEDIUM+ events → #soc-alerts channel via webhook</div>
+            </div>
+          </div>
+
+        </div><!-- /topo-grid -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 3. HOW EACH SOURCE DELIVERS LOGS ── -->
+  <section>
+    <div class="sec-title">
+      <div class="sec-num">3</div>
+      <div><h2>How Each Source Delivers Logs</h2><p>Exactly what happens at each endpoint before data reaches the server</p></div>
+    </div>
+    <div class="source-grid">
+
+      <!-- Electron Agent -->
+      <div class="source-card" style="--c:var(--blue);--dim:var(--blue-d)">
+        <div class="src-head">
+          <div class="src-icon" style="--c:var(--blue);--dim:var(--blue-d)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          </div>
+          <div><div class="src-name">Electron Desktop Agent</div><div class="src-type">Installed on every employee PC</div></div>
+        </div>
+        <div class="src-desc">IT deploys the agent via Group Policy (Windows) or MDM (Mac). The employee sees a one-time consent screen on first launch, then the agent runs silently in the background forever.</div>
+        <div class="src-how">
+          <div class="src-how-lbl">Real-world flow</div>
+          <ol style="padding-left:16px;font-size:12px;color:var(--tx-mid);display:flex;flex-direction:column;gap:3px">
+            <li>Employee downloads <code>budget.xlsx</code> to Downloads</li>
+            <li>Chokidar detects new file (after arming — ignores pre-existing files)</li>
+            <li>Agent streams file via HTTPS to <code>bti.company.com/api/v1/storage/backup</code></li>
+            <li>Server stores file in MinIO, publishes event to RabbitMQ</li>
+            <li>10-step ML pipeline scores the event → alert if HIGH/CRITICAL</li>
+          </ol>
+        </div>
+        <div class="chips">
+          <span class="chip">chokidar file watch</span>
+          <span class="chip">multipart POST</span>
+          <span class="chip">HTTPS outbound only</span>
+          <span class="chip">works behind NAT</span>
+        </div>
+      </div>
+
+      <!-- VPN Appliance -->
+      <div class="source-card" style="--c:var(--emerald);--dim:var(--emer-d)">
+        <div class="src-head">
+          <div class="src-icon" style="--c:var(--emerald);--dim:var(--emer-d)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--emerald)" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          </div>
+          <div><div class="src-name">VPN / Active Directory</div><div class="src-type">Network appliance → Syslog adapter</div></div>
+        </div>
+        <div class="src-desc">The VPN appliance (Cisco ASA, Fortinet, etc.) emits syslog over UDP/514 to a lightweight adapter running on the network. The adapter parses and forwards as a structured webhook to the BTI ingestion endpoint.</div>
+        <div class="src-how">
+          <div class="src-how-lbl">Real-world flow</div>
+          <ol style="padding-left:16px;font-size:12px;color:var(--tx-mid);display:flex;flex-direction:column;gap:3px">
+            <li>Employee logs into VPN at 11 PM (after-hours)</li>
+            <li>Appliance emits syslog: <code>AUTH user=john.doe result=SUCCESS</code></li>
+            <li>Syslog adapter parses → JSON with vpn_connector schema</li>
+            <li>Adapter POSTs to <code>/api/v1/ingestion/logs/vpn</code></li>
+            <li>Ingestion normalizes + risk_hint +0.20 (after-hours) +0.10 (VPN)</li>
+          </ol>
+        </div>
+        <div class="chips">
+          <span class="chip">syslog UDP/514</span>
+          <span class="chip">rsyslog adapter</span>
+          <span class="chip">vpn_connector.py</span>
+          <span class="chip">risk_hint: +0.30</span>
+        </div>
+      </div>
+
+      <!-- GitLab -->
+      <div class="source-card" style="--c:var(--orange,#F97316);--dim:rgba(249,115,22,.12)">
+        <div class="src-head">
+          <div class="src-icon" style="--c:var(--orange,#F97316);">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2"><path d="M22.65 14.39L12 22.13 1.35 14.39a.84.84 0 01-.3-.94l1.22-3.78 2.44-7.51A.42.42 0 014.82 2a.43.43 0 01.58 0 .42.42 0 01.11.18l2.44 7.49h8.1l2.44-7.51A.42.42 0 0118.6 2a.43.43 0 01.58 0 .42.42 0 01.11.18l2.44 7.51L23 13.45a.84.84 0 01-.35.94z"/></svg>
+          </div>
+          <div><div class="src-name">GitLab / GitHub</div><div class="src-type">Repository webhooks</div></div>
+        </div>
+        <div class="src-desc">GitLab admin configures a webhook pointing to <code>bti.company.com/api/v1/ingestion/logs/gitlab</code>. Every push, clone, fork, or sensitive-repo access triggers an immediate POST with a shared secret for authentication.</div>
+        <div class="src-how">
+          <div class="src-how-lbl">Real-world flow</div>
+          <ol style="padding-left:16px;font-size:12px;color:var(--tx-mid);display:flex;flex-direction:column;gap:3px">
+            <li>Developer bulk-clones all repos on a Friday evening</li>
+            <li>GitLab fires webhook for each clone event</li>
+            <li>BTI receives JSON with user, repo name, timestamp, IP</li>
+            <li>gitlab_connector.py normalizes + flags mass_download context</li>
+            <li>risk_hint +0.40 (mass_download) triggers pipeline</li>
+          </ol>
+        </div>
+        <div class="chips">
+          <span class="chip">GitLab webhooks</span>
+          <span class="chip">shared secret header</span>
+          <span class="chip">gitlab_connector.py</span>
+          <span class="chip">risk_hint: +0.40</span>
+        </div>
+      </div>
+
+      <!-- Google Workspace / Jira / Slack -->
+      <div class="source-card" style="--c:var(--violet);--dim:var(--violet-d)">
+        <div class="src-head">
+          <div class="src-icon" style="--c:var(--violet);--dim:var(--violet-d)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--violet)" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+          </div>
+          <div><div class="src-name">Google Workspace · Jira · Slack</div><div class="src-type">SaaS audit APIs + webhooks</div></div>
+        </div>
+        <div class="src-desc">Google Workspace Admin SDK audit logs are polled every 5 min or streamed via Pub/Sub. Jira and Slack fire webhooks on sensitive actions (bulk export, DM to external user, issue data access).</div>
+        <div class="src-how">
+          <div class="src-how-lbl">Real-world flow</div>
+          <ol style="padding-left:16px;font-size:12px;color:var(--tx-mid);display:flex;flex-direction:column;gap:3px">
+            <li>Employee exports 500 Jira issues to CSV at 1 AM</li>
+            <li>Jira webhook fires: user, action=bulk_export, count=500, timestamp</li>
+            <li>jira_connector.py normalizes, flags mass_download + after_hours</li>
+            <li>risk_hint: +0.20 (after-hours) +0.40 (mass_download) = 0.60</li>
+            <li>Ingestion writes to normalized_events in PostgreSQL</li>
+          </ol>
+        </div>
+        <div class="chips">
+          <span class="chip">Google Pub/Sub</span>
+          <span class="chip">Jira webhooks</span>
+          <span class="chip">Slack Events API</span>
+          <span class="chip">gdrive/jira/slack_connector.py</span>
+        </div>
+      </div>
+
+    </div><!-- /source-grid -->
+  </section>
+
+  <!-- ── 4. SERVER-SIDE PROCESSING ── -->
+  <section>
+    <div class="sec-title">
+      <div class="sec-num">4</div>
+      <div><h2>What Happens on the Server</h2><p>End-to-end journey once a log hits the BTI server</p></div>
+    </div>
+    <div class="flow-timeline">
+
+      <div class="flow-step">
+        <div class="flow-step-num">1</div>
+        <div class="flow-step-body">
+          <h4>HTTPS Request Arrives at FastAPI (:8000)</h4>
+          <p>Nginx (or the server's reverse proxy) terminates TLS on port 443 and forwards to FastAPI on port 8000. The API validates the JWT bearer token (or agent key), identifies the endpoint, and routes to the handler.</p>
+          <span class="tag">Nginx → uvicorn → FastAPI</span>
+          <span class="tag">JWT Bearer auth</span>
+          <span class="tag">CORS: bti.company.com only</span>
+        </div>
+      </div>
+
+      <div class="flow-step">
+        <div class="flow-step-num">2</div>
+        <div class="flow-step-body">
+          <h4>Ingestion or Storage Handler</h4>
+          <p><strong>Path A (Electron Agent):</strong> <code>/storage/backup</code> streams file to MinIO, writes <code>StorageBackupEntry</code> + <code>AuditLog</code> to PostgreSQL, then calls <code>publish_event()</code> → RabbitMQ.<br><br>
+          <strong>Paths B/C (Connectors/CSV):</strong> <code>/ingestion/logs/{source}</code> calls <code>normalize_event()</code>, computes risk_hint, writes to <code>raw_events</code> + <code>normalized_events</code> in PostgreSQL only.</p>
+          <span class="tag">storage.py</span>
+          <span class="tag">ingestion.py</span>
+          <span class="tag">MinIO bucket: bti-backups</span>
+        </div>
+      </div>
+
+      <div class="flow-step">
+        <div class="flow-step-num">3</div>
+        <div class="flow-step-body">
+          <h4>RabbitMQ Queue (raw_events)</h4>
+          <p>The event JSON sits in the durable, persistent queue. If the Pipeline Worker container is down momentarily, the message survives. RabbitMQ holds it until the worker reconnects. This decouples ingestion speed from ML processing speed — the API responds to the agent in &lt;100ms regardless of how long ML takes.</p>
+          <span class="tag">delivery_mode=2 (persistent)</span>
+          <span class="tag">durable queue</span>
+          <span class="tag">survives worker restart</span>
+        </div>
+      </div>
+
+      <div class="flow-step">
+        <div class="flow-step-num">4</div>
+        <div class="flow-step-body">
+          <h4>Pipeline Worker Consumes the Event</h4>
+          <p>The worker container pulls one message at a time (<code>prefetch_count=1</code>) and runs all 10 pipeline steps: asset tier, baseline deviation, ML inference (LSTM → Isolation Forest fallback), context scoring, risk fusion (R = 0.40·A + 0.35·B + 0.15·C + 0.10·D), SHAP explainability, alert dispatch, Redis cache bust, and audit log write.</p>
+          <span class="tag">~200–800ms per event</span>
+          <span class="tag">LSTM preferred</span>
+          <span class="tag">SHAP waterfall stored</span>
+        </div>
+      </div>
+
+      <div class="flow-step">
+        <div class="flow-step-num">5</div>
+        <div class="flow-step-body">
+          <h4>Risk Score Persisted to PostgreSQL</h4>
+          <p>TimescaleDB stores the risk_score, anomaly_scores, event_explanation, and alert record. All have TimescaleDB hypertable partitioning by time, so queries for "last 30 days" stay fast even at millions of rows. The audit_log gets a tamper-evidence SHA-256 hash per record.</p>
+          <span class="tag">TimescaleDB hypertables</span>
+          <span class="tag">SHA-256 audit hashes</span>
+          <span class="tag">JSONB detail column</span>
+        </div>
+      </div>
+
+      <div class="flow-step">
+        <div class="flow-step-num">6</div>
+        <div class="flow-step-body">
+          <h4>Alerts Dispatched to SOC Team</h4>
+          <p><strong>CRITICAL/HIGH:</strong> SMTP email with HTML template to <code>ALERT_EMAIL_DEFAULT_TO</code> + Slack webhook to <code>#soc-alerts</code>. <strong>MEDIUM:</strong> Slack only. <strong>LOW:</strong> Dashboard record only. The Scheduler container checks for SLA breaches every 60s and can auto-suspend persistently risky users.</p>
+          <span class="tag">CRITICAL/HIGH → email + Slack</span>
+          <span class="tag">MEDIUM → Slack</span>
+          <span class="tag">auto-suspension on repeated HIGH</span>
+        </div>
+      </div>
+
+      <div class="flow-step" style="padding-bottom:0">
+        <div class="flow-step-num">7</div>
+        <div class="flow-step-body">
+          <h4>SOC Analysts View Results in the Dashboard</h4>
+          <p>The React frontend (served from <code>https://bti.company.com</code>) polls key endpoints every 10 seconds. Analysts see real-time at-risk user scores, active alerts, incident timelines, SHAP waterfall explanations, risk heatmaps, and the full tamper-evident audit trail. All API calls use JWT Bearer tokens; role-based access controls restrict sensitive views (Storage, User Management) to admin/manager/hod roles.</p>
+          <span class="tag">10s poll interval</span>
+          <span class="tag">JWT RBAC</span>
+          <span class="tag">SHAP waterfall UI</span>
+        </div>
+      </div>
+
+    </div><!-- /flow-timeline -->
+  </section>
+
+  <!-- ── 5. SERVER CONFIGURATION ── -->
+  <section>
+    <div class="sec-title">
+      <div class="sec-num">5</div>
+      <div><h2>Server Configuration for Production</h2><p>Key .env values and infrastructure settings required for SME deployment</p></div>
+    </div>
+    <div class="t-wrap">
+      <table class="config-table">
+        <thead>
+          <tr><th>Variable</th><th>What It Does</th><th>SME Example Value</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>POSTGRES_HOST / PORT</td><td>Points backend containers to the PostgreSQL service</td><td><code>postgres:5433</code></td></tr>
+          <tr><td>RABBITMQ_HOST</td><td>Pipeline worker + publisher connection target</td><td><code>rabbitmq</code> (Docker service name)</td></tr>
+          <tr><td>MINIO_ENDPOINT</td><td>S3-compatible storage for Electron agent uploads</td><td><code>minio:9000</code></td></tr>
+          <tr><td>ALERT_EMAIL_SMTP_HOST</td><td>SMTP server for CRITICAL/HIGH email alerts</td><td><code>smtp.company.com</code></td></tr>
+          <tr><td>ALERT_EMAIL_DEFAULT_TO</td><td>SOC team inbox that receives alert emails</td><td><code>soc-team@company.com</code></td></tr>
+          <tr><td>ALERT_SLACK_WEBHOOK_URL</td><td>Slack incoming webhook for alert notifications</td><td><code>https://hooks.slack.com/services/…</code></td></tr>
+          <tr><td>SECRET_KEY</td><td>JWT signing key — must be unique per deployment</td><td>32+ char random string</td></tr>
+          <tr><td>RISK_WEIGHT_ALPHA …DELTA</td><td>A/B/C/D signal weights (sum must = 1.0)</td><td>0.40 / 0.35 / 0.15 / 0.10</td></tr>
+          <tr><td>SERVER_URL (Electron agent)</td><td>Target server URL hardcoded in uploader.js — must change from 127.0.0.1</td><td><code>https://bti.company.com</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ── 6. DEPLOYMENT CHECKLIST ── -->
+  <section>
+    <div class="sec-title">
+      <div class="sec-num">6</div>
+      <div><h2>SME Deployment Checklist</h2><p>Ready state vs. items that need work before going live</p></div>
+    </div>
+    <div class="checklist">
+
+      <div class="check-item done">
+        <div class="check-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--emerald)" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <div>
+          <h5>Docker Compose infrastructure ready</h5>
+          <p>All 6 services (backend, worker, scheduler, postgres, rabbitmq, redis, minio) defined and networked. <code>docker compose up -d</code> starts the full stack.</p>
+        </div>
+      </div>
+
+      <div class="check-item done">
+        <div class="check-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--emerald)" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <div>
+          <h5>Default SOC users seeded automatically</h5>
+          <p>On first startup, <code>main.py</code> seeds analyst / manager / teamlead / hod / admin / employee accounts at <code>@bti.local</code> so the team can log in immediately.</p>
+        </div>
+      </div>
+
+      <div class="check-item done">
+        <div class="check-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--emerald)" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <div>
+          <h5>Connector webhooks configurable from UI</h5>
+          <p>SOC admin can add VPN/GitLab/GDrive/Jira/Slack connections directly from the Connectors page without touching code.</p>
+        </div>
+      </div>
+
+      <div class="check-item warn">
+        <div class="check-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+        <div>
+          <h5>Electron agent URL hardcoded to localhost</h5>
+          <p><code>electron-agent/uploader.js</code> targets <code>http://127.0.0.1:8000</code>. Must be updated to <code>https://bti.company.com</code> before building the installer package for employee machines. Also add TLS certificate validation.</p>
+        </div>
+      </div>
+
+      <div class="check-item warn">
+        <div class="check-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+        <div>
+          <h5>Connector/CSV events don't auto-trigger ML pipeline</h5>
+          <p>Only the Electron agent path publishes to RabbitMQ. VPN, GitLab, Jira, Slack logs land in <code>normalized_events</code> but never get ML scored unless manually triggered via <code>POST /api/v1/risk/compute</code>. Add a <code>publish_event()</code> call inside <code>ingestion.py</code> after normalization to fix this.</p>
+        </div>
+      </div>
+
+      <div class="check-item warn">
+        <div class="check-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+        <div>
+          <h5>ML models are untrained stubs</h5>
+          <p><code>train_isolation_forest.py</code> and <code>train_lstm.py</code> are 0-byte files. Before production, train on CERT v4.2 dataset. Current AUROC is 0.63 from placeholder models. After training with labeled data, AUROC should reach 0.78–0.85.</p>
+        </div>
+      </div>
+
+      <div class="check-item warn">
+        <div class="check-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+        <div>
+          <h5>Risk weights not persisted across restarts</h5>
+          <p>Any weight tuning via <code>PUT /api/v1/risk/weights</code> is lost when the backend container restarts. Store current weights in a PostgreSQL config table or read from <code>.env</code> on startup to make them durable.</p>
+        </div>
+      </div>
+
+      <div class="check-item todo">
+        <div class="check-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--tx-dim)" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        </div>
+        <div>
+          <h5>Add Nginx reverse proxy + TLS certificate</h5>
+          <p>Currently the backend binds directly on :8000. For SME deployment, add Nginx as a reverse proxy on port 443 with a Let's Encrypt or company certificate. This also enables load balancing if the backend is scaled horizontally later.</p>
+        </div>
+      </div>
+
+      <div class="check-item todo">
+        <div class="check-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--tx-dim)" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        </div>
+        <div>
+          <h5>Deploy agent via Group Policy / MDM</h5>
+          <p>Package the Electron app as a signed <code>.msi</code> (Windows) or <code>.pkg</code> (Mac) and push via Group Policy / Microsoft Intune / Jamf. Include the server URL and an auto-update mechanism so the SOC can push agent updates silently.</p>
+        </div>
+      </div>
+
+    </div><!-- /checklist -->
+  </section>
+
+  <!-- ── 7. REAL-WORLD GAPS ── -->
+  <section>
+    <div class="sec-title">
+      <div class="sec-num">7</div>
+      <div><h2>Gaps Between Current Code and Production Reality</h2><p>What works today vs. what a real SME deployment requires</p></div>
+    </div>
+    <div class="gap-grid">
+      <div class="gap-card" style="--c:var(--rose,#F43F5E)">
+        <h4>No syslog receiver for VPN/AD logs</h4>
+        <p>Real VPN appliances emit raw syslog (UDP 514), not HTTP webhooks. The current <code>vpn_connector.py</code> expects a pre-structured JSON POST. In production, you need a syslog adapter (e.g., <code>rsyslog</code> + a custom script or Logstash) to parse appliance syslog and POST it to <code>/api/v1/ingestion/logs/vpn</code>.</p>
+      </div>
+      <div class="gap-card" style="--c:var(--amber)">
+        <h4>Google Workspace / Jira polling not implemented</h4>
+        <p>The connectors parse payloads fine but there's no background poller that calls the Google Admin SDK or Jira audit API on a schedule. A scheduled task (add to APScheduler) should fetch audit events every 5 min and push them through <code>normalize_event()</code>.</p>
+      </div>
+      <div class="gap-card" style="--c:var(--violet)">
+        <h4>No webhook authentication verification</h4>
+        <p>GitLab webhooks include an <code>X-Gitlab-Token</code> header. Slack signs payloads with HMAC-SHA256. Currently <code>ingestion.py</code> accepts any POST without verifying the sender's secret. In production, validate the signature before processing to prevent spoofed events.</p>
+      </div>
+      <div class="gap-card" style="--c:var(--blue)">
+        <h4>No data retention policy configured</h4>
+        <p>TimescaleDB supports automatic data retention policies (e.g., drop <code>raw_events</code> rows older than 90 days). Without this, the PostgreSQL volume grows unboundedly. Add a TimescaleDB retention policy via <code>add_retention_policy()</code> in the DB migration scripts.</p>
+      </div>
+    </div>
+  </section>
+
+</div><!-- /wrap -->
