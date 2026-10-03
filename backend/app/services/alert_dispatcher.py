@@ -122,8 +122,13 @@ class AlertDispatcher:
         self.smtp_user = os.getenv("ALERT_EMAIL_USERNAME", "")
         self.smtp_pass = os.getenv("ALERT_EMAIL_PASSWORD", "")
         self.default_to = os.getenv("ALERT_EMAIL_DEFAULT_TO", "soc@example.com")
-        # Slack config
-        self.slack_webhook = os.getenv("ALERT_SLACK_WEBHOOK_URL", "")
+        # Slack config — treat placeholder values as unconfigured
+        _raw_webhook = os.getenv("ALERT_SLACK_WEBHOOK_URL", "")
+        self.slack_webhook = _raw_webhook if (
+            _raw_webhook and
+            "XXXX" not in _raw_webhook and
+            "hooks.slack.com/services/" in _raw_webhook
+        ) else ""
         self.slack_channel = os.getenv("ALERT_SLACK_DEFAULT_CHANNEL", "#soc-alerts")
 
     # ─────────────────────────────────────────────────────────────────────────
@@ -138,9 +143,11 @@ class AlertDispatcher:
         email_override: Optional[str] = None,
         slack_override: Optional[str] = None,
         risk_score: Optional[float] = None,
+        event_type: str = "",
+        hostname: str = "",
     ) -> AlertDispatchResponse:
         risk_band = _band_from_score(signal_a)
-        message = self._build_message(user_id, signal_a, risk_band)
+        message = self._build_message(user_id, signal_a, risk_band, event_type, hostname)
         
         # Calculate display score for frontend (0-100)
         display_score = risk_score if risk_score is not None else round(signal_a * 100, 2)
@@ -174,16 +181,49 @@ class AlertDispatcher:
                 )
             )
         elif risk_band == "MEDIUM":
-            channel_logs.append(
-                self._send_slack(
-                    alert, slack_override or self.slack_channel, signal_a, risk_band
+            if self.slack_webhook:
+                channel_logs.append(
+                    self._send_slack(
+                        alert, slack_override or self.slack_channel, signal_a, risk_band
+                    )
                 )
-            )
+            else:
+                # Slack not configured — fall back to dashboard
+                channel_logs.append(self._log_dashboard(alert))
         else:
             # LOW — dashboard only, no external notification
             channel_logs.append(
                 self._log_dashboard(alert)
             )
+
+        # ── Auto-create incident for HIGH/CRITICAL if none exists ────────
+        if risk_band in ("CRITICAL", "HIGH") and risk_score is not None and risk_score >= 50:
+            try:
+                from app.models.incident import IncidentCase, IncidentStatus
+                import uuid
+                existing = (
+                    self.db.query(IncidentCase)
+                    .filter(IncidentCase.user_id == user_id)
+                    .filter(IncidentCase.status.notin_(["resolved", "dismissed"]))
+                    .first()
+                )
+                if not existing:
+                    sev_map = {"CRITICAL": "CRITICAL", "HIGH": "HIGH", "MEDIUM": "MEDIUM", "LOW": "LOW"}
+                    inc = IncidentCase(
+                        case_number=f"INC-{uuid.uuid4().hex[:8].upper()}",
+                        user_id=user_id,
+                        risk_score=float(risk_score),
+                        severity=sev_map.get(risk_band, "HIGH"),
+                        status=IncidentStatus.OPEN.value,
+                        assigned_to="SOC Analyst",
+                        summary=f"Auto-generated incident: {risk_band} anomaly detected for '{user_id}'. Signal A={signal_a:.4f}.",
+                    )
+                    self.db.add(inc)
+                    self.db.flush()
+                    alert.incident_id = inc.id
+                    logger.info("Auto-created incident %s for user %s (score=%.1f)", inc.case_number, user_id, risk_score)
+            except Exception as inc_err:
+                logger.warning("Auto-incident creation failed for %s: %s", user_id, inc_err)
 
         # ── Update master status ──────────────────────────────────────────
         succeeded = sum(1 for cl in channel_logs if cl.success)
@@ -219,9 +259,29 @@ class AlertDispatcher:
     # Private helpers
     # ─────────────────────────────────────────────────────────────────────────
 
-    def _build_message(self, user_id: str, signal_a: float, risk_band: str) -> str:
+    def _build_message(
+        self,
+        user_id: str,
+        signal_a: float,
+        risk_band: str,
+        event_type: str = "",
+        hostname: str = "",
+    ) -> str:
+        EVENT_LABELS = {
+            "usb_device":       "🔌 USB Device Alert",
+            "file_access":      "📁 File Access Alert",
+            "vpn_connection":   "🔐 Login / VPN Alert",
+            "code_commit":      "🦊 Code Repository Alert",
+            "email_activity":   "📧 Email Activity Alert",
+            "system_activity":  "💻 System Activity Alert",
+            "gdrive":           "☁️  Cloud Storage Alert",
+            "slack":            "💬 Collaboration Alert",
+            "jira":             "🎫 Project Activity Alert",
+        }
+        label = EVENT_LABELS.get(event_type, "⚠️  Anomaly Detected")
+        pc_info = f" on {hostname}" if hostname else ""
         return (
-            f"[BTI Alert] {risk_band} anomaly detected for user '{user_id}'. "
+            f"{label} — {risk_band} risk for user '{user_id}'{pc_info}. "
             f"Signal A = {signal_a:.4f}."
         )
 

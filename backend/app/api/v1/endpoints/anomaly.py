@@ -13,6 +13,8 @@ from app.core.database import get_db
 from app.models.risk import RiskScore
 from app.models.anomaly import AnomalyScore
 from app.models.feedback import AnalystFeedback
+from app.models.user import User
+from app.api.v1.endpoints.auth import get_current_user
 from app.services.risk_engine import sigmoid_transform, to_display_score, classify_band
 
 logger = logging.getLogger(__name__)
@@ -20,7 +22,7 @@ router = APIRouter(tags=["Anomaly Scoring — M3"])
 
 
 @router.get("/scores/{user_id}", status_code=200)
-def get_anomaly_score(user_id: str, db: Session = Depends(get_db)):
+def get_anomaly_score(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     try:
         r = db.query(AnomalyScore).filter(AnomalyScore.user_id == user_id).order_by(AnomalyScore.id.desc()).first()
         if r:
@@ -51,7 +53,7 @@ def get_anomaly_score(user_id: str, db: Session = Depends(get_db)):
 
 
 @router.get("/scores/{user_id}/timeline", status_code=200)
-def get_anomaly_timeline(user_id: str, db: Session = Depends(get_db)):
+def get_anomaly_timeline(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Return real anomaly score history from DB; fallback to synthetic curve if empty."""
     try:
         records = (
@@ -128,7 +130,7 @@ class PredictIn(BaseModel):
 
 
 @router.post("/predict", status_code=200)
-def predict_anomaly(body: PredictIn):
+def predict_anomaly(body: PredictIn, current_user: User = Depends(get_current_user)):
     """
     POST /anomaly/predict — on-demand ML inference.
     Runs Isolation Forest + LSTM without writing to DB.
@@ -159,7 +161,7 @@ class FeedbackIn(BaseModel):
 
 
 @router.get("/feedback/report", status_code=200)
-def get_feedback_report(db: Session = Depends(get_db)):
+def get_feedback_report(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Precision/recall summary from analyst feedback labels."""
     try:
         all_fb = db.query(AnalystFeedback).all()
@@ -180,14 +182,14 @@ def get_feedback_report(db: Session = Depends(get_db)):
 
 
 @router.post("/feedback", status_code=200)
-def record_feedback(data: FeedbackIn, db: Session = Depends(get_db)):
+def record_feedback(data: FeedbackIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     try:
         verdict = "false_positive" if data.is_false_positive else "true_positive"
         fb = AnalystFeedback(
             anomaly_score_id=data.score_id or 0,
             user_id=data.user_id,
             verdict=verdict,
-            analyst_id="system",
+            analyst_id=current_user.email,
             notes=data.analyst_note,
         )
         db.add(fb)

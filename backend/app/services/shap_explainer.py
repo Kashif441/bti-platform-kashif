@@ -122,6 +122,11 @@ def explain_isolation_forest(scaled_vector: np.ndarray, feature_names: List[str]
     if isinstance(shap_vals, list):
         shap_vals = shap_vals[0]
 
+    # Negate: IsolationForest decision_function is inverted (more negative = more anomalous)
+    # but our normalized score is inverted (higher = more risk), so flip SHAP direction
+    # to match: positive SHAP = feature increases risk
+    shap_vals = -shap_vals
+
     return {
         "model": "isolation_forest",
         "top_features": format_top5(names, shap_vals[0])

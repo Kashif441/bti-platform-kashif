@@ -1,10 +1,16 @@
+// Append Z so bare ISO strings (no tz offset) are parsed as UTC, then display in local time
+const toUtc = (iso) => (iso && !iso.endsWith('Z') && !iso.match(/[+-]\d{2}:\d{2}$/) ? iso + 'Z' : iso)
+
 export const formatDate = (iso) => {
   if (!iso) return '—'
-  return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  return new Date(toUtc(iso)).toLocaleString('en-US', {
+    month: 'short', day: 'numeric', year: 'numeric',
+    hour: '2-digit', minute: '2-digit',
+  })
 }
 export const formatDateOnly = (iso) => {
   if (!iso) return '—'
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  return new Date(toUtc(iso)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 export const formatBytes = (bytes) => {
   if (!bytes) return '0 B'

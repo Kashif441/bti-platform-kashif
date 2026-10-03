@@ -113,8 +113,7 @@ export default function Login() {
               {[
                 ['admin@bti.local', 'Admin'],
                 ['analyst@bti.local', 'Analyst'],
-                ['manager@bti.local', 'Manager'],
-                ['hod@bti.local', 'HOD'],
+                ['employee@bti.local', 'Employee'],
               ].map(([email, role]) => (
                 <button
                   key={email}

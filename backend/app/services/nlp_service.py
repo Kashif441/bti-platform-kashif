@@ -154,6 +154,7 @@ def _safe_rollback(db: Session):
         pass
 
 
+
 def execute_threat_hunt(db: Session, query: str, limit: int = 50) -> Dict[str, Any]:
     """
     Multi-source threat hunt:
@@ -162,6 +163,7 @@ def execute_threat_hunt(db: Session, query: str, limit: int = 50) -> Dict[str, A
       3. incidents table    (when query mentions incidents)
       4. risk_scores        (when query mentions risk bands or user scores)
       5. audit_log          (general fallback — always has data after pipeline runs)
+    Results are enriched with MITRE ATT&CK TTPs per user from event_explanations.
     """
     from app.services.risk_engine import sigmoid_transform, to_display_score
 
@@ -169,6 +171,7 @@ def execute_threat_hunt(db: Session, query: str, limit: int = 50) -> Dict[str, A
     criteria = parsed["extracted_entities"]
     timeline: List[Dict] = []
     q_lower  = query.lower()
+
 
     uid_val  = criteria.get("user_id")    # raw user id string or None
     band_val = criteria.get("risk_band")  # 'CRITICAL' / 'HIGH' / 'MEDIUM' / 'LOW' / None
@@ -436,6 +439,7 @@ def execute_threat_hunt(db: Session, query: str, limit: int = 50) -> Dict[str, A
     # Add matched free-text words to criteria so frontend can show them as tags
     if free_words:
         criteria["keywords"] = criteria.get("keywords", []) + free_words[:3]
+
 
     return {
         "query":                query,

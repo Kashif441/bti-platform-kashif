@@ -31,6 +31,131 @@ API_BASE = os.getenv("BTI_API_URL", "http://127.0.0.1:8000/api/v1")
 CURRENT_USER = os.getenv("EMPLOYEE_USER_ID", "abdul_moueed")
 HOSTNAME = platform.node() or socket.gethostname()
 
+# ── Real Windows Feature Collector ───────────────────────────────────────────
+
+_features_cache = None
+_features_cache_time = 0
+FEATURE_CACHE_TTL = 60  # seconds
+
+
+def collect_real_features() -> dict:
+    """
+    Read real Windows behavioral features from Event Logs via PowerShell.
+    Falls back to zeros if audit logging is not enabled or permissions denied.
+
+    To enable full logging (run cmd/PowerShell as Administrator once):
+      auditpol /set /subcategory:"Logon" /success:enable
+      auditpol /set /subcategory:"Logoff" /success:enable
+      auditpol /set /subcategory:"File System" /success:enable
+      auditpol /set /subcategory:"Process Creation" /success:enable
+    """
+    global _features_cache, _features_cache_time
+    now = time.time()
+    if _features_cache and (now - _features_cache_time) < FEATURE_CACHE_TTL:
+        return _features_cache.copy()
+
+    zero_features = {
+        "login_count": 0, "after_hours_logins": 0, "logoff_count": 0,
+        "file_ops_count": 0, "exe_file_count": 0, "http_count": 0,
+        "unique_urls": 0, "device_events": 0, "emails_sent": 0,
+        "emails_after_hours": 0, "avg_attachments": 0.0,
+        "session_ratio": 0.0, "after_hrs_ratio": 0.0
+    }
+
+    if sys.platform != "win32":
+        return zero_features
+
+    ps_script = r"""
+$user = $env:USERNAME
+$today = (Get-Date).Date
+$tomorrow = $today.AddDays(1)
+
+$secEvents = @()
+try {
+    $secEvents = Get-WinEvent -FilterHashtable @{
+        LogName='Security'; StartTime=$today; EndTime=$tomorrow
+    } -ErrorAction SilentlyContinue
+} catch {}
+
+$logons = @($secEvents | Where-Object {
+    $_.Id -eq 4624 -and $_.Properties[5].Value -like "*$user*"
+})
+$loginCount = $logons.Count
+
+$afterHrsLogins = @($logons | Where-Object {
+    $_.TimeCreated.Hour -lt 8 -or $_.TimeCreated.Hour -ge 18
+}).Count
+
+$logoffCount = @($secEvents | Where-Object {
+    $_.Id -eq 4634 -and $_.Properties[1].Value -like "*$user*"
+}).Count
+
+$fileOpsCount = @($secEvents | Where-Object { $_.Id -eq 4663 }).Count
+
+$exeFileCount = @($secEvents | Where-Object {
+    $_.Id -eq 4688 -and $_.Message -like '*.exe*'
+}).Count
+
+$deviceEvents = 0
+try {
+    $deviceEvents = @(Get-WinEvent -FilterHashtable @{
+        LogName='Microsoft-Windows-DriverFrameworks-UserMode/Operational'
+        StartTime=$today
+    } -ErrorAction SilentlyContinue).Count
+} catch {}
+
+$sessionRatio  = if ($loginCount -gt 0) { [math]::Round($logoffCount / [math]::Max($loginCount,1), 4) } else { 0 }
+$afterHrsRatio = if ($loginCount -gt 0) { [math]::Round($afterHrsLogins / [math]::Max($loginCount,1), 4) } else { 0 }
+
+Write-Output "$loginCount,$afterHrsLogins,$logoffCount,$fileOpsCount,$exeFileCount,$deviceEvents,$sessionRatio,$afterHrsRatio"
+"""
+    try:
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_script],
+            capture_output=True, text=True, timeout=15
+        )
+        parts = result.stdout.strip().split(",")
+        if len(parts) >= 8:
+            login_count        = int(parts[0]) if parts[0].strip().isdigit() else 0
+            after_hours_logins = int(parts[1]) if parts[1].strip().isdigit() else 0
+            logoff_count       = int(parts[2]) if parts[2].strip().isdigit() else 0
+            file_ops_count     = int(parts[3]) if parts[3].strip().isdigit() else 0
+            exe_file_count     = int(parts[4]) if parts[4].strip().isdigit() else 0
+            device_events      = int(parts[5]) if parts[5].strip().isdigit() else 0
+            session_ratio      = float(parts[6]) if parts[6].strip() else 0.0
+            after_hrs_ratio    = float(parts[7]) if parts[7].strip() else 0.0
+
+            features = {
+                "login_count": login_count,
+                "after_hours_logins": after_hours_logins,
+                "logoff_count": logoff_count,
+                "file_ops_count": file_ops_count,
+                "exe_file_count": exe_file_count,
+                "http_count": 0,       # requires proxy/browser connector
+                "unique_urls": 0,      # requires proxy/browser connector
+                "device_events": device_events,
+                "emails_sent": 0,      # requires M365/Gmail connector
+                "emails_after_hours": 0,
+                "avg_attachments": 0.0,
+                "session_ratio": session_ratio,
+                "after_hrs_ratio": after_hrs_ratio
+            }
+            print(f"  [REAL FEATURES] login={login_count} after_hrs={after_hours_logins} "
+                  f"logoff={logoff_count} file_ops={file_ops_count} "
+                  f"exe={exe_file_count} devices={device_events}")
+            _features_cache = features
+            _features_cache_time = now
+            return features.copy()
+    except Exception as e:
+        print(f"  [FEATURES] Could not read Event Log ({e}). Using zeros.")
+
+    return zero_features
+
+
+def is_after_hours() -> bool:
+    h = datetime.now().hour
+    return h < 8 or h >= 18
+
 def post_event(endpoint: str, payload: dict) -> dict:
     url = f"{API_BASE}{endpoint}"
     headers = {"Content-Type": "application/json", "X-User-Role": "admin"}
@@ -56,41 +181,55 @@ def post_event(endpoint: str, payload: dict) -> dict:
 def get_real_usb_drives():
     """Scans physical Windows drives to detect real removable USB storage."""
     usb_drives = []
+    drive_type_names = {1: "No Root", 2: "Removable/USB", 3: "Fixed", 4: "Network", 5: "CD-ROM", 6: "RAM Disk"}
     try:
         if sys.platform == "win32":
             import ctypes
             kernel32 = ctypes.windll.kernel32
             bitmask = kernel32.GetLogicalDrives()
-            for letter in 'DEFGHIJKLMNOPQRSTUVWXYZ':
+            print("  Drive scan results:")
+            for letter in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ':
                 if bitmask & 1:
                     drive_path = f"{letter}:\\"
                     drive_type = kernel32.GetDriveTypeW(drive_path)
-                    # 2 = DRIVE_REMOVABLE (USB flash drive)
+                    type_name = drive_type_names.get(drive_type, f"Unknown({drive_type})")
+                    print(f"    {drive_path}  →  {type_name}")
                     if drive_type == 2:
                         usb_drives.append(drive_path)
                 bitmask >>= 1
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"  Scan error: {e}")
     return usb_drives
 
 def send_real_logon():
     """Streams a live Windows Logon event from the active host."""
     print(f"\n🔐 Capturing live Windows Authentication context...")
+    features = collect_real_features()
     payload = {
+        "user_id": CURRENT_USER,
         "user_email": f"{CURRENT_USER.lower()}@campus.edu",
+        "event_type": "vpn_connection",
         "action": "login",
         "device_id": f"WIN-{HOSTNAME}",
         "timestamp": datetime.utcnow().isoformat() + "Z",
         "source_ip": "127.0.0.1",
+        "asset_tier": "TIER2",
+        "context_indicators": {
+            "is_after_hours_access": is_after_hours(),
+            "has_recent_data_exfil_alert": False,
+            "is_privileged_user": False,
+            "is_termination_period": False,
+            "has_policy_violation_flag": False
+        },
+        "features": features,
         "metadata": {
             "os": f"Windows {platform.version()}",
             "logon_type": "Interactive (Console)",
             "event_id": 4624
         }
     }
-    print(f"📡 Dispatching to: {API_BASE}/ingestion/logs/vpn")
-    print(json.dumps(payload, indent=2))
-    res = post_event("/ingestion/logs/vpn", payload)
+    print(f"📡 Dispatching to: {API_BASE}/ingestion/events")
+    res = post_event("/ingestion/events", payload)
     print(f"Server Response ({res.get('status_code')}): {res.get('data') or res.get('error')}")
 
 def send_real_usb_event():
@@ -104,11 +243,24 @@ def send_real_usb_event():
         print("ℹ️ No physical USB thumb drive currently inserted. Using hardware emulation.")
         drive_letter = "E:\\"
 
+    features = collect_real_features()
+    features["device_events"] = max(features["device_events"], 1)  # at least this event
+
     payload = {
         "user_id": CURRENT_USER,
-        "event_type": "device_insert",
-        "device_name": f"SanDisk Ultra USB 3.0 ({drive_letter})",
+        "event_type": "usb_device",
+        "action_type": "device_insert",
+        "device_name": f"USB Removable Drive ({drive_letter})",
         "timestamp": datetime.utcnow().isoformat() + "Z",
+        "asset_tier": "TIER1",
+        "context_indicators": {
+            "is_after_hours_access": is_after_hours(),
+            "has_recent_data_exfil_alert": True,
+            "is_privileged_user": False,
+            "is_termination_period": False,
+            "has_policy_violation_flag": False
+        },
+        "features": features,
         "detail": {
             "drive_letter": drive_letter,
             "vendor": "SanDisk",
@@ -116,41 +268,64 @@ def send_real_usb_event():
             "host_pc": HOSTNAME
         }
     }
-    print(f"📡 Dispatching USB event to: {API_BASE}/ingestion/logs/gdrive")
-    res = post_event("/ingestion/logs/gdrive", payload)
+    print(f"📡 Dispatching USB event to: {API_BASE}/ingestion/events")
+    res = post_event("/ingestion/events", payload)
     print(f"Server Response ({res.get('status_code')}): {res.get('data') or res.get('error')}")
 
 def send_high_risk_exfiltration():
     """Simulates a high-volume cloud exfiltration event designed to trigger ML detection."""
     print(f"\n🚨 Emulating High-Risk Cloud Data Exfiltration for {CURRENT_USER}...")
+    features = collect_real_features()
+    # Exfiltration event: override file ops to represent bulk download
+    features["file_ops_count"] = max(features["file_ops_count"], 185)
     payload = {
         "user_id": CURRENT_USER,
+        "event_type": "file_access",
         "action": "BULK_FILE_DOWNLOAD",
         "resource": "Tier-1 Examination Question Bank & Patient Health Records",
         "file_count": 185,
         "total_bytes": 458920000,
         "timestamp": datetime.utcnow().isoformat() + "Z",
         "destination": "personal_drive_sync",
-        "after_hours": True
+        "asset_tier": "TIER1",
+        "context_indicators": {
+            "is_after_hours_access": is_after_hours(),
+            "has_recent_data_exfil_alert": True,
+            "is_privileged_user": True,
+            "is_termination_period": True,
+            "has_policy_violation_flag": True
+        },
+        "features": features
     }
-    print(f"📡 Dispatching exfiltration burst to: {API_BASE}/ingestion/logs/gdrive")
-    res = post_event("/ingestion/logs/gdrive", payload)
+    print(f"📡 Dispatching exfiltration burst to: {API_BASE}/ingestion/events")
+    res = post_event("/ingestion/events", payload)
     print(f"Server Response ({res.get('status_code')}): {res.get('data') or res.get('error')}")
     print("\n👉 Check http://localhost:5173/alerts to verify live alert triggering!")
 
 def send_gitlab_repo_clone():
     """Emulates an unusual developer repository bulk-clone event."""
     print(f"\n🦊 Emulating Off-Hours GitLab Codebase Clone Burst for {CURRENT_USER}...")
+    features = collect_real_features()
     payload = {
         "user_id": CURRENT_USER,
+        "event_type": "code_commit",
         "project": "core-banking-gateway / payment-kernel",
         "action": "git_clone",
         "branches_cloned": ["main", "security-keys", "production-deploy"],
         "timestamp": datetime.utcnow().isoformat() + "Z",
-        "client_ip": "182.176.92.14"
+        "client_ip": "182.176.92.14",
+        "asset_tier": "TIER1",
+        "context_indicators": {
+            "is_after_hours_access": is_after_hours(),
+            "has_recent_data_exfil_alert": True,
+            "is_privileged_user": True,
+            "is_termination_period": False,
+            "has_policy_violation_flag": False
+        },
+        "features": features
     }
-    print(f"📡 Dispatching to: {API_BASE}/ingestion/logs/gitlab")
-    res = post_event("/ingestion/logs/gitlab", payload)
+    print(f"📡 Dispatching to: {API_BASE}/ingestion/events")
+    res = post_event("/ingestion/events", payload)
     print(f"Server Response ({res.get('status_code')}): {res.get('data') or res.get('error')}")
 
 def check_connectors_status():
@@ -215,5 +390,11 @@ if __name__ == "__main__":
         if not raw.endswith("/api/v1"):
             raw = f"{raw}/api/v1"
         API_BASE = raw
+
+    # If no user was passed, ask once and remember for the whole session
+    if not args.user:
+        typed = input(f"Enter username (press Enter to use '{CURRENT_USER}'): ").strip()
+        if typed:
+            CURRENT_USER = typed
 
     interactive_menu()

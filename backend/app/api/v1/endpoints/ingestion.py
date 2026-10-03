@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.rabbitmq import publish_event
 from app.models.event import NormalizedEvent
+from app.api.v1.endpoints.usb import notify_usb_event
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Ingestion — M1"])
@@ -52,16 +53,21 @@ def get_ingestion_status(db: Session = Depends(get_db)):
     except Exception:
         today_count, total = 0, 0
 
+    # Read real connector status from DB
+    connector_statuses = {"vpn": "offline", "gdrive": "offline", "gitlab": "offline", "jira": "offline", "slack": "offline"}
+    try:
+        from app.models.connector import ConnectorConfig
+        configs = db.query(ConnectorConfig).all()
+        for cfg in configs:
+            if cfg.connector_id in connector_statuses:
+                connector_statuses[cfg.connector_id] = "online" if cfg.status in ("connected", "configured") else "offline"
+    except Exception:
+        pass
+
     return {
         "status": "healthy",
         "pipeline": "running",
-        "connectors": {
-            "vpn":    "online",
-            "gdrive": "online",
-            "gitlab": "online",
-            "jira":   "online",
-            "slack":  "online",
-        },
+        "connectors": connector_statuses,
         "events_processed_today": int(today_count),
         "total_events": int(total),
         "queue_depth": 0,
@@ -69,17 +75,34 @@ def get_ingestion_status(db: Session = Depends(get_db)):
 
 
 @router.post("/events", status_code=202)
-def ingest_event(payload: dict, db: Session = Depends(get_db)):
+async def ingest_event(payload: dict, db: Session = Depends(get_db)):
     """Accept a raw event, persist + publish to ML pipeline queue."""
     user_id = str(payload.get("user_id", "UNKNOWN"))
+
+    # Merge detail + metadata into the detail JSONB column for later querying
+    detail_data = {}
+    if payload.get("detail"):
+        detail_data.update(payload["detail"])
+    if payload.get("metadata"):
+        detail_data.update(payload["metadata"])
+    if payload.get("device_name"):
+        detail_data["device_name"] = payload["device_name"]
+
+    # For email events, persist key features into detail so the UI can query them
+    features = payload.get("features", {})
+    if payload.get("event_type") == "email_activity":
+        detail_data["emails_sent"]        = features.get("emails_sent", 0)
+        detail_data["emails_after_hours"] = features.get("emails_after_hours", 0)
+        detail_data["avg_attachments"]    = features.get("avg_attachments", 0.0)
 
     event = NormalizedEvent(
         user_id=user_id,
         event_type=payload.get("event_type", "unknown"),
         action_type=payload.get("action_type"),
-        resource_accessed=payload.get("resource_accessed"),
+        resource_accessed=payload.get("resource") or payload.get("resource_accessed"),
         destination_ip=payload.get("ip_address"),
         bytes_transferred=int(payload.get("bytes_transferred", 0)),
+        detail=detail_data if detail_data else None,
     )
     db.add(event)
     db.commit()
@@ -93,6 +116,15 @@ def ingest_event(payload: dict, db: Session = Depends(get_db)):
         "asset_tier":         payload.get("asset_tier", "TIER2"),
         "sequence":           payload.get("sequence"),
     })
+
+    # Push instant SSE notification for USB events
+    if event.event_type in ("usb_device", "usb_file_copy"):
+        notify_usb_event(user_id, {
+            "event_type": event.event_type,
+            "action_type": event.action_type,
+            "detail": detail_data,
+            "timestamp": event.timestamp.isoformat() if event.timestamp else None,
+        })
 
     logger.info(f"Ingested event id={event.id} for user={user_id}")
     return {"status": "accepted", "event_id": event.id}

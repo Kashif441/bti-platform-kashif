@@ -56,7 +56,7 @@ class XGBoostService:
                     "login_count", "after_hours_logins", "logoff_count", "file_ops_count",
                     "exe_file_count", "http_count", "unique_urls", "device_events",
                     "emails_sent", "emails_after_hours", "avg_attachments",
-                    "session_ratio", "after_hrs_ratio"
+                    "session_ratio", "after_hrs_ratio",
                 ]
 
             self.is_loaded = True

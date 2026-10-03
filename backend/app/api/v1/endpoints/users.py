@@ -8,6 +8,7 @@ from passlib.context import CryptContext
 from app.core.database import get_db
 from app.models.user import User, UserRole
 from app.models.audit import AuditLog
+from app.api.v1.endpoints.auth import get_current_user
 
 router = APIRouter(tags=["Users"])
 
@@ -45,12 +46,21 @@ class SuspendResponse(BaseModel):
 
 
 @router.get("/", response_model=List[UserOut])
-def list_users(db: Session = Depends(get_db)):
+def list_users(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     return db.query(User).order_by(User.created_at.desc()).all()
 
 
 @router.post("/", response_model=UserOut, status_code=201)
-def create_user(req: UserCreate, db: Session = Depends(get_db)):
+def create_user(
+    req: UserCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if current_user.role.value not in ("admin",):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
     existing = db.query(User).filter(User.email == req.email).first()
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
@@ -74,8 +84,11 @@ def create_user(req: UserCreate, db: Session = Depends(get_db)):
 def suspend_user(
     user_id: int,
     req: SuspendRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
+    if current_user.role.value not in ("admin", "hod", "manager"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions to suspend users")
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(
@@ -87,7 +100,7 @@ def suspend_user(
     user.suspended_at = datetime.utcnow()
 
     audit_entry = AuditLog(
-        actor=str(user_id),
+        actor=str(current_user.id),
         action="USER_SUSPENDED",
         entity_type="USER",
         entity_id=str(user_id),
@@ -108,8 +121,11 @@ def suspend_user(
 def reinstate_user(
     user_id: int,
     req: SuspendRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
+    if current_user.role.value not in ("admin", "hod", "manager"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions to reinstate users")
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(
@@ -121,7 +137,7 @@ def reinstate_user(
     user.suspended_at = None
 
     audit_entry = AuditLog(
-        actor=str(user_id),
+        actor=str(current_user.id),
         action="USER_REINSTATED",
         entity_type="USER",
         entity_id=str(user_id),

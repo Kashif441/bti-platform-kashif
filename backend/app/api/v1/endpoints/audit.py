@@ -13,6 +13,8 @@ import io
 
 from app.core.database import get_db
 from app.models.audit import AuditLog
+from app.models.user import User
+from app.api.v1.endpoints.auth import get_current_user
 
 logger = logging.getLogger("bti.audit")
 router = APIRouter(tags=["Audit — M7"])
@@ -54,6 +56,7 @@ def get_audit_trail(
     entity_type: Optional[str] = None,
     limit: int = 100,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     try:
         q = db.query(AuditLog)
@@ -89,7 +92,7 @@ def write_audit_log(payload: dict, db: Session = Depends(get_db)):
 
 
 @router.get("/export", status_code=200)
-def export_audit(format: str = "csv", db: Session = Depends(get_db)):
+def export_audit(format: str = "csv", db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     rows = db.query(AuditLog).order_by(AuditLog.id.desc()).limit(500).all()
     dicts = [_row_to_dict(r) for r in rows]
 
@@ -156,7 +159,7 @@ def _export_pdf(records: list) -> StreamingResponse:
 
 
 @router.get("/{record_id}", status_code=200)
-def get_audit_record(record_id: int, db: Session = Depends(get_db)):
+def get_audit_record(record_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Fetch a single audit log record by ID."""
     r = db.query(AuditLog).filter(AuditLog.id == record_id).first()
     if not r:

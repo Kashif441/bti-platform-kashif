@@ -11,6 +11,8 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.models.explain import EventExplanation
 from app.models.risk import RiskScore
+from app.models.user import User
+from app.api.v1.endpoints.auth import get_current_user
 from app.services.risk_engine import sigmoid_transform, to_display_score
 
 logger = logging.getLogger(__name__)
@@ -86,7 +88,7 @@ class ExplainEventIn(BaseModel):
 
 
 @router.post("/event", status_code=200)
-def explain_event(body: ExplainEventIn, db: Session = Depends(get_db)):
+def explain_event(body: ExplainEventIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Trigger SHAP explanation for a feature vector. Persists result if risk_score_id provided."""
     try:
         from app.services.shap_explainer import explain_isolation_forest, FEATURE_NAMES
@@ -133,7 +135,7 @@ def explain_event(body: ExplainEventIn, db: Session = Depends(get_db)):
 
 
 @router.get("/{risk_score_id}/mitre", status_code=200)
-def get_mitre_for_risk_score(risk_score_id: int, db: Session = Depends(get_db)):
+def get_mitre_for_risk_score(risk_score_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Return MITRE ATT&CK TTP mapping for a specific risk_score_id."""
     try:
         record = db.query(EventExplanation).filter(
@@ -156,7 +158,7 @@ def get_mitre_for_risk_score(risk_score_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/user/{user_id}", status_code=200)
-def get_user_explanation(user_id: str, db: Session = Depends(get_db)):
+def get_user_explanation(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     try:
         record = (
             db.query(EventExplanation)
@@ -187,7 +189,7 @@ def get_user_explanation(user_id: str, db: Session = Depends(get_db)):
 
 
 @router.get("/{risk_score_id}", status_code=200)
-def get_explanation_by_id(risk_score_id: int, db: Session = Depends(get_db)):
+def get_explanation_by_id(risk_score_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     try:
         record = db.query(EventExplanation).filter(EventExplanation.risk_score_id == risk_score_id).first()
         if record:

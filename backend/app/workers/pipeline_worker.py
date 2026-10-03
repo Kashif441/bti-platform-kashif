@@ -119,6 +119,10 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
     try:
         user_id = str(event_data.get("user_id", "ANONYMOUS"))
         features = event_data.get("features", {})
+        event_type = str(event_data.get("event_type", ""))
+        hostname = str(event_data.get("metadata", {}).get("host", "") or
+                       event_data.get("detail", {}).get("host_pc", "") or
+                       event_data.get("device_id", ""))
 
         # Step 1: Asset Tier -> Signal D
         tier = get_asset_tier(event_data)
@@ -225,9 +229,11 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
             from app.services.alert_dispatcher import AlertDispatcher
             dispatcher = AlertDispatcher(db)
             dispatcher.dispatch(
-                user_id=user_id, 
+                user_id=user_id,
                 signal_a=signal_a,
-                risk_score=float(display_score)
+                risk_score=float(display_score),
+                event_type=event_type,
+                hostname=hostname,
             )
         except Exception as alert_err:
             logger.warning(f"Alert dispatch failed: {alert_err}")
@@ -305,6 +311,16 @@ def start_consumer(
         heartbeat=600,
         blocked_connection_timeout=300
     )
+
+    # Initialize SHAP explainers once at worker startup
+    try:
+        from app.services.isolation_forest_service import IsolationForestService
+        from app.services.shap_explainer import init_shap_explainers
+        if_svc = IsolationForestService.get_instance()
+        init_shap_explainers(if_svc.model)
+        logger.info("✅ SHAP TreeExplainer initialized in pipeline worker.")
+    except Exception as shap_err:
+        logger.warning(f"⚠️ SHAP init warning in worker: {shap_err}")
 
     try:
         connection = pika.BlockingConnection(parameters)

@@ -17,13 +17,13 @@ const STATUS_META = {
   rejected: { color: '#dc2626', bg: '#fef2f2', border: '#fecaca', icon: XCircle,     label: 'Rejected' },
 }
 
-function DownloadLinkButton({ requestId, userId }) {
+function DownloadLinkButton({ requestId }) {
   const [loading, setLoading] = useState(false)
   const [url, setUrl] = useState(null)
 
   const fetch = () => {
     setLoading(true)
-    api.get(`/storage/recovery/${requestId}/download-link?user_id=${encodeURIComponent(userId)}`)
+    api.get(`/storage/recovery/${requestId}/download-link`)
       .then(r => setUrl(r.data.download_url))
       .catch(() => alert('Could not generate download link.'))
       .finally(() => setLoading(false))
@@ -67,7 +67,6 @@ function RequestModal({ file, onClose, onSuccess }) {
   const [reason, setReason] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState(null)
-  const user = getUser()
 
   const submit = async () => {
     if (!reason.trim()) { setError('Please explain why you need this file.'); return }
@@ -75,7 +74,6 @@ function RequestModal({ file, onClose, onSuccess }) {
     setError(null)
     try {
       await api.post('/storage/recovery/request', {
-        user_id:   user?.username || user?.email || 'employee',
         file_name: file.key.split('/').pop(),
         s3_key:    file.key,
         reason:    reason.trim(),
@@ -154,16 +152,14 @@ function ReviewModal({ request, onClose, onDone }) {
   const [acting, setActing]   = useState(null)
   const [error, setError]     = useState(null)
   const [downloadUrl, setUrl] = useState(null)
-  const user = getUser()
 
   const act = async (action) => {
     setActing(action)
     setError(null)
     try {
       const res = await api.post(`/storage/recovery/${request.id}/${action}`, {
-        reviewed_by: user?.username || user?.email || 'admin',
         note: note.trim(),
-      }, { headers: { 'X-User-Role': user?.role || 'admin' } })
+      })
       if (action === 'approve' && res.data.download_url) {
         setUrl(res.data.download_url)
       } else {
@@ -277,28 +273,22 @@ export default function Storage() {
   const [statusFilter, setStatusFilter] = useState('pending')
 
   const fetchVault = () =>
-    api.get('/storage/browse', { headers: { 'X-User-Role': userRole } })
+    api.get('/storage/browse')
       .then(r => setFiles(r.data.files || [])).catch(() => setFiles([]))
 
-  const fetchMyFiles = () => {
-    const uid = user?.username || user?.email || ''
-    if (!uid) return Promise.resolve()
-    return api.get(`/storage/my-files?user_id=${encodeURIComponent(uid)}`)
+  const fetchMyFiles = () =>
+    api.get('/storage/my-files')
       .then(r => setMyFiles(Array.isArray(r.data) ? r.data : [])).catch(() => setMyFiles([]))
-  }
 
   const fetchRequests = () => {
     if (!isManager) return Promise.resolve()
-    return api.get(`/storage/recovery/requests?status=${statusFilter}`, { headers: { 'X-User-Role': userRole } })
+    return api.get(`/storage/recovery/requests?status=${statusFilter}`)
       .then(r => setRequests(Array.isArray(r.data) ? r.data : [])).catch(() => setRequests([]))
   }
 
-  const fetchMine = () => {
-    const uid = user?.username || user?.email || ''
-    if (!uid) return Promise.resolve()
-    return api.get(`/storage/recovery/my-requests?user_id=${uid}`)
+  const fetchMine = () =>
+    api.get('/storage/recovery/my-requests')
       .then(r => setMine(Array.isArray(r.data) ? r.data : [])).catch(() => setMine([]))
-  }
 
   useEffect(() => {
     setLoading(true)
@@ -323,7 +313,7 @@ export default function Storage() {
   }
 
   const download = (key) =>
-    api.get(`/storage/download/${encodeURIComponent(key)}`, { headers: { 'X-User-Role': userRole } })
+    api.get(`/storage/download/${encodeURIComponent(key)}`)
       .then(r => window.open(r.data.download_url)).catch(() => {})
 
   const pendingCount = requests.filter(r => r.status === 'pending').length
@@ -534,7 +524,7 @@ export default function Storage() {
             <div style={{ padding: '48px', textAlign: 'center' }}>
               <HardDrive size={28} style={{ color: '#e0e7ff', margin: '0 auto 12px' }} />
               <p style={{ fontSize: 13, fontWeight: 600, color: '#888' }}>No recovery requests yet</p>
-              <p style={{ fontSize: 12, color: '#bbb' }}>Browse Vault Files and click "Request Recovery" on any file.</p>
+              <p style={{ fontSize: 12, color: '#bbb' }}>Go to "My Backed-Up Files" and click "Request Recovery" on any file.</p>
             </div>
           ) : (
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -558,7 +548,7 @@ export default function Storage() {
                     </td>
                     <td style={{ padding: '12px 16px' }}>
                       {r.status === 'approved' ? (
-                        <DownloadLinkButton requestId={r.id} userId={user?.username || user?.email || ''} />
+                        <DownloadLinkButton requestId={r.id} />
                       ) : (
                         <span style={{ fontSize: 11, color: '#ddd' }}>—</span>
                       )}

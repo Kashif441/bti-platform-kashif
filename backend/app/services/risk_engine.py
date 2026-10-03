@@ -120,17 +120,17 @@ def fuse_signals(
 # M4.2 — Sigmoid Transform & Display Score
 # ─────────────────────────────────────────────────────────────────────────────
 
-def sigmoid_transform(raw_score_r: float, scale: float = 10.0, shift: float = 0.5) -> float:
+def sigmoid_transform(raw_score_r: float, scale: float = 6.0, shift: float = 0.35) -> float:
     """
     M4.2 Probabilistic Risk Interpretation:
     Maps raw score R in [0, 1] to calibrated probability P in (0, 1).
     Formula:
         P = 1 / (1 + exp(-scale * (R - shift)))
 
-    Properties:
-        R = 0.50  -> P = 0.50
-        R = 0.863 -> P ≈ 0.974
-        R = 1.00  -> P ≈ 0.993
+    Properties (scale=6, shift=0.35):
+        R = 0.35  -> P = 0.50  (MEDIUM threshold)
+        R = 0.50  -> P ≈ 0.69  (HIGH)
+        R = 0.65  -> P ≈ 0.83  (CRITICAL)
     """
     z = -scale * (raw_score_r - shift)
     if z > 700:

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Search, ThumbsUp, ThumbsDown, Users, ChevronRight } from 'lucide-react'
+import { Search, ThumbsUp, ThumbsDown, Users, ChevronRight, Wifi, WifiOff, Globe, Clock, Shield, Mail } from 'lucide-react'
 
 const BAND_META = {
   CRITICAL: { bg: '#fef2f2', border: '#fecaca', accent: '#dc2626', badge: '#fee2e2', emoji: '🚨' },
@@ -9,14 +9,12 @@ const BAND_META = {
   LOW:      { bg: '#f0fdf4', border: '#bbf7d0', accent: '#16a34a', badge: '#dcfce7', emoji: '✅' },
 }
 
-function AISummary({ explain, user }) {
+function AISummary({ explain, score, band: bandProp }) {
   const raw  = explain?.executive_summary || ''
-  const band = (explain?.risk_band || user?.risk_band || 'HIGH').toUpperCase()
+  const band = (bandProp || 'HIGH').toUpperCase()
   const m    = BAND_META[band] || BAND_META.HIGH
-  const displayScore = explain?.display_score || user?.display_score || 0
 
   // Parse structured format
-  const scoreMatch  = raw.match(/THREAT SCORE:\s*(\d+)\/100/)
   const indicators  = [...raw.matchAll(/\d+\.\s*([^\n]+)/g)].map(x => x[1].trim())
   const actionMatch = raw.match(/RECOMMENDED ACTION:\s*(.+)/)
 
@@ -28,9 +26,7 @@ function AISummary({ explain, user }) {
     !l.match(/^RECOMMENDED ACTION:/) &&
     !l.match(/^\d+\./)
   )
-
-  const score   = scoreMatch?.[1] ?? displayScore
-  const context = contextLine?.trim() || (raw && !scoreMatch ? raw : null)
+  const context = contextLine?.trim() || (raw || null)
   const action  = actionMatch?.[1]?.trim()
 
   const isStructured = indicators.length > 0
@@ -107,6 +103,8 @@ function AISummary({ explain, user }) {
     </div>
   )
 }
+const utcDate = (iso) => iso ? new Date((!iso.endsWith('Z') && !iso.match(/[+-]\d{2}:\d{2}$/) ? iso + 'Z' : iso)) : null
+
 import AppLayout from '../components/layout/AppLayout'
 import RiskGauge from '../components/charts/RiskGauge'
 import AnomalyChart from '../components/charts/AnomalyChart'
@@ -116,6 +114,209 @@ import { RiskBadge } from '../components/ui/Badge'
 import api from '../api/client'
 import { scoreColor } from '../utils/format'
 import { getUser } from '../utils/auth'
+
+function VpnProfilePanel({ userId }) {
+  const [events, setEvents]   = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    if (!userId) return
+    api.get(`/connectors/vpn/activity/${userId}`)
+      .then(r => setEvents(r.data || []))
+      .catch(() => setEvents([]))
+      .finally(() => setLoading(false))
+  }, [userId])
+
+  const connects    = events.filter(e => e.action === 'CONNECT')
+  const disconnects = events.filter(e => e.action === 'DISCONNECT')
+  const afterHours  = connects.filter(e => {
+    if (!e.timestamp) return false
+    const h = utcDate(e.timestamp)?.getHours() ?? -1
+    return h < 8 || h >= 18
+  })
+  const externalIPs = [...new Set(connects.filter(e => e.external).map(e => e.client_ip))]
+
+  if (loading) return (
+    <div className="card p-5">
+      <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-4">VPN Activity</h3>
+      <p className="text-sm text-text-muted text-center py-4">Loading...</p>
+    </div>
+  )
+
+  return (
+    <div className="card p-5">
+      <div className="flex items-center gap-2 mb-4">
+        <Shield size={14} className="text-accent-blue" />
+        <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">VPN Activity</h3>
+        <span className="ml-auto text-xs text-text-muted">{events.length} events recorded</span>
+      </div>
+
+      {events.length === 0 ? (
+        <p className="text-sm text-text-muted text-center py-6">No VPN activity recorded for this user.</p>
+      ) : (
+        <>
+          {/* Summary stats */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+            {[
+              { label: 'Sessions',      value: connects.length,    color: '#16a34a' },
+              { label: 'Disconnects',   value: disconnects.length, color: '#6b7280' },
+              { label: 'After Hours',   value: afterHours.length,  color: afterHours.length > 0 ? '#ea580c' : '#6b7280' },
+              { label: 'External IPs',  value: externalIPs.length, color: externalIPs.length > 0 ? '#dc2626' : '#6b7280' },
+            ].map(s => (
+              <div key={s.label} style={{ background: '#fafafa', border: '1px solid #ebebeb', borderRadius: 10, padding: '10px 14px' }}>
+                <p style={{ fontSize: 10, fontWeight: 700, color: '#aaa', textTransform: 'uppercase', marginBottom: 4 }}>{s.label}</p>
+                <p style={{ fontSize: 22, fontWeight: 800, color: s.color }}>{s.value}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* External IPs warning */}
+          {externalIPs.length > 0 && (
+            <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 10, padding: '10px 14px', marginBottom: 12, display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+              <Globe size={14} style={{ color: '#dc2626', flexShrink: 0, marginTop: 1 }} />
+              <div>
+                <p style={{ fontSize: 12, fontWeight: 700, color: '#dc2626', marginBottom: 4 }}>External IP logins detected</p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {externalIPs.map(ip => (
+                    <code key={ip} style={{ fontSize: 11, background: '#fee2e2', color: '#991b1b', padding: '2px 8px', borderRadius: 6 }}>{ip}</code>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Event timeline */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {events.slice(0, 10).map(ev => {
+              const isConnect = ev.action === 'CONNECT'
+              const ts = utcDate(ev.timestamp)
+              const h = ts ? ts.getHours() : -1
+              const isAfterHours = h < 8 || h >= 18
+              return (
+                <div key={ev.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fafafa', border: '1px solid #ebebeb', borderRadius: 9, padding: '8px 12px' }}>
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: isConnect ? '#16a34a' : '#ef4444', flexShrink: 0 }} />
+                  <span style={{ fontSize: 11, fontWeight: 700, color: isConnect ? '#16a34a' : '#ef4444', width: 84, flexShrink: 0 }}>
+                    {isConnect ? 'Connected' : 'Disconnected'}
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, flex: 1, minWidth: 0 }}>
+                    {isConnect ? <Wifi size={11} style={{ color: '#4f46e5', flexShrink: 0 }} /> : <WifiOff size={11} style={{ color: '#9ca3af', flexShrink: 0 }} />}
+                    <span style={{ fontSize: 11, color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ev.gateway || 'VPN'}</span>
+                  </div>
+                  {ev.client_ip && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                      <Globe size={10} style={{ color: ev.external ? '#dc2626' : '#9ca3af' }} />
+                      <code style={{ fontSize: 10, color: ev.external ? '#dc2626' : '#6b7280' }}>{ev.client_ip}</code>
+                      {ev.external && <span style={{ fontSize: 9, fontWeight: 700, color: '#dc2626', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 4, padding: '1px 5px' }}>EXT</span>}
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                    <Clock size={10} style={{ color: '#9ca3af' }} />
+                    <span style={{ fontSize: 10, color: isAfterHours ? '#ea580c' : '#9ca3af', fontWeight: isAfterHours ? 700 : 400 }}>
+                      {ts ? ts.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
+                      {isAfterHours && isConnect && ' ⚠️'}
+                    </span>
+                  </div>
+                </div>
+              )
+            })}
+            {events.length > 10 && (
+              <p style={{ fontSize: 11, color: '#9ca3af', textAlign: 'center' }}>+{events.length - 10} more events</p>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function EmailProfilePanel({ userId }) {
+  const [events, setEvents]   = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    if (!userId) return
+    api.get(`/connectors/gmail/activity/${userId}`)
+      .then(r => setEvents((r.data || []).filter(e => e.emails_sent > 0)))
+      .catch(() => setEvents([]))
+      .finally(() => setLoading(false))
+  }, [userId])
+
+  const totalSent      = events.reduce((s, e) => s + (e.emails_sent || 0), 0)
+  const totalAfterHrs  = events.reduce((s, e) => s + (e.emails_after_hours || 0), 0)
+  const avgAttachments = events.length > 0
+    ? (events.reduce((s, e) => s + (e.avg_attachments || 0), 0) / events.length).toFixed(1)
+    : 0
+
+  if (loading) return (
+    <div className="card p-5">
+      <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-4">Email Activity</h3>
+      <p className="text-sm text-text-muted text-center py-4">Loading...</p>
+    </div>
+  )
+
+  return (
+    <div className="card p-5">
+      <div className="flex items-center gap-2 mb-4">
+        <Mail size={14} className="text-accent-blue" />
+        <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">Email Activity</h3>
+        <span className="ml-auto text-xs text-text-muted">{events.length} snapshots</span>
+      </div>
+
+      {events.length === 0 ? (
+        <p className="text-sm text-text-muted text-center py-6">No email activity recorded yet. Enable Gmail API to start collecting.</p>
+      ) : (
+        <>
+          {/* Summary stats */}
+          <div className="grid grid-cols-3 gap-3 mb-4">
+            {[
+              { label: 'Emails Sent',    value: totalSent,      color: '#4f46e5' },
+              { label: 'After Hours',    value: totalAfterHrs,  color: totalAfterHrs > 0 ? '#ea580c' : '#6b7280' },
+              { label: 'Avg Attachments',value: avgAttachments, color: parseFloat(avgAttachments) > 2 ? '#dc2626' : '#6b7280' },
+            ].map(s => (
+              <div key={s.label} style={{ background: '#fafafa', border: '1px solid #ebebeb', borderRadius: 10, padding: '10px 14px' }}>
+                <p style={{ fontSize: 10, fontWeight: 700, color: '#aaa', textTransform: 'uppercase', marginBottom: 4 }}>{s.label}</p>
+                <p style={{ fontSize: 22, fontWeight: 800, color: s.color }}>{s.value}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* After-hours warning */}
+          {totalAfterHrs > 0 && (
+            <div style={{ background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 10, padding: '10px 14px', marginBottom: 12, display: 'flex', gap: 10, alignItems: 'center' }}>
+              <Clock size={14} style={{ color: '#ea580c', flexShrink: 0 }} />
+              <p style={{ fontSize: 12, fontWeight: 600, color: '#ea580c' }}>
+                {totalAfterHrs} emails sent outside business hours (before 8am or after 6pm)
+              </p>
+            </div>
+          )}
+
+          {/* Event timeline */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {events.slice(0, 8).map(ev => {
+              const ts = utcDate(ev.timestamp)
+              return (
+                <div key={ev.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fafafa', border: '1px solid #ebebeb', borderRadius: 9, padding: '8px 12px' }}>
+                  <Mail size={12} style={{ color: '#4f46e5', flexShrink: 0 }} />
+                  <span style={{ fontSize: 11, fontWeight: 700, color: '#374151', flex: 1 }}>
+                    {ev.emails_sent} sent
+                    {ev.emails_after_hours > 0 && <span style={{ color: '#ea580c', marginLeft: 8 }}>⚠️ {ev.emails_after_hours} after hours</span>}
+                    {ev.avg_attachments > 0 && <span style={{ color: '#6b7280', marginLeft: 8, fontWeight: 400 }}>{ev.avg_attachments} avg attachments</span>}
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                    <Clock size={10} style={{ color: '#9ca3af' }} />
+                    <span style={{ fontSize: 10, color: '#9ca3af' }}>
+                      {ts ? ts.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
+                    </span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
 
 export default function UserProfile() {
   const { userId } = useParams()
@@ -135,7 +336,7 @@ export default function UserProfile() {
   const [timeline, setTimeline] = useState([])
   const [baseline, setBaseline] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [feedback, setFeedback] = useState({ verdict: '', note: '', sending: false })
+  const [feedback, setFeedback] = useState({ verdict: '', note: '', sending: false, saved: false, error: false })
 
   const loadUser = (uid) => {
     if (!uid) return
@@ -168,14 +369,14 @@ export default function UserProfile() {
   }, [userId])
 
   const submitFeedback = (verdict) => {
-    setFeedback(f => ({ ...f, sending: true }))
+    setFeedback(f => ({ ...f, sending: true, saved: false, error: false }))
     api.post('/anomaly/feedback', {
       user_id: userId,
       score_id: user?.id || null,
       is_false_positive: verdict === 'false_positive',
       analyst_note: feedback.note,
-    }).then(() => setFeedback({ verdict, note: '', sending: false }))
-      .catch(() => setFeedback(f => ({ ...f, sending: false })))
+    }).then(() => setFeedback({ verdict, note: '', sending: false, saved: true, error: false }))
+      .catch(() => setFeedback(f => ({ ...f, sending: false, saved: false, error: true })))
   }
 
   const baselineData = baseline ? Object.entries(baseline.baseline_dimensions || {}).map(([k, v]) => ({
@@ -183,6 +384,10 @@ export default function UserProfile() {
     baseline: v.mean || 0,
     current: v.current || 0,
   })) : []
+
+  const sidebarUser = allUsers.find(u => u.user_id === userId) || null
+  const activeScore = user?.display_score ?? sidebarUser?.display_score ?? explain?.display_score ?? 0
+  const activeBand  = user?.risk_band || sidebarUser?.risk_band || explain?.risk_band || 'LOW'
 
   const filteredUsers = search.trim()
     ? allUsers.filter(u => u.user_id?.toLowerCase().includes(search.toLowerCase()))
@@ -206,7 +411,7 @@ export default function UserProfile() {
           </div>
 
           {/* User list */}
-          <div className="card flex-1 overflow-y-auto" style={{ maxHeight: 'calc(100vh - 200px)' }}>
+          <div className="card flex-1 overflow-y-auto min-h-0">
             <div className="px-4 py-2.5 border-b border-border flex items-center gap-2">
               <Users size={12} className="text-text-muted" />
               <span className="text-[10px] font-semibold text-text-muted uppercase tracking-wider">
@@ -274,12 +479,12 @@ export default function UserProfile() {
               {/* Top row */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="card p-5 flex flex-col items-center justify-center gap-2">
-                  <RiskGauge score={user?.display_score || explain?.display_score || 0} band={user?.risk_band || explain?.risk_band || 'LOW'} />
+                  <RiskGauge score={activeScore} band={activeBand} />
                   <p className="text-sm font-semibold text-text-primary">{userId}</p>
-                  <RiskBadge band={user?.risk_band || explain?.risk_band} />
+                  <RiskBadge band={activeBand} />
                 </div>
                 <div className="md:col-span-3 card p-5">
-                  <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-4">Anomaly Timeline</h3>
+                  <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-4">Anomaly Signal Timeline <span className="normal-case font-normal text-text-muted">(fused ML detector output, 0–100%)</span></h3>
                   <AnomalyChart data={timeline} />
                 </div>
               </div>
@@ -287,13 +492,13 @@ export default function UserProfile() {
               {/* XAI Full Section */}
               <div className="card p-5">
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">XAI Explainability — Why this score?</h3>
+                  <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">XAI Explainability: Why this score?</h3>
                   {explain?.risk_band && <span className="badge badge-high text-[10px]">SHAP Attribution</span>}
                 </div>
 
                 {/* Executive Summary */}
                 {(explain?.executive_summary || explain || user) && (
-                  <AISummary explain={explain} user={user} />
+                  <AISummary explain={explain} score={activeScore} band={activeBand} />
                 )}
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -344,8 +549,12 @@ export default function UserProfile() {
                 <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-4">Behavioral Baseline (14-Day)</h3>
                 {baselineData.some(d => d.current > 0)
                   ? <BaselineChart data={baselineData} />
-                  : <p className="text-text-muted text-sm text-center py-8">No session data yet — baseline will populate after events are ingested</p>}
+                  : <p className="text-text-muted text-sm text-center py-8">No session data yet. Baseline will populate after events are ingested.</p>}
               </div>
+
+              {/* VPN Activity */}
+              <VpnProfilePanel userId={userId} />
+              <EmailProfilePanel userId={userId} />
 
               {/* Analyst Feedback */}
               <div className="card p-5">
@@ -359,7 +568,8 @@ export default function UserProfile() {
                   </button>
                   <input className="input flex-1" placeholder="Optional notes..." value={feedback.note} onChange={e => setFeedback(f => ({ ...f, note: e.target.value }))} />
                 </div>
-                {feedback.verdict && <p className="text-xs text-text-muted mt-2">Last verdict: <span className="text-text-primary">{feedback.verdict}</span></p>}
+                {feedback.saved && <p className="text-xs text-green-500 mt-2">Saved. Verdict: <span className="font-medium">{feedback.verdict.replace('_', ' ')}</span></p>}
+                {feedback.error && <p className="text-xs text-red-500 mt-2">Failed to save. Please try again.</p>}
               </div>
             </div>
           )}

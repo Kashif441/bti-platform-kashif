@@ -132,13 +132,16 @@ if os.path.exists(path):
         "login_count", "after_hours_logins", "logoff_count", "file_ops_count",
         "exe_file_count", "http_count", "unique_urls", "device_events",
         "emails_sent", "emails_after_hours", "avg_attachments",
-        "session_ratio", "after_hrs_ratio"
+        "session_ratio", "after_hrs_ratio",
+        # VPN features — zero-filled for CERT rows; real values come from live agent
+        "external_ip_login", "foreign_location", "vpn_after_hours",
     ]
 
     daily = daily.fillna(0)
 
     for col in FEATURE_COLUMNS:
-        if col in daily.columns and col not in ("session_ratio", "after_hrs_ratio"):
+        if col in daily.columns and col not in ("session_ratio", "after_hrs_ratio",
+                                                  "external_ip_login", "foreign_location", "vpn_after_hours"):
             cap = daily[col].quantile(0.995)
             if cap > 0:
                 daily[col] = daily[col].clip(upper=cap)
@@ -148,6 +151,13 @@ if os.path.exists(path):
                                 daily.get("logoff_count", pd.Series(0, index=daily.index)) + 1e-9)
     daily["after_hrs_ratio"] = daily.get("after_hours_logins", pd.Series(0, index=daily.index)) / \
                                (daily.get("login_count", pd.Series(0, index=daily.index)) + 1e-9)
+
+    # VPN features: zero for all CERT rows (no VPN data in CERT v4.2)
+    # The model learns these are 0 for normal behaviour;
+    # live VPN events set them to 1 → pushes score upward.
+    daily["external_ip_login"] = 0
+    daily["foreign_location"]  = 0
+    daily["vpn_after_hours"]   = 0
 
     for col in FEATURE_COLUMNS:
         if col not in daily.columns:
@@ -162,8 +172,14 @@ else:
         "login_count", "after_hours_logins", "logoff_count", "file_ops_count",
         "exe_file_count", "http_count", "unique_urls", "device_events",
         "emails_sent", "emails_after_hours", "avg_attachments",
-        "session_ratio", "after_hrs_ratio"
+        "session_ratio", "after_hrs_ratio",
+        # VPN features
+        "external_ip_login", "foreign_location", "vpn_after_hours",
     ]
+    # Ensure VPN columns exist if loading from old cache
+    for _vpn_col in ("external_ip_login", "foreign_location", "vpn_after_hours"):
+        if _vpn_col not in daily.columns:
+            daily[_vpn_col] = 0
 
 print(f"\nFeature matrix: {daily.shape[0]:,} rows × {len(FEATURE_COLUMNS)} features")
 print(f"Unique users: {daily['user'].nunique():,}")
@@ -257,6 +273,11 @@ print("Top features:\n", fi.head(10))
 OUT = "/kaggle/working"
 joblib.dump(model,  os.path.join(OUT, "xgb_model.pkl"))
 joblib.dump(scaler, os.path.join(OUT, "xgb_scaler.pkl"))
+
+# feature_columns.json — drop directly into ml_artifacts/ (replaces old one)
+with open(os.path.join(OUT, "feature_columns.json"), "w") as f:
+    json.dump(FEATURE_COLUMNS, f, indent=2)
+
 with open(os.path.join(OUT, "xgb_config.json"), "w") as f:
     json.dump({
         "xgb_auroc": round(auroc, 6),
@@ -264,10 +285,15 @@ with open(os.path.join(OUT, "xgb_config.json"), "w") as f:
         "feature_columns": FEATURE_COLUMNS,
         "n_features": len(FEATURE_COLUMNS),
         "scale_pos_weight": round(spw, 2),
-        "version": "xgb_v1"
+        "version": "xgb_v2_vpn"
     }, f, indent=2)
 
 print(f"\n✅ Saved to {OUT}:")
-print("   xgb_model.pkl  ← copy to bti-platform/backend/app/ml_artifacts/")
-print("   xgb_scaler.pkl ← copy to bti-platform/backend/app/ml_artifacts/")
+print("   xgb_model.pkl       ← copy to bti-platform/backend/app/ml_artifacts/")
+print("   xgb_scaler.pkl      ← copy to bti-platform/backend/app/ml_artifacts/")
+print("   feature_columns.json← copy to bti-platform/backend/app/ml_artifacts/")
 print("   xgb_config.json")
+print(f"\nNew feature set ({len(FEATURE_COLUMNS)} features):")
+for i, f in enumerate(FEATURE_COLUMNS, 1):
+    marker = " ← NEW (VPN)" if f in ("external_ip_login","foreign_location","vpn_after_hours") else ""
+    print(f"  {i:2}. {f}{marker}")

@@ -85,15 +85,15 @@ export default function AnomalyChart({ data = [] }) {
       {/* Summary pills */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
         <div style={{ fontSize: 11, color: '#555', background: '#f8f8f8', border: '1px solid #ebebeb', borderRadius: 8, padding: '4px 10px' }}>
-          <span style={{ color: '#aaa' }}>Current </span>
+          <span style={{ color: '#aaa' }}>Current Anomaly Signal </span>
           <span style={{ fontWeight: 700, color: C.signal, fontFamily: 'monospace' }}>{((latest?.signal_a || 0) * 100).toFixed(1)}%</span>
         </div>
         <div style={{ fontSize: 11, color: '#555', background: '#f8f8f8', border: '1px solid #ebebeb', borderRadius: 8, padding: '4px 10px' }}>
-          <span style={{ color: '#aaa' }}>Peak </span>
+          <span style={{ color: '#aaa' }}>Peak Anomaly Signal </span>
           <span style={{ fontWeight: 700, color: '#dc2626', fontFamily: 'monospace' }}>{(peak * 100).toFixed(1)}%</span>
         </div>
         <div style={{ fontSize: 11, color: '#555', background: '#f8f8f8', border: '1px solid #ebebeb', borderRadius: 8, padding: '4px 10px' }}>
-          <span style={{ color: '#aaa' }}>Points </span>
+          <span style={{ color: '#aaa' }}>Data Points </span>
           <span style={{ fontWeight: 700, color: '#111' }}>{data.length}</span>
         </div>
         <div style={{ fontSize: 11, background: peak >= 0.75 ? '#fef2f2' : '#f0fdf4', border: `1px solid ${peak >= 0.75 ? '#fecaca' : '#bbf7d0'}`, borderRadius: 8, padding: '4px 10px' }}>

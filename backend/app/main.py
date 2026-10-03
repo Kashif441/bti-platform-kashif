@@ -69,21 +69,40 @@ def _seed_default_users():
         logger.warning(f"⚠️ User seeding skipped: {e}")
 
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Starting BTI Platform...")
 
-    # --- 0. Startup: Seed default users ---
+    # --- 0. Startup: Ensure connector_configs table exists ---
+    try:
+        from app.core.database import engine
+        from app.models.connector import ConnectorConfig
+        ConnectorConfig.__table__.create(engine, checkfirst=True)
+    except Exception as e:
+        logger.warning(f"⚠️ ConnectorConfig table creation skipped: {e}")
+
+    # --- 0b. Startup: Seed default users ---
     _seed_default_users()
 
     # --- 1. Startup: Initialize ML Services ---
     try:
-        app.state.if_service   = IsolationForestService.get_instance()
-        app.state.xgb_service  = XGBoostService.get_instance()
-        app.state.lstm_service = LSTMService.get_instance()
-        logger.info("✅ ML Services initialized successfully in app.state.")
+        app.state.if_service = IsolationForestService.get_instance()
+        logger.info("✅ IsolationForest service loaded.")
     except Exception as e:
-        logger.warning(f"⚠️ ML Services startup warning (check artifacts directory): {e}")
+        logger.warning(f"⚠️ IsolationForest load warning: {e}")
+
+    try:
+        app.state.xgb_service = XGBoostService.get_instance()
+        logger.info("✅ XGBoost service loaded.")
+    except Exception as e:
+        logger.warning(f"⚠️ XGBoost load warning: {e}")
+
+    try:
+        app.state.lstm_service = LSTMService.get_instance()
+        logger.info("✅ LSTM service loaded.")
+    except Exception as e:
+        logger.warning(f"⚠️ LSTM load warning: {e}")
 
     # --- 1b. Startup: Initialize SHAP Explainers ---
     try:

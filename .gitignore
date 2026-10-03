@@ -258,3 +258,9 @@ ml/notebooks/.ipynb_checkpoints/
 # OS
 .DS_Store
 Thumbs.db
+
+# OAuth credentials/tokens — never commit
+backend/scripts/gdrive_credentials.json
+backend/scripts/gdrive_token.json
+backend/scripts/gmail_credentials.json
+backend/scripts/gmail_token.json

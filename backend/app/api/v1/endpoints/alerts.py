@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models.alert import Alert, AlertStatus
+from app.models.user import User
+from app.api.v1.endpoints.auth import get_current_user
 
 logger = logging.getLogger("bti.alerts")
 router = APIRouter(tags=["Alerts — M6"])
@@ -18,17 +20,21 @@ router = APIRouter(tags=["Alerts — M6"])
 def list_alerts(
     user_id: Optional[str] = None,
     risk_band: Optional[str] = None,
+    include_acknowledged: bool = False,
     limit: int = 100,
     offset: int = 0,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     try:
         q = db.query(Alert)
+        if not include_acknowledged:
+            q = q.filter(Alert.resolved_at == None)  # noqa: E711
         if user_id and user_id.strip():
             q = q.filter(Alert.user_id.ilike(f"%{user_id.strip()}%"))
         if risk_band and risk_band.strip() and risk_band.upper() != "ALL":
             q = q.filter(Alert.risk_band.ilike(risk_band.strip()))
-        
+
         rows = q.order_by(Alert.id.desc()).offset(offset).limit(limit).all()
         results = []
         for r in rows:
@@ -63,7 +69,7 @@ def list_alerts(
         raise HTTPException(status_code=500, detail=f"Database error querying alerts: {str(e)}")
 
 @router.get("/{alert_id}", status_code=200)
-def get_alert(alert_id: int, db: Session = Depends(get_db)):
+def get_alert(alert_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     r = db.query(Alert).filter(Alert.id == alert_id).first()
     if not r:
         raise HTTPException(status_code=404, detail=f"Alert #{alert_id} not found in database.")
@@ -90,7 +96,7 @@ def get_alert(alert_id: int, db: Session = Depends(get_db)):
     }
 
 @router.post("/dispatch", status_code=202)
-def dispatch_alert(payload: dict, db: Session = Depends(get_db)):
+def dispatch_alert(payload: dict, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Explicitly dispatch an alert through all channels (email + Slack) for a given user/risk score."""
     try:
         from app.services.alert_dispatcher import AlertDispatcher
@@ -106,7 +112,7 @@ def dispatch_alert(payload: dict, db: Session = Depends(get_db)):
 
 
 @router.post("/escalate", status_code=202)
-def escalate_alert(payload: dict, db: Session = Depends(get_db)):
+def escalate_alert(payload: dict, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Manually escalate an alert to CRITICAL severity and open/update an incident."""
     try:
         alert_id = payload.get("alert_id")
@@ -138,11 +144,11 @@ def escalate_alert(payload: dict, db: Session = Depends(get_db)):
 
 
 @router.put("/{alert_id}/acknowledge", status_code=200)
-def acknowledge_alert(alert_id: int, db: Session = Depends(get_db)):
+def acknowledge_alert(alert_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     r = db.query(Alert).filter(Alert.id == alert_id).first()
     if not r:
         raise HTTPException(status_code=404, detail="Alert not found")
-    r.status = AlertStatus.sent if hasattr(AlertStatus, "sent") else "acknowledged"
+    r.status = AlertStatus.acknowledged
     r.resolved_at = datetime.utcnow()
     db.commit()
     return {"status": "success", "message": f"Alert {alert_id} acknowledged and committed to PostgreSQL."}

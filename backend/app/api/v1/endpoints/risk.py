@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.models.risk import RiskScore
 from app.models.audit import AuditLog
+from app.models.user import User
+from app.api.v1.endpoints.auth import get_current_user
 from app.services.risk_engine import (
     compute_context_score,
     fuse_signals,
@@ -36,13 +38,15 @@ class WeightsIn(BaseModel):
 
 
 @router.get("/weights", status_code=status.HTTP_200_OK)
-def get_weights():
+def get_weights(current_user: User = Depends(get_current_user)):
     return get_current_weights()
 
 
 @router.put("/weights", status_code=status.HTTP_200_OK)
-def update_weights(body: WeightsIn):
+def update_weights(body: WeightsIn, current_user: User = Depends(get_current_user)):
     """Admin endpoint — tune α, β, γ, δ. Values must sum to 1.0 (±0.01 tolerance)."""
+    if current_user.role.value not in ("admin",):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required to tune weights")
     total = body.alpha + body.beta + body.gamma + body.delta
     if abs(total - 1.0) > 0.01:
         raise HTTPException(
@@ -64,7 +68,7 @@ class ComputeIn(BaseModel):
 
 
 @router.post("/compute", status_code=200)
-def compute_risk(body: ComputeIn):
+def compute_risk(body: ComputeIn, current_user: User = Depends(get_current_user)):
     """
     POST /risk/compute — on-demand full pipeline: ML → baseline → fusion → persist (optional).
     Returns complete signal breakdown and display score.
@@ -85,7 +89,7 @@ def compute_risk(body: ComputeIn):
 
 
 @router.get("/scores/top", status_code=status.HTTP_200_OK)
-def get_top_risk_scores(limit: int = 50, db: Session = Depends(get_db)):
+def get_top_risk_scores(limit: int = 50, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """GET /api/v1/risk/scores/top — returns distinct top at-risk users from real database."""
     try:
         records = (
@@ -117,7 +121,7 @@ def get_top_risk_scores(limit: int = 50, db: Session = Depends(get_db)):
         return []
 
 @router.get("/scores/{user_id}/latest", status_code=status.HTTP_200_OK)
-def get_user_latest_risk(user_id: str, db: Session = Depends(get_db)):
+def get_user_latest_risk(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """GET /api/v1/risk/scores/{user_id}/latest — returns latest risk assessment for user."""
     try:
         record = (
@@ -130,6 +134,7 @@ def get_user_latest_risk(user_id: str, db: Session = Depends(get_db)):
             prob_p = sigmoid_transform(record.raw_score_r) if hasattr(record, "raw_score_r") and record.raw_score_r is not None else 0.75
             display_score = to_display_score(prob_p)
             return {
+                "id": record.id,
                 "user_id": record.user_id,
                 "signal_a": getattr(record, "signal_a", 0.8),
                 "signal_b": getattr(record, "signal_b", 0.7),
@@ -163,7 +168,7 @@ def get_user_latest_risk(user_id: str, db: Session = Depends(get_db)):
     }
 
 @router.get("/scores/{user_id}/trend", status_code=status.HTTP_200_OK)
-def get_user_risk_trend(user_id: str, days: int = 7, db: Session = Depends(get_db)):
+def get_user_risk_trend(user_id: str, days: int = 7, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """GET /api/v1/risk/scores/{user_id}/trend — time-series chronological array."""
     try:
         records = (
@@ -207,6 +212,6 @@ def get_user_risk_trend(user_id: str, days: int = 7, db: Session = Depends(get_d
     }
 
 @router.get("/scores/{user_id}", status_code=status.HTTP_200_OK)
-def get_risk_scores(user_id: str, limit: int = 50, db: Session = Depends(get_db)):
+def get_risk_scores(user_id: str, limit: int = 50, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     records = db.query(RiskScore).filter(RiskScore.user_id == user_id).order_by(RiskScore.id.desc()).limit(limit).all()
     return records

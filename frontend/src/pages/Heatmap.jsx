@@ -190,7 +190,7 @@ export default function Heatmap() {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <div>
               <h3 style={{ fontSize: 14, fontWeight: 700, color: '#111', marginBottom: 4 }}>
-                {selected.department} — 7-Day Risk Trend
+                {selected.department}: 7-Day Risk Trend
               </h3>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <RiskPill band={selected.risk_band || getBand(selected.avg_risk_score ?? 0)} />

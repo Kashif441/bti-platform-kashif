@@ -18,6 +18,8 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.rabbitmq import publish_event
+from app.models.user import User
+from app.api.v1.endpoints.auth import get_current_user
 
 # Read credentials from app.core.config.settings with fallback to environment
 try:
@@ -76,24 +78,16 @@ def ensure_bucket_exists(s3_client, bucket_name: str = S3_BUCKET):
             logger.warning(f"Could not initialize MinIO bucket '{bucket_name}': {e}")
 
 
-def require_role(allowed_roles: List[str]):
-    """
-    RBAC dependency checking caller's role.
-    Accepts role from 'X-User-Role' header or 'role' query parameter, defaulting to 'hod'.
-    Raises HTTP 403 Forbidden if the role is not permitted.
-    """
-    def role_checker(
-        role: Optional[str] = Query(None, description="User role override for RBAC verification"),
-        x_user_role: Optional[str] = Header(None, alias="X-User-Role")
-    ):
-        active_role = role or x_user_role or "hod"
-        if active_role not in allowed_roles:
+def require_jwt_role(allowed_roles: List[str]):
+    """RBAC dependency using verified JWT identity. Raises 403 if role not in allowed_roles."""
+    def checker(current_user: User = Depends(get_current_user)):
+        if current_user.role.value not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Access denied. Requires one of roles: {allowed_roles} (provided: '{active_role}')"
+                detail=f"Access denied. Requires one of roles: {allowed_roles}"
             )
-        return active_role
-    return role_checker
+        return current_user
+    return checker
 
 
 @router.post("/backup", status_code=status.HTTP_201_CREATED)
@@ -191,7 +185,7 @@ async def upload_backup(
 @router.get("/browse")
 def browse_backups(
     prefix: Optional[str] = Query(None, description="Optional folder prefix to filter objects"),
-    role: str = Depends(require_role(["admin", "team_lead", "manager", "hod"]))
+    current_user: User = Depends(require_jwt_role(["admin", "team_lead", "manager", "hod"]))
 ):
     """
     GET /api/v1/storage/browse
@@ -221,7 +215,7 @@ def browse_backups(
             "bucket": S3_BUCKET,
             "total_files": len(items),
             "files": items,
-            "authorized_role": role
+            "authorized_role": current_user.role.value
         }
     except Exception as e:
         logger.error(f"S3 browse failed: {e}")
@@ -232,7 +226,7 @@ def browse_backups(
 
 
 @router.get("/audit-log", status_code=200)
-def get_storage_audit_log(limit: int = 100, db: Session = Depends(get_db)):
+def get_storage_audit_log(limit: int = 100, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """M9: Insert-only storage event log — immutable evidence chain from StorageBackupEntry."""
     try:
         from app.models.storage import StorageBackupEntry
@@ -286,17 +280,22 @@ def get_storage_audit_log(limit: int = 100, db: Session = Depends(get_db)):
 
 @router.get("/my-files")
 def my_files(
-    user_id: str = Query(..., description="Email/username of the requesting user"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
     """
-    GET /api/v1/storage/my-files?user_id=employee@bti.local
-    Returns backup entries for the given user from the DB (no RBAC — user sees only their own files).
+    GET /api/v1/storage/my-files
+    Returns backup entries for the authenticated user. Matches by email or numeric user ID
+    to handle both browser logins (email) and Electron agent uploads (may use numeric ID).
     """
     from app.models.storage import StorageBackupEntry
+    from sqlalchemy import or_
     entries = (
         db.query(StorageBackupEntry)
-        .filter(StorageBackupEntry.user_id == user_id)
+        .filter(or_(
+            StorageBackupEntry.user_id == current_user.email,
+            StorageBackupEntry.user_id == str(current_user.id),
+        ))
         .order_by(StorageBackupEntry.created_at.desc())
         .all()
     )
@@ -316,7 +315,7 @@ def my_files(
 @router.get("/download/{file_path:path}")
 def download_backup(
     file_path: str,
-    role: str = Depends(require_role(["admin", "team_lead", "manager", "hod"]))
+    current_user: User = Depends(require_jwt_role(["admin", "team_lead", "manager", "hod"]))
 ):
     """
     GET /api/v1/storage/download/{file_path}
@@ -336,7 +335,7 @@ def download_backup(
             "s3_key": file_path,
             "download_url": presigned_url,
             "expires_in_seconds": 3600,
-            "authorized_role": role
+            "authorized_role": current_user.role.value
         }
     except Exception as e:
         logger.error(f"Failed to generate presigned download URL for {file_path}: {e}")
@@ -351,23 +350,24 @@ def download_backup(
 @router.post("/recovery/request", status_code=status.HTTP_201_CREATED)
 def submit_recovery_request(
     payload: dict,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
     """
     POST /api/v1/storage/recovery/request
     Employee submits a recovery request for a backed-up file.
-    Body: { user_id, file_name, s3_key, reason }
+    Body: { file_name, s3_key, reason }
     """
     from app.models.storage import RecoveryRequest
     from app.models.audit import AuditLog
 
-    user_id   = str(payload.get("user_id", "")).strip()
+    user_id   = current_user.email
     file_name = str(payload.get("file_name", "")).strip()
     s3_key    = str(payload.get("s3_key", "")).strip()
     reason    = str(payload.get("reason", "File lost or destroyed")).strip()
 
-    if not user_id or not s3_key:
-        raise HTTPException(status_code=400, detail="user_id and s3_key are required.")
+    if not s3_key:
+        raise HTTPException(status_code=400, detail="s3_key is required.")
 
     req = RecoveryRequest(
         user_id=user_id,
@@ -405,7 +405,7 @@ def submit_recovery_request(
 def list_recovery_requests(
     status_filter: Optional[str] = Query(None, alias="status"),
     db: Session = Depends(get_db),
-    role: str = Depends(require_role(["admin", "manager", "hod", "team_lead"]))
+    current_user: User = Depends(require_jwt_role(["admin", "manager", "hod", "team_lead"]))
 ):
     """
     GET /api/v1/storage/recovery/requests
@@ -440,18 +440,18 @@ def list_recovery_requests(
 
 @router.get("/recovery/my-requests")
 def my_recovery_requests(
-    user_id: str = Query(...),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
     """
-    GET /api/v1/storage/recovery/my-requests?user_id=ahmed
+    GET /api/v1/storage/recovery/my-requests
     Employee sees their own recovery requests and their status.
     """
     from app.models.storage import RecoveryRequest
 
     rows = (
         db.query(RecoveryRequest)
-        .filter(RecoveryRequest.user_id == user_id)
+        .filter(RecoveryRequest.user_id == current_user.email)
         .order_by(RecoveryRequest.created_at.desc())
         .all()
     )
@@ -475,7 +475,7 @@ def approve_recovery_request(
     request_id: int,
     payload: dict,
     db: Session = Depends(get_db),
-    role: str = Depends(require_role(["admin", "manager", "hod", "team_lead"]))
+    current_user: User = Depends(require_jwt_role(["admin", "manager", "hod", "team_lead"]))
 ):
     """
     POST /api/v1/storage/recovery/{request_id}/approve
@@ -492,7 +492,7 @@ def approve_recovery_request(
     if req.status != RecoveryStatus.pending:
         raise HTTPException(status_code=400, detail=f"Request is already {req.status.value}.")
 
-    reviewed_by = str(payload.get("reviewed_by", role))
+    reviewed_by = str(payload.get("reviewed_by", current_user.email))
     note        = str(payload.get("note", ""))
 
     req.status      = RecoveryStatus.approved
@@ -541,7 +541,7 @@ def reject_recovery_request(
     request_id: int,
     payload: dict,
     db: Session = Depends(get_db),
-    role: str = Depends(require_role(["admin", "manager", "hod", "team_lead"]))
+    current_user: User = Depends(require_jwt_role(["admin", "manager", "hod", "team_lead"]))
 ):
     """
     POST /api/v1/storage/recovery/{request_id}/reject
@@ -557,7 +557,7 @@ def reject_recovery_request(
     if req.status != RecoveryStatus.pending:
         raise HTTPException(status_code=400, detail=f"Request is already {req.status.value}.")
 
-    reviewed_by = str(payload.get("reviewed_by", role))
+    reviewed_by = str(payload.get("reviewed_by", current_user.email))
     note        = str(payload.get("note", ""))
 
     req.status      = RecoveryStatus.rejected
@@ -586,11 +586,11 @@ def reject_recovery_request(
 @router.get("/recovery/{request_id}/download-link")
 def recovery_download_link(
     request_id: int,
-    user_id: str = Query(..., description="Must match the request owner"),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
     """
-    GET /api/v1/storage/recovery/{request_id}/download-link?user_id=employee@bti.local
+    GET /api/v1/storage/recovery/{request_id}/download-link
     Generates a fresh presigned download URL for an approved recovery request.
     Only the original requester can fetch it.
     """
@@ -599,7 +599,7 @@ def recovery_download_link(
     req = db.query(RecoveryRequest).filter(RecoveryRequest.id == request_id).first()
     if not req:
         raise HTTPException(status_code=404, detail="Recovery request not found.")
-    if req.user_id != user_id:
+    if req.user_id != current_user.email:
         raise HTTPException(status_code=403, detail="Access denied.")
     if req.status != RecoveryStatus.approved:
         raise HTTPException(status_code=400, detail="Request is not approved yet.")

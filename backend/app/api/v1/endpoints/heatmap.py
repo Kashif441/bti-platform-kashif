@@ -15,6 +15,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy import text
 
 from app.core.database import get_db
+from app.models.user import User
+from app.api.v1.endpoints.auth import get_current_user
 from app.services.risk_engine import sigmoid_transform, to_display_score
 
 logger = logging.getLogger("bti.heatmap")
@@ -25,18 +27,39 @@ router = APIRouter(tags=["Heatmap — M8"])
 # These are the employee IDs stored in risk_scores.user_id (not platform login users).
 EMPLOYEE_DEPT_MAP: Dict[str, str] = {
     # Engineering
-    "kashif":       "Engineering",
-    "moueed_test":  "Engineering",
-    "1":            "Engineering",
+    "kashif":           "Engineering",
+    "moueed_test":      "Engineering",
+    "1":                "Engineering",
+    "alice_chen":       "Engineering",
+    "bob_patel":        "Engineering",
+    "frank_liu":        "Engineering",
+    "karen_fox":        "Engineering",
+    "nathan_grey":      "Engineering",
+    # Finance
+    "david_kim":        "Finance",
+    "henry_bell":       "Finance",
+    "leo_mason":        "Finance",
+    "olivia_stone":     "Finance",
     # Finance & Research
-    "MOUEED":       "Finance & Research",
-    "zara_ali":     "Finance & Research",
+    "MOUEED":           "Finance & Research",
+    "zara_ali":         "Finance & Research",
+    # HR
+    "carol_james":      "HR",
+    "mia_torres":       "HR",
+    # Marketing
+    "emily_ross":       "Marketing",
+    "james_wu":         "Marketing",
+    # Operations
+    "grace_omar":       "Operations",
+    "irene_khan":       "Operations",
     # IT Operations
-    "admin":        "IT Operations",
-    "it_admin":     "IT Operations",
+    "admin":            "IT Operations",
+    "it_admin":         "IT Operations",
+    "teamlead":         "IT Operations",
     # Executive & Admin
-    "ceo":          "Executive & Admin",
-    "cfo":          "Executive & Admin",
+    "ceo":              "Executive & Admin",
+    "cfo":              "Executive & Admin",
+    "admin_test":       "Executive & Admin",
 }
 
 TREND_LABELS = ["Day -6", "Day -5", "Day -4", "Day -3", "Day -2", "Yesterday", "Today"]
@@ -65,16 +88,20 @@ def _resolve_dept(user_id: str, dept_from_db: str | None) -> str:
 
 
 @router.get("/departments", status_code=200)
-def get_department_risk(db: Session = Depends(get_db)):
+def get_department_risk(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     try:
         sql = text("""
             SELECT
                 r.user_id,
-                COALESCE(d.name, NULL)               AS dept_db,
+                COALESCE(d.name, NULL) AS dept_db,
                 r.raw_score_r,
                 r.id
             FROM risk_scores r
-            LEFT JOIN users u       ON (CAST(u.id AS VARCHAR) = r.user_id OR u.email = r.user_id)
+            LEFT JOIN users u ON (
+                CAST(u.id AS VARCHAR) = r.user_id
+                OR u.email = r.user_id
+                OR REPLACE(SPLIT_PART(u.email, '@', 1), '.', '_') = r.user_id
+            )
             LEFT JOIN departments d ON d.id = u.department_id
             ORDER BY r.computed_at DESC
         """)
@@ -124,7 +151,7 @@ def get_department_risk(db: Session = Depends(get_db)):
 
 
 @router.get("/departments/{department}/trend", status_code=200)
-def get_department_trend(department: str, db: Session = Depends(get_db)):
+def get_department_trend(department: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     try:
         now = datetime.now(timezone.utc)
         result = []
@@ -138,7 +165,11 @@ def get_department_trend(department: str, db: Session = Depends(get_db)):
             sql = text("""
                 SELECT r.user_id, r.raw_score_r
                 FROM risk_scores r
-                LEFT JOIN users u       ON (CAST(u.id AS VARCHAR) = r.user_id OR u.email = r.user_id)
+                LEFT JOIN users u ON (
+                    CAST(u.id AS VARCHAR) = r.user_id
+                    OR u.email = r.user_id
+                    OR REPLACE(SPLIT_PART(u.email, '@', 1), '.', '_') = r.user_id
+                )
                 LEFT JOIN departments d ON d.id = u.department_id
                 WHERE r.computed_at >= :start AND r.computed_at < :end
             """)

@@ -8,6 +8,8 @@ import AppLayout from '../components/layout/AppLayout'
 import api from '../api/client'
 import { formatDate } from '../utils/format'
 
+const utcDate = (iso) => iso ? new Date((!iso.endsWith('Z') && !iso.match(/[+-]\d{2}:\d{2}$/) ? iso + 'Z' : iso)) : null
+
 const SUGGESTIONS = [
   'Show all pipeline events today',
   'Show critical risk users',
@@ -64,14 +66,29 @@ function CriteriaTag({ label, value }) {
 }
 
 const BAND_COLORS_DOT = {
-  CRITICAL: '#dc2626',
-  HIGH:     '#ea580c',
-  MEDIUM:   '#ca8a04',
-  LOW:      '#16a34a',
-  AUDIT:    '#6366f1',
-  RISK_SCORE: '#0891b2',
-  ALERT:    '#e11d48',
-  INCIDENT: '#7c3aed',
+  // Risk bands
+  CRITICAL:        '#dc2626',
+  HIGH:            '#ea580c',
+  MEDIUM:          '#ca8a04',
+  LOW:             '#16a34a',
+  // Sources / internal
+  AUDIT:           '#6366f1',
+  RISK_SCORE:      '#0891b2',
+  ALERT:           '#e11d48',
+  INCIDENT:        '#7c3aed',
+  // Event types — each gets a distinct color
+  FILE_ACCESS:     '#3b82f6',
+  FILE_COPY:       '#0ea5e9',
+  USER_LOGON:      '#10b981',
+  USER_LOGOFF:     '#6b7280',
+  HTTP_ACTIVITY:   '#8b5cf6',
+  EMAIL_ACTIVITY:  '#f59e0b',
+  VPN_CONNECTION:  '#06b6d4',
+  SYSTEM_ACTIVITY: '#64748b',
+  USB_DEVICE:      '#ef4444',
+  NETWORK:         '#0891b2',
+  PRINT:           '#d97706',
+  CLOUD_UPLOAD:    '#7c3aed',
 }
 
 const CustomDot = (props) => {
@@ -110,7 +127,7 @@ function VisualCanvas({ timeline }) {
     return timeline
       .filter(r => r.timestamp)
       .map((r, i) => {
-        const ts = new Date(r.timestamp)
+        const ts = utcDate(r.timestamp)
         const band = (r.risk_band || r.event_type || 'AUDIT').toUpperCase()
         return {
           x: ts.getTime(),
@@ -162,7 +179,7 @@ function VisualCanvas({ timeline }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
         <BarChart2 size={14} style={{ color: '#4f46e5' }} />
         <span style={{ fontSize: 12, fontWeight: 700, color: '#111' }}>Investigation Canvas</span>
-        <span style={{ fontSize: 11, color: '#bbb' }}>— events plotted over time by risk score</span>
+        <span style={{ fontSize: 11, color: '#bbb' }}>events plotted over time by risk score</span>
       </div>
 
       <ResponsiveContainer width="100%" height={220}>
@@ -201,11 +218,17 @@ function VisualCanvas({ timeline }) {
         </ScatterChart>
       </ResponsiveContainer>
 
-      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 6, paddingLeft: 4 }}>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 8, paddingLeft: 4, paddingTop: 8, borderTop: '1px solid #f3f3f3' }}>
         {legendItems.map(item => (
           <div key={item.value} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <div style={{ width: 8, height: 8, borderRadius: '50%', background: item.color }} />
-            <span style={{ fontSize: 10, color: '#888', fontWeight: 600 }}>{item.value}</span>
+            <div style={{
+              width: 10, height: 10, borderRadius: '50%',
+              background: item.color,
+              border: `1.5px solid ${item.color}99`,
+              boxShadow: `0 0 4px ${item.color}55`,
+              flexShrink: 0,
+            }} />
+            <span style={{ fontSize: 10, color: '#555', fontWeight: 600 }}>{item.value.replace(/_/g, ' ')}</span>
           </div>
         ))}
       </div>
@@ -453,7 +476,7 @@ export default function Hunt() {
               {criteria.risk_band   && <CriteriaTag label="band"     value={criteria.risk_band} />}
               {keywords.map(k => <CriteriaTag key={k} label="keyword" value={k} />)}
               {!criteria.user_id && !criteria.time_filter && !criteria.hour_filter && keywords.length === 0 && (
-                <span style={{ fontSize: 11, color: '#bbb', fontStyle: 'italic' }}>No specific criteria detected — showing all records</span>
+                <span style={{ fontSize: 11, color: '#bbb', fontStyle: 'italic' }}>No specific criteria detected, showing all records</span>
               )}
             </div>
 

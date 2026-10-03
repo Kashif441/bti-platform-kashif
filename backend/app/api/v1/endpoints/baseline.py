@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models.baseline import UserBaseline
+from app.models.user import User
+from app.api.v1.endpoints.auth import get_current_user
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Baseline — M2"])
@@ -27,7 +29,7 @@ class DeviationIn(BaseModel):
 
 
 @router.get("/status", status_code=200)
-def get_baseline_status(db: Session = Depends(get_db)):
+def get_baseline_status(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """List all users and whether they are in cold-start state (< 3 days of data)."""
     try:
         records = db.query(UserBaseline).order_by(UserBaseline.user_id).all()
@@ -46,7 +48,7 @@ def get_baseline_status(db: Session = Depends(get_db)):
 
 
 @router.post("/{user_id}/deviation", status_code=200)
-def compute_deviation(user_id: str, body: DeviationIn, db: Session = Depends(get_db)):
+def compute_deviation(user_id: str, body: DeviationIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """On-demand Signal B computation: returns baseline deviation score for given feature values."""
     try:
         from app.workers.pipeline_worker import calculate_baseline_deviation
@@ -63,7 +65,7 @@ def compute_deviation(user_id: str, body: DeviationIn, db: Session = Depends(get
 
 
 @router.get("/{user_id}/deviation", status_code=200)
-def get_deviation_summary(user_id: str, db: Session = Depends(get_db)):
+def get_deviation_summary(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Returns the stored baseline record summary with deviation dimensions."""
     try:
         record = db.query(UserBaseline).filter(UserBaseline.user_id == user_id).first()
@@ -81,7 +83,7 @@ def get_deviation_summary(user_id: str, db: Session = Depends(get_db)):
 
 
 @router.get("/{user_id}", status_code=200)
-def get_baseline(user_id: str, db: Session = Depends(get_db)):
+def get_baseline(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Returns learned baseline for a user, or cold-start defaults if not yet profiled."""
     try:
         record = db.query(UserBaseline).filter(UserBaseline.user_id == user_id).first()
@@ -105,7 +107,7 @@ def get_baseline(user_id: str, db: Session = Depends(get_db)):
 
 
 @router.post("/{user_id}/reset", status_code=200)
-def reset_baseline(user_id: str, db: Session = Depends(get_db)):
+def reset_baseline(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     try:
         record = db.query(UserBaseline).filter(UserBaseline.user_id == user_id).first()
         if record:

@@ -3,8 +3,9 @@ from app.api.v1.endpoints import (
     auth, ingestion, assets, baseline,
     anomaly, risk, explain, incidents,
     alerts, audit, heatmap, hunt, storage,
-    users,
+    users, usb, connector_config,
 )
+from app.api.v1.endpoints.connectors import gitlab, slack, jira, gdrive, vpn, gmail
 
 api_router = APIRouter()
 
@@ -22,3 +23,15 @@ api_router.include_router(heatmap.router,    prefix="/heatmap",    tags=["M8 - H
 api_router.include_router(hunt.router,       prefix="/hunt",       tags=["M5.1 - Hunt"])
 api_router.include_router(storage.router,    prefix="/storage",    tags=["M9 - Storage"])
 api_router.include_router(users.router,      prefix="/users",      tags=["Users"])
+api_router.include_router(usb.router,        prefix="/usb",        tags=["USB Activity"])
+
+# ── Connector management (connect/disconnect/status) ─────────────────────────
+api_router.include_router(connector_config.router, prefix="/connectors", tags=["Connector Management"])
+
+# ── Real service connectors ───────────────────────────────────────────────────
+api_router.include_router(gitlab.router,     prefix="/connectors",  tags=["Connector — GitLab"])
+api_router.include_router(slack.router,      prefix="/connectors",  tags=["Connector — Slack"])
+api_router.include_router(jira.router,       prefix="/connectors",  tags=["Connector — Jira"])
+api_router.include_router(gdrive.router,     prefix="/connectors",  tags=["Connector — Google Drive"])
+api_router.include_router(vpn.router,        prefix="/connectors",  tags=["Connector — VPN"])
+api_router.include_router(gmail.router,      prefix="/connectors",  tags=["Connector — Gmail"])

@@ -8,10 +8,10 @@ import api from '../api/client'
 import { formatDate } from '../utils/format'
 
 const TIERS = {
-  1: { label: 'TIER 1 — Crown Jewel', color: '#ef4444', d: 1.0 },
-  2: { label: 'TIER 2 — Sensitive',   color: '#f97316', d: 0.75 },
-  3: { label: 'TIER 3 — Standard',    color: '#eab308', d: 0.50 },
-  4: { label: 'TIER 4 — General',     color: '#22c55e', d: 0.25 },
+  1: { label: 'TIER 1: Crown Jewel', color: '#ef4444', d: 1.0 },
+  2: { label: 'TIER 2: Sensitive',   color: '#f97316', d: 0.75 },
+  3: { label: 'TIER 3: Standard',    color: '#eab308', d: 0.50 },
+  4: { label: 'TIER 4: General',     color: '#22c55e', d: 0.25 },
 }
 
 export default function Assets() {
