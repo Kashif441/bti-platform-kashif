@@ -18,6 +18,12 @@ import os
 import sys
 import json
 import time
+
+# Force UTF-8 output so emoji print statements work on Windows cp1252 terminals
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+if hasattr(sys.stderr, 'reconfigure'):
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 import base64
 import argparse
 import requests

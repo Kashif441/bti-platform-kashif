@@ -210,7 +210,19 @@ export default function IncidentDetail() {
             </button>
           ))}
           <button
-            onClick={() => window.open(`${import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'}/incidents/${incidentId}/export`)}
+            onClick={async () => {
+              try {
+                const res = await api.get(`/incidents/${incidentId}/export`, { responseType: 'blob' })
+                const url = URL.createObjectURL(res.data)
+                const a = document.createElement('a')
+                a.href = url
+                a.download = `BTI_Incident_${incidentId}.pdf`
+                a.click()
+                URL.revokeObjectURL(url)
+              } catch (e) {
+                alert('Failed to export PDF.')
+              }
+            }}
             className="btn-secondary gap-2" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <Download size={13} /> Export PDF
           </button>

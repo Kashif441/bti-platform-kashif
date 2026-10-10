@@ -442,7 +442,7 @@ export default function Alerts() {
   const [filter, setFilter] = useState('ALL')
 
   const fetchAlerts = () => {
-    api.get('/alerts')
+    api.get('/alerts?limit=500')
       .then(r => setAlerts(r.data || []))
       .catch(() => setAlerts([]))
       .finally(() => setLoading(false))

@@ -24,7 +24,7 @@ app.whenReady().then(() => {
 });
 
 ipcMain.on('user-consented', () => {
-  console.log('[AGENT] ✅ User agreed to policy. Starting background watcher on Downloads...');
+  console.log('[AGENT] User agreed to policy. Starting background watcher on Downloads...');
   require('./watcher');
 
   const { startUsbMonitor } = require('./usb-monitor');
@@ -73,18 +73,18 @@ function startHeartbeat() {
       };
       await axios.post(`${BTI_API_BASE}/ingestion/events`, payload, {
         headers: { 'Content-Type': 'application/json', 'X-User-Role': 'admin' },
-        timeout: 8000
+        timeout: 15000
       });
-      console.log(`[HEARTBEAT] 💓 Feature snapshot sent — login=${features.login_count} file_ops=${features.file_ops_count}`);
+      console.log(`[HEARTBEAT] Feature snapshot sent — login=${features.login_count} file_ops=${features.file_ops_count}`);
     } catch (err) {
-      console.error(`[HEARTBEAT] ⚠️  Heartbeat failed: ${err.message}`);
+      console.warn(`[HEARTBEAT] Backend unreachable, will retry next cycle: ${err.message}`);
     }
   }
 
   // Send immediately on startup, then every hour
   sendHeartbeat();
   setInterval(sendHeartbeat, 60 * 1000);
-  console.log('[HEARTBEAT] ⏰ Hourly feature heartbeat started.');
+  console.log('[HEARTBEAT] Hourly feature heartbeat started.');
 }
 
 /**
@@ -98,7 +98,7 @@ function startGmailPoller() {
   const fs = require('fs');
 
   if (!fs.existsSync(scriptPath)) {
-    console.log('[GMAIL] ⚠️  gmail_poller.py not found — email features will be 0');
+    console.log('[GMAIL] gmail_poller.py not found — email features will be 0');
     return;
   }
 
@@ -108,8 +108,10 @@ function startGmailPoller() {
   const proc = spawn(pythonCmd, [scriptPath, '--loop'], {
     env: {
       ...process.env,
-      BTI_API_URL:  process.env.BTI_API_URL  || 'http://127.0.0.1:8000/api/v1',
-      BTI_USER_ID:  process.env.BTI_USER_ID  || require('os').userInfo().username,
+      BTI_API_URL:        process.env.BTI_API_URL  || 'http://127.0.0.1:8000/api/v1',
+      BTI_USER_ID:        process.env.BTI_USER_ID  || require('os').userInfo().username,
+      PYTHONIOENCODING:   'utf-8',
+      PYTHONUTF8:         '1',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -121,19 +123,19 @@ function startGmailPoller() {
 
   proc.stderr.on('data', data => {
     const msg = data.toString().trim();
-    if (msg) console.error(`[GMAIL] ⚠️  ${msg}`);
+    if (msg) console.error(`[GMAIL] ${msg}`);
   });
 
   proc.on('error', err => {
-    console.log(`[GMAIL] ⚠️  Could not start poller (${err.message}) — email features will be 0`);
+    console.log(`[GMAIL] Could not start poller (${err.message}) — email features will be 0`);
   });
 
   proc.on('exit', (code, signal) => {
     if (code !== 0 && signal !== 'SIGTERM') {
-      console.log(`[GMAIL] ⚠️  Poller exited (code=${code}) — restarting in 60s`);
+      console.log(`[GMAIL] Poller exited (code=${code}) — restarting in 60s`);
       setTimeout(startGmailPoller, 60 * 1000);
     }
   });
 
-  console.log('[GMAIL] 📧 Gmail poller started (polls every 5 min).');
+  console.log('[GMAIL] Gmail poller started (polls every 5 min).');
 }

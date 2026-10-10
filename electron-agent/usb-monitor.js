@@ -38,7 +38,7 @@ function getRemovableDrives() {
 
 // ── Event reporter ────────────────────────────────────────────────────────────
 
-async function reportEvent(eventType, actionType, driveLetter, extra = {}) {
+async function reportEvent(eventType, actionType, driveLetter, extra = {}, retries = 3) {
     const features = collectFeatures();
     const payload = {
         user_id: USERNAME,
@@ -55,14 +55,22 @@ async function reportEvent(eventType, actionType, driveLetter, extra = {}) {
             ...extra
         }
     };
-    try {
-        const res = await axios.post(`${BTI_API_BASE}/ingestion/events`, payload, {
-            headers: { 'Content-Type': 'application/json', 'X-User-Role': 'admin' },
-            timeout: 8000
-        });
-        console.log(`[USB] 📡 ${actionType} → ${extra.file_name || driveLetter} (event_id: ${res.data?.event_id})`);
-    } catch (err) {
-        console.error(`[USB] ❌ Failed to report ${actionType}: ${err.message}`);
+    for (let attempt = 1; attempt <= retries; attempt++) {
+        try {
+            const res = await axios.post(`${BTI_API_BASE}/ingestion/events`, payload, {
+                headers: { 'Content-Type': 'application/json', 'X-User-Role': 'admin' },
+                timeout: 15000
+            });
+            console.log(`[USB] ${actionType} -> ${extra.file_name || driveLetter} (event_id: ${res.data?.event_id})`);
+            return;
+        } catch (err) {
+            if (attempt < retries) {
+                console.warn(`[USB] ${actionType} attempt ${attempt} failed (${err.message}), retrying in 3s...`);
+                await new Promise(r => setTimeout(r, 3000));
+            } else {
+                console.error(`[USB] Failed to report ${actionType} after ${retries} attempts: ${err.message}`);
+            }
+        }
     }
 }
 
@@ -71,12 +79,18 @@ async function reportEvent(eventType, actionType, driveLetter, extra = {}) {
 function startFileWatcher(driveLetter) {
     if (driveWatchers.has(driveLetter)) return;
 
+    // Normalize: chokidar on Windows prefers "E:" over "E:\" for removable drives
+    const watchPath = driveLetter.replace(/\\$/, '');
+
     console.log(`[USB] 👁️  Watching files on ${driveLetter}...`);
 
-    const watcher = chokidar.watch(driveLetter, {
+    const watcher = chokidar.watch(watchPath, {
         ignoreInitial: true,   // ignore files already on USB at insert time
         persistent: true,
         depth: 3,              // watch up to 3 folders deep
+        usePolling: true,      // required on Windows for FAT32/exFAT removable drives
+        interval: 500,         // polling interval in ms
+        binaryInterval: 1000,
         awaitWriteFinish: { stabilityThreshold: 1000, pollInterval: 200 },
         ignored: [/(^|[\/\\])\../, /System Volume Information/, /\$RECYCLE\.BIN/]
     });

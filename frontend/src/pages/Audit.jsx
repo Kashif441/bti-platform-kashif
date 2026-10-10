@@ -154,14 +154,28 @@ export default function Audit() {
         </button>
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
           <button
-            onClick={() => window.open(`${import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'}/audit/export?format=csv`)}
+            onClick={async () => {
+              try {
+                const res = await api.get('/audit/export?format=csv', { responseType: 'blob' })
+                const url = URL.createObjectURL(res.data)
+                const a = document.createElement('a'); a.href = url; a.download = 'BTI_Audit.csv'; a.click()
+                URL.revokeObjectURL(url)
+              } catch { alert('Failed to export CSV.') }
+            }}
             className="btn-secondary gap-1"
             style={{ display: 'flex', alignItems: 'center', gap: 6 }}
           >
             <Download size={12} /> CSV
           </button>
           <button
-            onClick={() => window.open(`${import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'}/audit/export?format=pdf`)}
+            onClick={async () => {
+              try {
+                const res = await api.get('/audit/export?format=pdf', { responseType: 'blob' })
+                const url = URL.createObjectURL(res.data)
+                const a = document.createElement('a'); a.href = url; a.download = 'BTI_Audit.pdf'; a.click()
+                URL.revokeObjectURL(url)
+              } catch { alert('Failed to export PDF.') }
+            }}
             className="btn-secondary gap-1"
             style={{ display: 'flex', alignItems: 'center', gap: 6 }}
           >

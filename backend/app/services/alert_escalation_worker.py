@@ -33,6 +33,7 @@ def check_and_escalate_alerts() -> None:
                 incident_id=alert.incident_id,
             )
             alert.message = f"{alert.message or ''} | ESCALATED at {datetime.utcnow()}"
+            alert.status = AlertStatus.sent  # mark escalated so it isn't re-processed every cycle
             db.add(alert)
 
         if overdue:
