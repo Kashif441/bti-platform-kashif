@@ -10,6 +10,7 @@ psycopg2-binary==2.9.10
 # Validation & Settings
 pydantic==2.13.5
 pydantic-settings==2.6.1
+email-validator==2.2.0
 python-multipart==0.0.18
 
 # Auth
@@ -50,3 +51,6 @@ pytest-asyncio==0.24.0
 # Utilities
 python-dotenv==1.2.3
 shap
+
+# Security improvements
+pyotp==2.9.0

@@ -335,23 +335,27 @@ export default function UserProfile() {
   const [explain, setExplain] = useState(null)
   const [timeline, setTimeline] = useState([])
   const [baseline, setBaseline] = useState(null)
+  const [peerComparison, setPeerComparison] = useState(null)
   const [loading, setLoading] = useState(false)
   const [feedback, setFeedback] = useState({ verdict: '', note: '', sending: false, saved: false, error: false })
 
   const loadUser = (uid) => {
     if (!uid) return
     setLoading(true)
+    setPeerComparison(null)
     Promise.allSettled([
       api.get(`/risk/scores/${uid}/latest`),
       api.get(`/explain/user/${uid}`),
       api.get(`/anomaly/scores/${uid}/timeline`),
       api.get(`/baseline/${uid}`),
+      api.get(`/baseline/${uid}/peer-comparison`),
     ]).then(results => {
       setUser(results[0].value?.data || null)
       setExplain(results[1].value?.data || null)
       const rawTimeline = results[2].value?.data || []
       setTimeline(rawTimeline.map(t => ({ ...t, date: t.date || (t.timestamp ? t.timestamp.slice(0, 10) : '') })))
       setBaseline(results[3].value?.data || null)
+      setPeerComparison(results[4].value?.data || null)
       setLoading(false)
     })
   }
@@ -551,6 +555,70 @@ export default function UserProfile() {
                   ? <BaselineChart data={baselineData} />
                   : <p className="text-text-muted text-sm text-center py-8">No session data yet. Baseline will populate after events are ingested.</p>}
               </div>
+
+              {/* Peer Group Comparison */}
+              {peerComparison && (
+                <div className="card p-5">
+                  <div className="flex items-center gap-2 mb-1">
+                    <Users size={14} className="text-accent-blue" />
+                    <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">Peer Group Comparison</h3>
+                    {peerComparison.department && (
+                      <span className="ml-auto text-xs text-text-muted">
+                        Dept: <span className="text-text-primary font-medium">{peerComparison.department}</span>
+                        {' · '}{peerComparison.peer_count} peer{peerComparison.peer_count !== 1 ? 's' : ''}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-text-muted mb-4">
+                    How this user compares to colleagues in the same department
+                  </p>
+                  {peerComparison.peer_count === 0 ? (
+                    <p className="text-sm text-text-muted text-center py-6">
+                      No department peers with enough data yet. Comparison will appear once peers have 3+ days of activity.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {peerComparison.comparisons.map(c => {
+                        const ratio = c.ratio
+                        const isHigh = ratio !== null && ratio > 1.5
+                        const isLow  = ratio !== null && ratio < 0.5
+                        const barPct = ratio !== null ? Math.min(ratio * 50, 100) : 50
+                        const barColor = isHigh ? '#ef4444' : isLow ? '#22c55e' : '#3b82f6'
+                        return (
+                          <div key={c.metric}>
+                            <div className="flex items-center justify-between mb-1">
+                              <span className="text-xs text-text-secondary">{c.label}</span>
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs text-text-muted font-mono">
+                                  User: <span className="text-text-primary">{c.user_mean}</span>
+                                  {' vs Peers: '}<span className="text-text-primary">{c.peer_mean}</span>
+                                </span>
+                                {ratio !== null ? (
+                                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                                    isHigh ? 'bg-red-500/10 text-red-400' :
+                                    isLow  ? 'bg-green-500/10 text-green-400' :
+                                             'bg-blue-500/10 text-blue-400'
+                                  }`}>
+                                    {ratio === 1.0 ? 'avg' : `${ratio}×`}
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-text-muted px-2">no peer data</span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="h-1.5 rounded-full bg-bg-900 overflow-hidden">
+                              <div
+                                className="h-full rounded-full transition-all duration-500"
+                                style={{ width: `${barPct}%`, background: barColor }}
+                              />
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* VPN Activity */}
               <VpnProfilePanel userId={userId} />

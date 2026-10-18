@@ -2,12 +2,79 @@ import { useState, useEffect } from 'react'
 import {
   Download, Upload, Database, HardDrive, Shield,
   Clock, CheckCircle, XCircle, AlertCircle,
-  RefreshCw, FileText, Send, X
+  RefreshCw, FileText, Send, X, Smartphone
 } from 'lucide-react'
 import AppLayout from '../components/layout/AppLayout'
 import api from '../api/client'
 import { formatDate, formatBytes } from '../utils/format'
 import { getUser, hasRole } from '../utils/auth'
+import { getApiError } from '../utils/format'
+
+// ── TOTP Vault Gate ──────────────────────────────────────────────────────────
+function TotpModal({ onVerified, onSetupNeeded }) {
+  const [code, setCode] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  const verify = async (e) => {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
+    try {
+      await api.post('/auth/verify-totp', { code })
+      await api.post('/storage/vault-access')
+      onVerified()
+    } catch (err) {
+      const detail = getApiError(err, '')
+      if (err.response?.status === 400 && detail.includes('not enabled')) {
+        onSetupNeeded()
+      } else {
+        setError(detail || 'Invalid code. Try again.')
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+      <div className="card p-8 w-full max-w-sm">
+        <div className="text-center mb-6">
+          <Smartphone size={32} className="mx-auto mb-3 text-text-secondary" />
+          <h2 className="text-lg font-bold text-text-primary">Vault Security Check</h2>
+          <p className="text-text-secondary text-sm mt-1">
+            Enter the 6-digit code from Google Authenticator to access your vault.
+          </p>
+        </div>
+        {error && (
+          <div className="bg-risk-critical/10 border border-risk-critical text-risk-critical rounded-lg p-3 text-sm mb-4">
+            {error}
+          </div>
+        )}
+        <form onSubmit={verify} className="space-y-4">
+          <input
+            className="input text-center text-2xl tracking-widest font-mono"
+            type="text"
+            maxLength={6}
+            value={code}
+            onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
+            placeholder="000000"
+            autoFocus
+            required
+          />
+          <button type="submit" disabled={loading || code.length !== 6} className="btn-primary w-full">
+            {loading ? 'Verifying...' : 'Open Vault'}
+          </button>
+        </form>
+        <div className="text-center mt-4">
+          <a href="/reset-totp" className="text-xs text-text-secondary hover:text-text-primary underline">
+            Lost your authenticator? Reset it here
+          </a>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -151,17 +218,17 @@ function ReviewModal({ request, onClose, onDone }) {
   const [note, setNote]       = useState('')
   const [acting, setActing]   = useState(null)
   const [error, setError]     = useState(null)
-  const [downloadUrl, setUrl] = useState(null)
+  const [approved, setApproved] = useState(false)
 
   const act = async (action) => {
     setActing(action)
     setError(null)
     try {
-      const res = await api.post(`/storage/recovery/${request.id}/${action}`, {
+      await api.post(`/storage/recovery/${request.id}/${action}`, {
         note: note.trim(),
       })
-      if (action === 'approve' && res.data.download_url) {
-        setUrl(res.data.download_url)
+      if (action === 'approve') {
+        setApproved(true)
       } else {
         onDone(); onClose()
       }
@@ -172,22 +239,20 @@ function ReviewModal({ request, onClose, onDone }) {
     }
   }
 
-  if (downloadUrl) {
+  if (approved) {
     return (
       <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
         <div style={{ background: '#fff', borderRadius: 16, padding: '28px', width: 400, textAlign: 'center', boxShadow: '0 20px 60px rgba(0,0,0,.15)' }}>
           <CheckCircle size={40} style={{ color: '#16a34a', margin: '0 auto 14px' }} />
           <p style={{ fontSize: 15, fontWeight: 700, color: '#111', marginBottom: 6 }}>Request Approved</p>
-          <p style={{ fontSize: 12, color: '#888', marginBottom: 20 }}>Download link valid for 1 hour. Share with {request.user_id}.</p>
-          <a href={downloadUrl} target="_blank" rel="noreferrer" style={{
-            display: 'inline-flex', alignItems: 'center', gap: 8,
-            background: '#4f46e5', color: '#fff', borderRadius: 10,
-            padding: '10px 20px', fontSize: 13, fontWeight: 700, textDecoration: 'none',
-          }}>
-            <Download size={14} /> Download File
-          </a>
-          <br />
-          <button onClick={() => { onDone(); onClose() }} style={{ fontSize: 12, color: '#888', background: 'none', border: 'none', cursor: 'pointer', marginTop: 14 }}>Close</button>
+          <p style={{ fontSize: 13, color: '#555', marginBottom: 20 }}>
+            A secure download link has been sent directly to the employee's email address.
+            The link expires in 1 hour.
+          </p>
+          <button onClick={() => { onDone(); onClose() }} style={{
+            background: '#4f46e5', color: '#fff', border: 'none', borderRadius: 10,
+            padding: '10px 28px', fontSize: 13, fontWeight: 700, cursor: 'pointer',
+          }}>Close</button>
         </div>
       </div>
     )
@@ -258,19 +323,37 @@ function ReviewModal({ request, onClose, onDone }) {
 
 export default function Storage() {
   const user      = getUser()
-  const isManager = hasRole(['admin', 'hod', 'manager', 'team_lead'])
+  const isManager   = hasRole(['admin', 'it_head', 'manager'])
+  const isEmployee = user?.role === 'employee'
   const userRole  = user?.role || 'employee'
+
+  // TOTP gate — employees must verify before seeing vault content
+  const [vaultUnlocked, setVaultUnlocked] = useState(!isEmployee)
+  const [showTotpModal, setShowTotpModal] = useState(isEmployee)
+  const [needsTotpSetup, setNeedsTotpSetup] = useState(false)
 
   const [tab, setTab]             = useState(isManager ? 'vault' : 'my-files')
   const [files, setFiles]         = useState([])
   const [myFiles, setMyFiles]     = useState([])
   const [requests, setRequests]   = useState([])
   const [myRequests, setMine]     = useState([])
-  const [loading, setLoading]     = useState(true)
+  const [loading, setLoading]     = useState(!isEmployee) // don't load until vault unlocked
   const [uploading, setUploading] = useState(false)
   const [modalFile, setModalFile] = useState(null)
   const [reviewReq, setReview]    = useState(null)
   const [statusFilter, setStatusFilter] = useState('pending')
+
+  const onVaultVerified = () => {
+    setShowTotpModal(false)
+    setVaultUnlocked(true)
+    setLoading(true)
+    Promise.all([
+      isManager ? fetchVault() : Promise.resolve(),
+      fetchMyFiles(),
+      fetchRequests(),
+      fetchMine(),
+    ]).finally(() => setLoading(false))
+  }
 
   const fetchVault = () =>
     api.get('/storage/browse')
@@ -320,6 +403,12 @@ export default function Storage() {
 
   return (
     <AppLayout title="Storage Vault" subtitle="Secure cloud backup and file recovery">
+      {showTotpModal && (
+        <TotpModal
+          onVerified={onVaultVerified}
+          onSetupNeeded={() => { setShowTotpModal(false); window.location.href = '/setup-totp' }}
+        />
+      )}
 
       {/* Stats */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px,1fr))', gap: 12, marginBottom: 20 }}>
@@ -340,11 +429,10 @@ export default function Storage() {
       <div style={{ display: 'flex', gap: 4, marginBottom: 16, flexWrap: 'wrap' }}>
         {[
           ...(isManager ? [
-            { key: 'vault',     label: 'Vault Files' },
+            { key: 'vault',     label: 'All Vault Files' },
             { key: 'approvals', label: `Recovery Approvals${pendingCount > 0 ? ` (${pendingCount})` : ''}` },
-          ] : [
-            { key: 'my-files', label: 'My Backed-Up Files' },
-          ]),
+          ] : []),
+          { key: 'my-files',   label: 'My Backed-Up Files' },
           { key: 'my-requests', label: 'My Recovery Requests' },
         ].map(t => (
           <button key={t.key} onClick={() => setTab(t.key)} style={{

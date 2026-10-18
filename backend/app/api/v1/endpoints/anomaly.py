@@ -49,6 +49,7 @@ def get_anomaly_score(user_id: str, db: Session = Depends(get_db), current_user:
     return {
         "user_id": user_id, "signal_a": 0.82,
         "is_anomaly": True, "timestamp": datetime.now(timezone.utc).isoformat(),
+        "is_synthetic": True,
     }
 
 
@@ -116,6 +117,7 @@ def get_anomaly_timeline(user_id: str, db: Session = Depends(get_db), current_us
             "raw_score_r": s,
             "display_score": int(round(s * 100)),
             "risk_band":   "HIGH" if s >= 0.60 else "MEDIUM",
+            "is_synthetic": True,
         }
         for i, s in enumerate(synthetic)
     ]

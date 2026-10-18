@@ -165,6 +165,7 @@ def get_user_latest_risk(user_id: str, db: Session = Depends(get_db), current_us
         "risk_band": "HIGH",
         "weights": get_current_weights(),
         "computed_at": datetime.utcnow().isoformat(),
+        "is_synthetic": True,
     }
 
 @router.get("/scores/{user_id}/trend", status_code=status.HTTP_200_OK)
@@ -200,12 +201,14 @@ def get_user_risk_trend(user_id: str, days: int = 7, db: Session = Depends(get_d
     return {
         "user_id": str(user_id),
         "days": days,
+        "is_synthetic": True,
         "timeline": [
             {
                 "timestamp": (now - timedelta(days=6-i)).isoformat(),
                 "raw_score_r": s / 100.0,
                 "display_score": s,
-                "risk_band": "HIGH" if s >= 60 else "MEDIUM"
+                "risk_band": "HIGH" if s >= 60 else "MEDIUM",
+                "is_synthetic": True,
             }
             for i, s in enumerate(scores_curve)
         ]

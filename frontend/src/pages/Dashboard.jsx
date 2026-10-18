@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ShieldAlert, Siren, Activity, Clock, TrendingUp, ChevronRight, AlertTriangle } from 'lucide-react'
+import { ShieldAlert, Siren, Activity, Clock, TrendingUp, ChevronRight, AlertTriangle, Target } from 'lucide-react'
 import AppLayout from '../components/layout/AppLayout'
 import { RiskBadge } from '../components/ui/Badge'
 import Skeleton from '../components/ui/Skeleton'
@@ -26,6 +26,7 @@ function StatCard({ icon: Icon, label, value, sub, color = '#3b82f6', loading })
 
 export default function Dashboard() {
   const [data, setData] = useState({ stats: null, users: [], alerts: [], incidents: [] })
+  const [feedback, setFeedback] = useState(null)
   const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
 
@@ -35,13 +36,15 @@ export default function Dashboard() {
       api.get('/alerts'),
       api.get('/incidents'),
       api.get('/incidents/metrics'),
-    ]).then(([top, alerts, incidents, metrics]) => {
+      api.get('/anomaly/feedback/report'),
+    ]).then(([top, alerts, incidents, metrics, fb]) => {
       setData({
         users: top.value?.data || [],
         alerts: alerts.value?.data || [],
         incidents: incidents.value?.data || [],
         stats: metrics.value?.data || null,
       })
+      setFeedback(fb.value?.data || null)
       setLoading(false)
     })
   }
@@ -58,11 +61,15 @@ export default function Dashboard() {
   return (
     <AppLayout title="Security Operations Center" subtitle="Live threat monitoring dashboard" onRefresh={fetchAll} loading={loading}>
       {/* Stats Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
         <StatCard icon={Activity}    label="Active Alerts"    value={data.alerts.length}   sub={`${criticalAlerts} critical/high`} color="#ef4444" loading={loading} />
         <StatCard icon={ShieldAlert} label="Open Incidents"   value={openIncidents}        sub="Require attention"                color="#f97316" loading={loading} />
         <StatCard icon={TrendingUp}  label="At-Risk Users"    value={data.users.length}    sub="Score ≥ 50"                       color="#8b5cf6" loading={loading} />
-        <StatCard icon={Clock}       label="Mean Time Detect" value={data.stats?.avg_mttd_seconds >= 60 ? `${(data.stats.avg_mttd_seconds / 60).toFixed(1)}m` : data.stats?.avg_mttd_seconds >= 1 ? `${Math.round(data.stats.avg_mttd_seconds)}s` : '—'} sub="Avg response time" color="#3b82f6" loading={loading} />
+        <StatCard icon={Clock}       label="Mean Time Detect" value={data.stats?.avg_mttd_seconds >= 60 ? `${(data.stats.avg_mttd_seconds / 60).toFixed(1)}m` : data.stats?.avg_mttd_seconds >= 1 ? `${Math.round(data.stats.avg_mttd_seconds)}s` : 'N/A'} sub="Avg response time" color="#3b82f6" loading={loading} />
+        <StatCard icon={Target}      label="Model Precision"
+          value={feedback?.precision != null ? `${(feedback.precision * 100).toFixed(1)}%` : 'N/A'}
+          sub={feedback?.total_feedback > 0 ? `${feedback.total_feedback} analyst verdicts` : 'No verdicts yet'}
+          color="#22c55e" loading={loading} />
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">

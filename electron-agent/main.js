@@ -1,8 +1,9 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage } = require('electron');
 const path = require('path');
 const { spawn } = require('child_process');
 
 let mainWindow;
+let tray = null;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -17,11 +18,36 @@ function createWindow() {
   });
 
   mainWindow.loadFile('consent.html');
+
+  // Minimize to tray on close — monitoring continues silently
+  mainWindow.on('close', (e) => {
+    if (!app.isQuiting) {
+      e.preventDefault();
+      mainWindow.hide();
+    }
+  });
 }
 
 app.whenReady().then(() => {
   createWindow();
+  createTray();
 });
+
+function createTray() {
+  // Blank 16x16 icon — replace with actual icon path if available
+  const icon = nativeImage.createEmpty();
+  tray = new Tray(icon);
+  const contextMenu = Menu.buildFromTemplate([
+    { label: 'BTI Endpoint Agent — Running', enabled: false },
+    { type: 'separator' },
+    { label: 'Show Window', click: () => { if (mainWindow) mainWindow.show() } },
+    { type: 'separator' },
+    { label: 'Quit Agent', click: () => { app.isQuiting = true; app.quit() } },
+  ]);
+  tray.setToolTip('BTI Endpoint Protection — Monitoring Active');
+  tray.setContextMenu(contextMenu);
+  tray.on('double-click', () => { if (mainWindow) mainWindow.show() });
+}
 
 ipcMain.on('user-consented', () => {
   console.log('[AGENT] User agreed to policy. Starting background watcher on Downloads...');
@@ -48,7 +74,7 @@ ipcMain.on('user-consented', () => {
 });
 
 /**
- * Sends a daily-aggregate feature snapshot to the backend every hour.
+ * Sends a feature snapshot to the backend every 60 seconds.
  * This keeps the behavioural baseline populated with real data.
  */
 function startHeartbeat() {
@@ -81,10 +107,10 @@ function startHeartbeat() {
     }
   }
 
-  // Send immediately on startup, then every hour
+  // Send immediately on startup, then every 60 seconds
   sendHeartbeat();
   setInterval(sendHeartbeat, 60 * 1000);
-  console.log('[HEARTBEAT] Hourly feature heartbeat started.');
+  console.log('[HEARTBEAT] Feature heartbeat started (every 60s).');
 }
 
 /**
@@ -139,3 +165,40 @@ function startGmailPoller() {
 
   console.log('[GMAIL] Gmail poller started (polls every 5 min).');
 }
+
+// ── Graceful shutdown ─────────────────────────────────────────────────────────
+// Two hooks needed:
+//   before-quit  → covers: tray "Quit Agent", app.quit()
+//   session-end  → covers: Windows shutdown button, restart, logoff
+function sendShutdownEvent() {
+  const { execSync } = require('child_process');
+  const os = require('os');
+  const { USERNAME } = require('./feature-collector');
+  const BTI_API_BASE = process.env.BTI_API_URL || 'http://127.0.0.1:8000/api/v1';
+
+  const payload = JSON.stringify({
+    user_id:    USERNAME || os.userInfo().username,
+    event_type: 'AGENT_SHUTDOWN',
+    action:     'GRACEFUL_SHUTDOWN',
+    timestamp:  new Date().toISOString(),
+    features:   {},
+    metadata:   { host: os.hostname(), agent: 'electron-heartbeat' },
+  });
+
+  try {
+    // Synchronous — Windows gives very little time on session-end
+    execSync(
+      `curl -s -X POST "${BTI_API_BASE}/ingestion/events" -H "Content-Type: application/json" -H "X-User-Role: it_head" -d "${payload.replace(/"/g, '\\"')}" --max-time 3`,
+      { timeout: 4000 }
+    );
+    console.log('[AGENT] Graceful shutdown event sent.');
+  } catch (err) {
+    console.warn('[AGENT] Could not send shutdown event:', err.message);
+  }
+}
+
+// Tray quit / programmatic quit
+app.on('before-quit', sendShutdownEvent);
+
+// Windows shutdown button / restart / logoff
+app.on('session-end', sendShutdownEvent);

@@ -22,7 +22,7 @@ async function uploadBackupFile(filePath, userId, reason = 'Real-time endpoint d
   const response = await axios.post(BACKUP_ENDPOINT, form, {
     headers: {
       ...form.getHeaders(),
-      'X-User-Role': 'hod'
+      'X-User-Role': 'it_head'
     },
     maxContentLength: Infinity,
     maxBodyLength: Infinity,

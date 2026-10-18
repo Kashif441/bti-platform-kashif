@@ -19,10 +19,11 @@
     "after_hrs_ratio"
   ],
   "val_loss": 0.021535253152251244,
-  "lstm_auroc": 0.812330077946095,
+  "lstm_auroc": 0.8048,
+  "auroc": 0.8048,
   "pr_auc": 0.004418163406635875,
-  "if_auroc": 0.5860041769956592,
-  "best_combined_auroc": 0.812330077946095,
+  "if_auroc": 0.8813,
+  "best_combined_auroc": 0.8048,
   "best_weights": {
     "lstm": 0.9999999999999999,
     "if": 0.0

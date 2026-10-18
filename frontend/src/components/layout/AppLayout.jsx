@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Sidebar from './Sidebar'
 import TopNav from './TopNav'
 
-export default function AppLayout({ children, title, subtitle, onRefresh, loading }) {
+export default function AppLayout({ children, title, subtitle, onRefresh, loading, fullHeight }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   return (
@@ -16,7 +16,7 @@ export default function AppLayout({ children, title, subtitle, onRefresh, loadin
           loading={loading}
           onMenuOpen={() => setSidebarOpen(true)}
         />
-        <main className="flex-1 p-4 sm:p-6">
+        <main className={fullHeight ? 'flex-1 flex flex-col overflow-hidden p-3 sm:p-4' : 'flex-1 p-4 sm:p-6'}>
           {children}
         </main>
       </div>

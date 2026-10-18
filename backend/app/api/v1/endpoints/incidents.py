@@ -193,18 +193,12 @@ def get_incident_notes(incident_id: int, db: Session = Depends(get_db), current_
 @router.post("/{incident_id}/notes", status_code=200)
 def add_incident_note(incident_id: int, data: dict, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Persists an analyst note as an audit log entry."""
-    from app.models.audit import AuditLog
+    from app.services.audit_service import write_audit as _write_audit
     author = data.get("user_id") or data.get("author") or "SOC Analyst"
     note   = data.get("note") or data.get("content") or ""
-    entry  = AuditLog(
-        actor=author,
-        action="INCIDENT_NOTE_ADDED",
-        entity_type="INCIDENT_NOTE",
-        entity_id=incident_id,
-        detail={"note": note, "incident_id": incident_id},
-    )
-    db.add(entry)
-    db.commit()
+    entry  = _write_audit(db, actor=author, action="INCIDENT_NOTE_ADDED",
+                          entity_type="INCIDENT_NOTE", entity_id=incident_id,
+                          detail={"note": note, "incident_id": incident_id})
     return {
         "id":         entry.id,
         "author":     author,
@@ -217,9 +211,29 @@ def update_incident_status(incident_id: int, data: IncidentStatusUpdate, db: Ses
     r = db.query(IncidentCase).filter(IncidentCase.id == incident_id).first()
     if not r:
         raise HTTPException(status_code=404, detail="Incident not found")
+    prev_status = str(getattr(r.status, "value", r.status) or "").upper()
     r.status = data.status.lower()
     r.updated_at = datetime.utcnow()
     db.commit()
+
+    try:
+        from app.services.audit_service import write_audit
+        write_audit(
+            db=db,
+            actor=current_user.email,
+            action="INCIDENT_STATUS_CHANGED",
+            entity_type="INCIDENT",
+            entity_id=incident_id,
+            detail={
+                "case_number": r.case_number,
+                "from_status": prev_status,
+                "to_status":   data.status.upper(),
+                "user_id":     str(r.user_id),
+            },
+        )
+    except Exception as e:
+        logger.warning("Audit log failed for incident status change: %s", e)
+
     return {"id": incident_id, "status": data.status}
 
 @router.put("/{incident_id}/assign", status_code=200)

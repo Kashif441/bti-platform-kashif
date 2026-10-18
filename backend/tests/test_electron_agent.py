@@ -39,7 +39,7 @@ def test_electron_agent_lifecycle():
         "reason": "Electron Agent Desktop Watcher Detected Exfiltration Attempt"
     }
     headers = {
-        "X-User-Role": "hod"
+        "X-User-Role": "it_head"
     }
 
     res_backup = client.post("/api/v1/storage/backup", files=file_payload, data=data_payload, headers=headers)
@@ -54,7 +54,7 @@ def test_electron_agent_lifecycle():
     else:
         print(f"Upload returned {res_backup.status_code}: {res_backup.text}")
 
-    # 3. Verify in Storage Vault Browser (HOD view)
+    # 3. Verify in Storage Vault Browser (IT Head view)
     print("\n🗄️ [3/5] Verifying backed-up file in Storage Vault Browser (GET /api/v1/storage/browse)...")
     res_browse = client.get("/api/v1/storage/browse", headers=headers)
     print(f"Browse Status Code: {res_browse.status_code}")

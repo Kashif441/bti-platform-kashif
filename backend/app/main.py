@@ -43,7 +43,7 @@ def _seed_default_users():
                 ("analyst@bti.local",   "password",   UserRole.analyst,   "Engineering"),
                 ("manager@bti.local",   "password",   UserRole.manager,   "Engineering"),
                 ("teamlead@bti.local",  "password",   UserRole.team_lead, "IT Operations"),
-                ("hod@bti.local",       "password",   UserRole.hod,       "Finance & Research"),
+                ("ithead@bti.local",    "password",   UserRole.it_head,   "Finance & Research"),
                 ("admin@bti.local",     "password",   UserRole.admin,     "Executive & Admin"),
                 # Zara — Finance demo persona (high-risk user referenced in scenarios)
                 ("zara.ali@bti.local",  "password",   UserRole.analyst,   "Finance & Research"),
@@ -62,7 +62,7 @@ def _seed_default_users():
                 db.add(u)
 
             db.commit()
-            logger.info("✅ Default SOC users seeded (analyst/manager/teamlead/hod/admin @bti.local — password: 'password')")
+            logger.info("✅ Default SOC users seeded (analyst/manager/teamlead/it_head/admin @bti.local — password: 'password')")
         finally:
             db.close()
     except Exception as e:
@@ -106,11 +106,30 @@ async def lifespan(app: FastAPI):
 
     # --- 1b. Startup: Initialize SHAP Explainers ---
     try:
-        from app.services.shap_explainer import init_shap_explainers
-        if_model = app.state.if_service.model if hasattr(app.state, 'if_service') else None
+        import numpy as np
+        from app.services.shap_explainer import init_shap_explainers, FEATURE_NAMES
+        if_model   = app.state.if_service.model   if hasattr(app.state, 'if_service')   else None
         lstm_model = app.state.lstm_service.model if hasattr(app.state, 'lstm_service') else None
-        init_shap_explainers(if_model, lstm_model)
-        logger.info("✅ SHAP Explainers initialized.")
+
+        # Build background data for LSTM GradientExplainer: 50 zero-mean sequences (10 timesteps × 13 features)
+        lstm_background = None
+        if lstm_model is not None:
+            try:
+                lstm_svc = app.state.lstm_service
+                scaler   = getattr(lstm_svc, 'scaler', None)
+                n_feat   = len(FEATURE_NAMES)
+                raw_bg   = np.zeros((50, 10, n_feat), dtype=np.float32)
+                if scaler is not None:
+                    flat = raw_bg.reshape(-1, n_feat)
+                    flat = scaler.transform(flat)
+                    lstm_background = flat.reshape(50, 10, n_feat).astype(np.float32)
+                else:
+                    lstm_background = raw_bg
+            except Exception as bg_err:
+                logger.warning(f"⚠️ LSTM background data build failed: {bg_err}")
+
+        init_shap_explainers(if_model, lstm_model, background_data=lstm_background)
+        logger.info("✅ SHAP Explainers initialized (IF + LSTM)." if lstm_background is not None else "✅ SHAP TreeExplainer initialized (IF only).")
     except Exception as e:
         logger.warning(f"⚠️ SHAP initialization warning: {e}")
 

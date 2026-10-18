@@ -6,24 +6,25 @@ import { useEffect } from 'react'
 import {
   LayoutDashboard, ShieldAlert, Siren, Users, Map,
   HardDrive, FileText, Search, Database, Settings,
-  LogOut, Shield, X, Plug
+  LogOut, Shield, X, Plug, BarChart2
 } from 'lucide-react'
 
 const NAV_ITEMS = [
-  { to: '/dashboard',  icon: LayoutDashboard, label: 'Dashboard',      roles: ['admin','hod','manager','team_lead','analyst'] },
-  { to: '/alerts',     icon: Siren,           label: 'Alerts',         roles: ['admin','hod','manager','team_lead','analyst'], badge: true },
-  { to: '/incidents',  icon: ShieldAlert,     label: 'Incidents',      roles: ['admin','hod','manager','team_lead','analyst'] },
-  { to: '/users',      icon: Users,           label: 'User Profiles',  roles: ['admin','hod','manager','team_lead','analyst'] },
-  { to: '/heatmap',    icon: Map,             label: 'Risk Heatmap',   roles: ['admin','hod','manager','team_lead'] },
-  { to: '/assets',     icon: HardDrive,       label: 'Asset Registry', roles: ['admin','hod','manager'] },
+  { to: '/dashboard',  icon: LayoutDashboard, label: 'Dashboard',      roles: ['admin','it_head','manager','team_lead','analyst'] },
+  { to: '/alerts',     icon: Siren,           label: 'Alerts',         roles: ['admin','it_head','manager','team_lead','analyst'], badge: true },
+  { to: '/incidents',  icon: ShieldAlert,     label: 'Incidents',      roles: ['admin','it_head','manager','team_lead','analyst'] },
+  { to: '/users',      icon: Users,           label: 'User Profiles',  roles: ['admin','it_head','manager','team_lead','analyst'] },
+  { to: '/heatmap',    icon: Map,             label: 'Risk Heatmap',   roles: ['admin','it_head','manager','team_lead'] },
+  { to: '/assets',     icon: HardDrive,       label: 'Asset Registry', roles: ['admin','it_head','manager'] },
   { to: '/hunt',       icon: Search,          label: 'Threat Hunt',    roles: ['admin','analyst','team_lead'] },
-  { to: '/connectors', icon: Plug,            label: 'Connectors',     roles: ['admin','hod','manager'] },
-  { to: '/audit',      icon: FileText,        label: 'Audit Trail',    roles: ['admin','hod','manager'] },
-  { to: '/storage',    icon: Database,        label: 'Storage Vault',  roles: ['admin','hod','manager','team_lead','employee'] },
+  { to: '/connectors', icon: Plug,            label: 'Connectors',     roles: ['admin','it_head','manager'] },
+  { to: '/audit',      icon: FileText,        label: 'Audit Trail',    roles: ['admin','it_head','manager'] },
+  { to: '/reports',    icon: BarChart2,       label: 'Reports',        roles: ['admin','it_head','manager'] },
+  { to: '/storage',    icon: Database,        label: 'Storage Vault',  roles: ['admin','it_head','manager','team_lead','employee'] },
 ]
 const ADMIN_ITEMS = [
-  { to: '/manage/users', icon: Users,     label: 'User Management', roles: ['admin'] },
-  { to: '/settings',     icon: Settings,  label: 'Settings',        roles: ['admin','hod'] },
+  { to: '/manage/users', icon: Users,     label: 'User Management', roles: ['admin','it_head'] },
+  { to: '/settings',     icon: Settings,  label: 'Settings',        roles: ['admin','it_head'] },
 ]
 
 export default function Sidebar({ isOpen, onClose }) {
@@ -38,7 +39,12 @@ export default function Sidebar({ isOpen, onClose }) {
     return () => clearInterval(t)
   }, [])
 
-  const handleLogout = () => { clearAuth(); navigate('/login') }
+  const handleLogout = () => {
+    api.post('/auth/logout').catch(() => {}).finally(() => {
+      clearAuth()
+      navigate('/login')
+    })
+  }
   const visibleNav = NAV_ITEMS.filter(i => !i.roles || hasRole(i.roles))
   const visibleAdmin = ADMIN_ITEMS.filter(i => hasRole(i.roles))
 

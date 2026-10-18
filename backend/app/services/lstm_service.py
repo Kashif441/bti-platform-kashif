@@ -95,6 +95,15 @@ class LSTMService:
             logger.error(f"❌ Failed to load LSTM model: {e}")
             raise e
 
+    def reload(self) -> None:
+        """Hot-reload model artifacts from disk without restarting the container."""
+        logger.info("LSTMService: reloading model artifacts...")
+        self.is_loaded = False
+        self.model  = None
+        self.scaler = None
+        self.load()
+        logger.info("✅ LSTMService: hot-reload complete.")
+
     def predict_sequence(self, sequence_data: List[Dict[str, float]]) -> Dict[str, Any]:
         """
         Receives an ordered list of daily feature dicts (up to window_size days).

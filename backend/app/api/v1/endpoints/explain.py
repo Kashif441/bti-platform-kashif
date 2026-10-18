@@ -50,6 +50,7 @@ def _synthetic_fallback(user_id: str, display_score: int = 72, risk_band: str = 
         "user_id":          user_id,
         "display_score":    display_score,
         "risk_band":        risk_band,
+        "is_synthetic":     True,
         "top_features": [
             {"feature": "file_ops_count",      "shap_value": 0.42, "observed_value": None, "direction": "increased_risk"},
             {"feature": "after_hours_logins",  "shap_value": 0.31, "observed_value": None, "direction": "increased_risk"},
@@ -149,6 +150,7 @@ def get_mitre_for_risk_score(risk_score_id: int, db: Session = Depends(get_db), 
     # Fallback synthetic MITRE mapping
     return {
         "risk_score_id": risk_score_id,
+        "is_synthetic": True,
         "mitre_ttps": [
             {"technique_id": "T1005",     "technique_name": "Data from Local System",            "tactic": "Collection"},
             {"technique_id": "T1052.001", "technique_name": "Exfiltration over Physical Medium", "tactic": "Exfiltration"},

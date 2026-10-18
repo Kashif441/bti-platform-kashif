@@ -1,3 +1,16 @@
+/**
+ * Extract a human-readable error string from an Axios error.
+ * Handles both plain string detail and Pydantic v2 array-of-objects format.
+ */
+export function getApiError(err, fallback = 'An unexpected error occurred.') {
+  const detail = err?.response?.data?.detail
+  if (!detail) return fallback
+  if (Array.isArray(detail)) {
+    return detail.map(e => e.msg || JSON.stringify(e)).join('; ')
+  }
+  return String(detail)
+}
+
 // Append Z so bare ISO strings (no tz offset) are parsed as UTC, then display in local time
 const toUtc = (iso) => (iso && !iso.endsWith('Z') && !iso.match(/[+-]\d{2}:\d{2}$/) ? iso + 'Z' : iso)
 

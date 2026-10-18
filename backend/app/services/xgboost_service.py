@@ -65,6 +65,15 @@ class XGBoostService:
             logger.error(f"❌ Failed to load XGBoost model: {e}")
             raise e
 
+    def reload(self) -> None:
+        """Hot-reload model artifacts from disk without restarting the container."""
+        logger.info("XGBoostService: reloading model artifacts...")
+        self.is_loaded = False
+        self.model  = None
+        self.scaler = None
+        self.load()
+        logger.info("✅ XGBoostService: hot-reload complete.")
+
     def predict(self, feature_dict: Dict[str, float]) -> float:
         """
         Receives daily feature values and returns insider threat probability.

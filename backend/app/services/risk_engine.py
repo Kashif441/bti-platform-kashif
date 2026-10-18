@@ -14,9 +14,12 @@ Where:
 """
 import math
 import logging
-from typing import Dict, Any, Union
+import json
+from typing import Dict, Union
 
 logger = logging.getLogger(__name__)
+
+_REDIS_WEIGHTS_KEY = "bti:risk_weights"
 
 # ── Fusion weights (must sum to 1.0) ─────────────────────────────────────────
 DEFAULT_WEIGHTS = {
@@ -29,15 +32,49 @@ DEFAULT_WEIGHTS = {
 CURRENT_WEIGHTS = DEFAULT_WEIGHTS.copy()
 
 
+def _redis_client():
+    try:
+        import redis
+        import os
+        return redis.Redis.from_url(os.getenv("REDIS_URL", "redis://localhost:6379/0"), socket_timeout=1)
+    except Exception:
+        return None
+
+
+def _load_weights_from_redis() -> None:
+    """Load persisted weights from Redis on startup."""
+    global CURRENT_WEIGHTS
+    try:
+        r = _redis_client()
+        if r:
+            raw = r.get(_REDIS_WEIGHTS_KEY)
+            if raw:
+                CURRENT_WEIGHTS = json.loads(raw)
+                logger.info("Risk weights loaded from Redis: %s", CURRENT_WEIGHTS)
+    except Exception as e:
+        logger.debug("Could not load weights from Redis: %s", e)
+
+
 def get_current_weights() -> Dict[str, float]:
     """Return active weight configuration."""
     return CURRENT_WEIGHTS.copy()
 
 
 def set_current_weights(new_weights: Dict[str, float]) -> None:
-    """Update active weights in-memory (called by PUT /risk/weights)."""
+    """Update active weights in-memory and persist to Redis."""
     global CURRENT_WEIGHTS
     CURRENT_WEIGHTS.update(new_weights)
+    try:
+        r = _redis_client()
+        if r:
+            r.set(_REDIS_WEIGHTS_KEY, json.dumps(CURRENT_WEIGHTS))
+            logger.info("Risk weights persisted to Redis: %s", CURRENT_WEIGHTS)
+    except Exception as e:
+        logger.warning("Could not persist weights to Redis: %s", e)
+
+
+# Load persisted weights at import time
+_load_weights_from_redis()
 
 
 # ── Context indicator keys ────────────────────────────────────────────────────

@@ -43,13 +43,21 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     SLACK_WEBHOOK_URL: str = ""
     ALERT_ESCALATION_MINUTES: int = 10
-    AUTO_SUSPEND_MINUTES: int = 30
+    AUTO_SUSPEND_MINUTES: int = 10
 
     # M9
     AWS_ACCESS_KEY_ID: str = ""
     AWS_SECRET_ACCESS_KEY: str = ""
     AWS_BUCKET_NAME: str = ""
     AWS_REGION: str = "eu-west-1"
+
+    # Security improvements
+    FRONTEND_URL: str = "http://localhost:5173"
+    HEARTBEAT_GRACE_MINUTES: int = 30
+    HEARTBEAT_FORCE_LOGOUT_MINUTES: int = 60
+    VAULT_TOTP_FAIL_LIMIT: int = 3
+    VAULT_LOCK_MINUTES: int = 15
+    AUTO_SUSPEND_ALERT_MINUTES: int = 10  # window before auto-suspend on HIGH/CRITICAL alert
 
     class Config:
         env_file = ".env"

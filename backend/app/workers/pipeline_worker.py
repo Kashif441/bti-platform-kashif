@@ -124,6 +124,26 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
                        event_data.get("detail", {}).get("host_pc", "") or
                        event_data.get("device_id", ""))
 
+        # Update heartbeat on every event — agent is alive
+        try:
+            from app.services.heartbeat_monitor import update_heartbeat
+            if user_id and user_id != "ANONYMOUS":
+                update_heartbeat(int(user_id))
+        except Exception:
+            pass
+
+        # Graceful shutdown — mark user offline, skip full pipeline
+        if event_type == "AGENT_SHUTDOWN":
+            try:
+                import redis as redis_lib
+                from app.core.config import settings as _settings
+                r = redis_lib.from_url(_settings.REDIS_URL)
+                r.setex(f"agent_offline:{user_id}", 86400, "graceful")  # 24h TTL
+                logger.info("AGENT_SHUTDOWN received for user %s — marked gracefully offline", user_id)
+            except Exception as _e:
+                logger.warning("Could not set agent_offline key: %s", _e)
+            return {}
+
         # Step 1: Asset Tier -> Signal D
         tier = get_asset_tier(event_data)
         signal_d = asset_tier_to_signal_d(tier)

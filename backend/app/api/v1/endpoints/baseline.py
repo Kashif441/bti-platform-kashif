@@ -106,6 +106,75 @@ def get_baseline(user_id: str, db: Session = Depends(get_db), current_user: User
     }
 
 
+@router.get("/{user_id}/peer-comparison", status_code=200)
+def get_peer_comparison(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """
+    Compare a user's baseline metrics against department peers.
+    Returns per-metric ratio (user_mean / peer_mean) and peer count.
+    """
+    try:
+        target = db.query(UserBaseline).filter(UserBaseline.user_id == user_id).first()
+        if not target or not target.baseline_dimensions:
+            return {"user_id": user_id, "peer_count": 0, "comparisons": [], "department": None}
+
+        dept = target.department
+        peers = db.query(UserBaseline).filter(
+            UserBaseline.department == dept,
+            UserBaseline.user_id != user_id,
+            UserBaseline.history_days >= 3,
+        ).all() if dept else []
+
+        user_dims = target.baseline_dimensions
+
+        # Metrics to compare — map baseline key → display label
+        METRICS = {
+            "file_access_velocity": "File Operations",
+            "external_usb_egress":  "USB Events",
+            "off_hours_operations": "After-Hours Activity",
+            "data_transfer_mb":     "Data Transfer (MB)",
+        }
+
+        comparisons = []
+        for key, label in METRICS.items():
+            user_val = float((user_dims.get(key) or {}).get("mean", 0))
+
+            if peers:
+                peer_vals = [
+                    float((p.baseline_dimensions.get(key) or {}).get("mean", 0))
+                    for p in peers
+                    if p.baseline_dimensions and key in p.baseline_dimensions
+                ]
+                peer_mean = sum(peer_vals) / len(peer_vals) if peer_vals else 0.0
+            else:
+                peer_mean = 0.0
+
+            if peer_mean > 0:
+                ratio = round(user_val / peer_mean, 2)
+            elif user_val > 0:
+                ratio = None  # no peer data to compare against
+            else:
+                ratio = 1.0
+
+            comparisons.append({
+                "metric":     key,
+                "label":      label,
+                "user_mean":  round(user_val, 2),
+                "peer_mean":  round(peer_mean, 2),
+                "ratio":      ratio,   # >1 means user is above peer average
+            })
+
+        return {
+            "user_id":    user_id,
+            "department": dept,
+            "peer_count": len(peers),
+            "comparisons": comparisons,
+        }
+
+    except Exception as e:
+        logger.error("Peer comparison error for %s: %s", user_id, e)
+        return {"user_id": user_id, "peer_count": 0, "comparisons": [], "department": None}
+
+
 @router.post("/{user_id}/reset", status_code=200)
 def reset_baseline(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     try:

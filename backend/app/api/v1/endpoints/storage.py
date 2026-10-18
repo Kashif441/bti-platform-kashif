@@ -9,11 +9,12 @@ Routes:
 """
 import os
 import logging
+from app.services.audit_service import write_audit as _write_audit
 from datetime import datetime, timezone
 from typing import Optional, List
 import boto3
 from botocore.client import Config
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query, Header, status
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -121,7 +122,6 @@ async def upload_backup(
     # Persist to StorageBackupEntry (immutable evidence chain) + AuditLog
     try:
         from app.models.storage import StorageBackupEntry
-        from app.models.audit import AuditLog
 
         entry = StorageBackupEntry(
             user_id=str(user_id),
@@ -132,27 +132,18 @@ async def upload_backup(
             content_type=file.content_type,
         )
         db.add(entry)
+        db.commit()
 
         try:
             numeric_entity_id = int(user_id)
         except (ValueError, TypeError):
             numeric_entity_id = 1
 
-        audit = AuditLog(
-            actor=str(user_id),
-            action="FILE_BACKUP_STORED",
-            entity_type="STORAGE",
-            entity_id=numeric_entity_id,
-            detail={
-                "s3_key": s3_key,
-                "user_id": user_id,
-                "reason": reason,
-                "filename": clean_filename,
-                "content_type": file.content_type,
-            }
-        )
-        db.add(audit)
-        db.commit()
+        _write_audit(db, actor=str(user_id), action="FILE_BACKUP_STORED",
+                     entity_type="STORAGE", entity_id=numeric_entity_id,
+                     detail={"s3_key": s3_key, "user_id": user_id,
+                             "reason": reason, "filename": clean_filename,
+                             "content_type": file.content_type})
     except Exception as audit_err:
         logger.warning(f"Could not record audit log for storage upload: {audit_err}")
         db.rollback()
@@ -182,15 +173,38 @@ async def upload_backup(
     }
 
 
+def _require_vault_totp(current_user: User, request: Request = None):
+    """Verify that the user has an active vault TOTP session in Redis."""
+    import redis as redis_lib
+    from app.core.config import settings
+    r = redis_lib.from_url(settings.REDIS_URL)
+    vault_key = f"vault_session:{current_user.id}"
+    if not r.exists(vault_key):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="VAULT_TOTP_REQUIRED",
+        )
+    # Refresh inactivity timer on every vault call
+    r.expire(vault_key, 600)
+
+
+def _log_vault_access(db: Session, user: User, action: str, detail: dict):
+    try:
+        _write_audit(db, actor=str(user.id), action=action,
+                     entity_type="STORAGE", entity_id=user.id, detail=detail)
+    except Exception as e:
+        logger.warning("Vault AuditLog error: %s", e)
+
+
 @router.get("/browse")
 def browse_backups(
     prefix: Optional[str] = Query(None, description="Optional folder prefix to filter objects"),
-    current_user: User = Depends(require_jwt_role(["admin", "team_lead", "manager", "hod"]))
+    current_user: User = Depends(require_jwt_role(["admin", "team_lead", "manager", "it_head"]))
 ):
     """
     GET /api/v1/storage/browse
     Lists backup artifacts in the MinIO S3 bucket.
-    Protected by RBAC: Requires 'admin', 'team_lead', 'manager', or 'hod' role.
+    Protected by RBAC: Requires 'admin', 'team_lead', 'manager', or 'it_head' role.
     """
     s3 = get_s3_client()
     ensure_bucket_exists(s3, S3_BUCKET)
@@ -278,16 +292,40 @@ def get_storage_audit_log(limit: int = 100, db: Session = Depends(get_db), curre
         return []
 
 
+@router.post("/vault-access")
+def vault_access(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    request: Request = None,
+):
+    """
+    POST /api/v1/storage/vault-access
+    Called by frontend after TOTP verification to open the vault.
+    Sends email notification and logs the access.
+    """
+    _require_vault_totp(current_user)
+    _log_vault_access(db, current_user, "VAULT_OPENED", {
+        "ip": request.client.host if request and request.client else "unknown",
+    })
+    from app.services.email_service import send_vault_access_notification
+    ip = request.client.host if request and request.client else "unknown"
+    send_vault_access_notification(current_user.email, current_user.full_name, ip)
+    return {"message": "Vault access granted."}
+
+
 @router.get("/my-files")
 def my_files(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
     """
     GET /api/v1/storage/my-files
-    Returns backup entries for the authenticated user. Matches by email or numeric user ID
-    to handle both browser logins (email) and Electron agent uploads (may use numeric ID).
+    Returns backup entries for the authenticated user. TOTP-gated for employees.
     """
+    if current_user.role.value == "employee":
+        _require_vault_totp(current_user)
+    _log_vault_access(db, current_user, "VAULT_FILES_LISTED", {})
+
     from app.models.storage import StorageBackupEntry
     from sqlalchemy import or_
     entries = (
@@ -315,13 +353,19 @@ def my_files(
 @router.get("/download/{file_path:path}")
 def download_backup(
     file_path: str,
-    current_user: User = Depends(require_jwt_role(["admin", "team_lead", "manager", "hod"]))
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_jwt_role(["admin", "team_lead", "manager", "it_head", "employee"])),
 ):
     """
     GET /api/v1/storage/download/{file_path}
     Generates a secure presigned download URL for the target backup artifact.
-    Protected by RBAC: Requires 'admin', 'team_lead', 'manager', or 'hod' role.
+    Protected by RBAC: Requires 'admin', 'team_lead', 'manager', or 'it_head' role.
     """
+    # Employees must have an active vault TOTP session to download
+    if current_user.role.value == "employee":
+        _require_vault_totp(current_user)
+    _log_vault_access(db, current_user, "VAULT_FILE_DOWNLOADED", {"s3_key": file_path})
+
     s3 = get_s3_client_public()
     try:
         presigned_url = s3.generate_presigned_url(
@@ -376,21 +420,14 @@ def submit_recovery_request(
         reason=reason,
     )
     db.add(req)
-
-    try:
-        audit = AuditLog(
-            actor=user_id,
-            action="RECOVERY_REQUEST_SUBMITTED",
-            entity_type="STORAGE",
-            entity_id=0,
-            detail={"s3_key": s3_key, "file_name": file_name, "reason": reason},
-        )
-        db.add(audit)
-    except Exception:
-        pass
-
     db.commit()
     db.refresh(req)
+    try:
+        _write_audit(db, actor=user_id, action="RECOVERY_REQUEST_SUBMITTED",
+                     entity_type="STORAGE", entity_id=req.id,
+                     detail={"s3_key": s3_key, "file_name": file_name, "reason": reason})
+    except Exception:
+        pass
     logger.info(f"Recovery request #{req.id} submitted by {user_id} for {s3_key}")
     return {
         "status": "submitted",
@@ -405,7 +442,7 @@ def submit_recovery_request(
 def list_recovery_requests(
     status_filter: Optional[str] = Query(None, alias="status"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_jwt_role(["admin", "manager", "hod", "team_lead"]))
+    current_user: User = Depends(require_jwt_role(["admin", "manager", "it_head", "team_lead"]))
 ):
     """
     GET /api/v1/storage/recovery/requests
@@ -475,7 +512,7 @@ def approve_recovery_request(
     request_id: int,
     payload: dict,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_jwt_role(["admin", "manager", "hod", "team_lead"]))
+    current_user: User = Depends(require_jwt_role(["admin", "manager", "it_head", "team_lead"]))
 ):
     """
     POST /api/v1/storage/recovery/{request_id}/approve
@@ -501,8 +538,9 @@ def approve_recovery_request(
     req.reviewed_at = datetime.now(timezone.utc)
     db.add(req)
 
-    # Generate pre-signed download URL
+    # Generate pre-signed download URL — sent to employee only, never returned to admin
     s3 = get_s3_client_public()
+    download_url = None
     try:
         download_url = s3.generate_presigned_url(
             "get_object",
@@ -510,29 +548,39 @@ def approve_recovery_request(
             ExpiresIn=3600
         )
     except Exception:
-        download_url = None
-
-    try:
-        audit = AuditLog(
-            actor=reviewed_by,
-            action="RECOVERY_REQUEST_APPROVED",
-            entity_type="STORAGE",
-            entity_id=req.id,
-            detail={"s3_key": req.s3_key, "user_id": req.user_id, "note": note},
-        )
-        db.add(audit)
-    except Exception:
         pass
+
+    # Email the download link directly to the employee
+    if download_url:
+        from app.services.email_service import _send
+        employee = db.query(User).filter(User.email == req.user_id).first()
+        if not employee:
+            try:
+                employee = db.query(User).filter(User.id == int(req.user_id)).first()
+            except (ValueError, TypeError):
+                employee = None
+        employee_email = employee.email if employee else req.user_id
+        _send(
+            employee_email,
+            f"BTI — Your file recovery request has been approved",
+            f"""<p>Your recovery request for <b>{req.file_name}</b> has been approved.</p>
+            <p><a href="{download_url}" style="background:#4f46e5;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:bold;">Download File</a></p>
+            <p style="color:#888;font-size:12px;">This link expires in 1 hour. Do not share it.</p>"""
+        )
 
     db.commit()
     logger.info(f"Recovery request #{request_id} approved by {reviewed_by}")
+    try:
+        _write_audit(db, actor=reviewed_by, action="RECOVERY_REQUEST_APPROVED",
+                     entity_type="STORAGE", entity_id=req.id,
+                     detail={"s3_key": req.s3_key, "user_id": req.user_id, "note": note},
+                     before={"status": "pending"}, after={"status": "approved"})
+    except Exception:
+        pass
     return {
-        "status":       "approved",
-        "request_id":   request_id,
-        "user_id":      req.user_id,
-        "file_name":    req.file_name,
-        "download_url": download_url,
-        "expires_in":   3600,
+        "status":     "approved",
+        "request_id": request_id,
+        "message":    f"Request approved. Download link sent to {employee_email if download_url else req.user_id} via email.",
     }
 
 
@@ -541,7 +589,7 @@ def reject_recovery_request(
     request_id: int,
     payload: dict,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_jwt_role(["admin", "manager", "hod", "team_lead"]))
+    current_user: User = Depends(require_jwt_role(["admin", "manager", "it_head", "team_lead"]))
 ):
     """
     POST /api/v1/storage/recovery/{request_id}/reject
@@ -566,20 +614,15 @@ def reject_recovery_request(
     req.reviewed_at = datetime.now(timezone.utc)
     db.add(req)
 
-    try:
-        audit = AuditLog(
-            actor=reviewed_by,
-            action="RECOVERY_REQUEST_REJECTED",
-            entity_type="STORAGE",
-            entity_id=req.id,
-            detail={"s3_key": req.s3_key, "user_id": req.user_id, "note": note},
-        )
-        db.add(audit)
-    except Exception:
-        pass
-
     db.commit()
     logger.info(f"Recovery request #{request_id} rejected by {reviewed_by}")
+    try:
+        _write_audit(db, actor=reviewed_by, action="RECOVERY_REQUEST_REJECTED",
+                     entity_type="STORAGE", entity_id=req.id,
+                     detail={"s3_key": req.s3_key, "user_id": req.user_id, "note": note},
+                     before={"status": "pending"}, after={"status": "rejected"})
+    except Exception:
+        pass
     return {"status": "rejected", "request_id": request_id}
 
 

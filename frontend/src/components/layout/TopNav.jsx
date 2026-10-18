@@ -1,4 +1,4 @@
-import { RefreshCw, Menu, Bell, Plus } from 'lucide-react'
+import { RefreshCw, Menu } from 'lucide-react'
 
 export default function TopNav({ title, subtitle, onRefresh, loading, onMenuOpen, alertCount = 0 }) {
   return (
@@ -19,20 +19,6 @@ export default function TopNav({ title, subtitle, onRefresh, loading, onMenuOpen
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
           </button>
         )}
-        <div className="relative">
-          <button className="p-1.5 rounded-lg border border-border text-text-muted hover:text-text-primary hover:bg-bg-800 transition-colors">
-            <Bell size={15} />
-          </button>
-          {alertCount > 0 && (
-            <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-risk-critical rounded-full text-[9px] text-white flex items-center justify-center font-bold">
-              {alertCount > 9 ? '9+' : alertCount}
-            </span>
-          )}
-        </div>
-        <button className="btn-primary gap-1.5 px-3 py-1.5 text-xs">
-          <Plus size={13} />
-          New Incident
-        </button>
       </div>
     </header>
   )

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Shield, Eye, EyeOff, AlertCircle } from 'lucide-react'
 import api from '../api/client'
 import { setAuth } from '../utils/auth'
+import { getApiError } from '../utils/format'
 
 export default function Login() {
   const [form, setForm] = useState({ username: '', password: '' })
@@ -26,10 +27,30 @@ export default function Login() {
         const me = await api.get('/auth/me', { headers: { Authorization: `Bearer ${data.access_token}` } })
         fullName = me.data?.full_name || ''
       } catch (e) { void e }
-      setAuth(data.access_token, { email: form.username, role: data.role, user_id: data.user_id, full_name: fullName })
-      navigate('/dashboard')
+      setAuth(data.access_token, {
+        email: form.username,
+        role: data.role,
+        user_id: data.user_id,
+        full_name: fullName,
+        totp_enabled: data.totp_enabled,
+        security_questions_set: data.security_questions_set,
+      })
+      // First-login onboarding: security questions first, then TOTP
+      if (!data.security_questions_set) {
+        navigate('/setup-security-questions')
+      } else if (data.role === 'employee' && !data.totp_enabled) {
+        navigate('/setup-totp')
+      } else {
+        navigate(data.role === 'employee' ? '/storage' : '/dashboard')
+      }
     } catch (err) {
-      setError(err.response?.data?.detail || 'Invalid credentials. Please try again.')
+      const detail = getApiError(err, '')
+      // Backend signals security challenge with SECURITY_CHALLENGE: prefix
+      if (detail.startsWith('SECURITY_CHALLENGE:')) {
+        navigate(`/security-challenge?email=${encodeURIComponent(form.username)}`)
+        return
+      }
+      setError(detail || 'Invalid credentials. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -109,10 +130,12 @@ export default function Login() {
 
           <div className="mt-5 pt-4 border-t border-border">
             <p className="text-xs text-text-muted mb-2">Demo credentials:</p>
-            <div className="grid grid-cols-2 gap-1.5 text-xs font-mono">
+            <div className="grid grid-cols-3 gap-1.5 text-xs font-mono">
               {[
-                ['admin@bti.local', 'Admin'],
-                ['analyst@bti.local', 'Analyst'],
+                ['admin@bti.local',    'Admin'],
+                ['ithead@bti.local',   'IT Head'],
+                ['manager@bti.local',  'Manager'],
+                ['analyst@bti.local',  'Analyst'],
                 ['employee@bti.local', 'Employee'],
               ].map(([email, role]) => (
                 <button
