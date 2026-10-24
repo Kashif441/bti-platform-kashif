@@ -32,13 +32,19 @@ DEFAULT_WEIGHTS = {
 CURRENT_WEIGHTS = DEFAULT_WEIGHTS.copy()
 
 
+_redis = None
+
+
 def _redis_client():
-    try:
-        import redis
-        import os
-        return redis.Redis.from_url(os.getenv("REDIS_URL", "redis://localhost:6379/0"), socket_timeout=1)
-    except Exception:
-        return None
+    global _redis
+    if _redis is None:
+        try:
+            import redis
+            import os
+            _redis = redis.Redis.from_url(os.getenv("REDIS_URL", "redis://localhost:6379/0"), socket_timeout=1)
+        except Exception:
+            return None
+    return _redis
 
 
 def _load_weights_from_redis() -> None:
@@ -56,7 +62,15 @@ def _load_weights_from_redis() -> None:
 
 
 def get_current_weights() -> Dict[str, float]:
-    """Return active weight configuration."""
+    """Return active weights. Read from Redis on every call so a change made through the API
+    reaches the pipeline worker and scheduler processes too, not just the API process."""
+    try:
+        r = _redis_client()
+        raw = r.get(_REDIS_WEIGHTS_KEY) if r else None
+        if raw:
+            return {**DEFAULT_WEIGHTS, **json.loads(raw)}
+    except Exception as e:
+        logger.debug("Weights read from Redis failed, using in-process copy: %s", e)
     return CURRENT_WEIGHTS.copy()
 
 
@@ -116,8 +130,9 @@ def asset_tier_to_signal_d(tier: str) -> float:
     TIER1 (Crown Jewels)  → 1.0
     TIER2 (Sensitive)     → 0.75
     TIER3 (Standard)      → 0.50
+    TIER4 (General)       → 0.25
     """
-    mapping = {"TIER1": 1.0, "TIER2": 0.75, "TIER3": 0.50}
+    mapping = {"TIER1": 1.0, "TIER2": 0.75, "TIER3": 0.50, "TIER4": 0.25}
     return mapping.get(tier.upper(), 0.50)
 
 
@@ -137,7 +152,7 @@ def fuse_signals(
     R = α·A + β·B + γ·C + δ·D
     Returns raw_score_r clamped to [0.0, 1.0].
     """
-    w = weights or CURRENT_WEIGHTS
+    w = weights or get_current_weights()
     alpha = w.get("alpha", 0.40)
     beta  = w.get("beta",  0.35)
     gamma = w.get("gamma", 0.15)

@@ -8,14 +8,18 @@ import logging
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Header, status
+from pydantic import BaseModel
 from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.rabbitmq import publish_event
 from app.models.event import NormalizedEvent
+from app.models.user import User
+from app.api.v1.endpoints.auth import get_current_user
 from app.api.v1.endpoints.usb import notify_usb_event
+from app.services.access import require_roles, agent_identity, user_identities, MANAGER_ROLES, STAFF_ROLES
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Ingestion — M1"])
@@ -43,8 +47,45 @@ _ACTIVITY_MAP = {
 }
 
 
+def _require_manager(current_user: User = Depends(get_current_user)) -> User:
+    require_roles(current_user, MANAGER_ROLES)
+    return current_user
+
+
+def _queue_state(queue_name: str = "raw_events") -> dict:
+    """Live RabbitMQ state: messages waiting and consumers attached to the pipeline queue."""
+    import os
+    import pika
+    try:
+        params = pika.ConnectionParameters(
+            host=os.getenv("RABBITMQ_HOST", "localhost"), port=int(os.getenv("RABBITMQ_PORT", "5672")),
+            credentials=pika.PlainCredentials(os.getenv("RABBITMQ_USER", "guest"), os.getenv("RABBITMQ_PASS", "guest")),
+            connection_attempts=1, socket_timeout=3)
+        conn = pika.BlockingConnection(params)
+        try:
+            q = conn.channel().queue_declare(queue=queue_name, durable=True, passive=True).method
+            return {"pipeline": "running" if q.consumer_count else "stopped",
+                    "queue_depth": q.message_count, "consumers": q.consumer_count}
+        finally:
+            conn.close()
+    except Exception as e:
+        logger.warning("Queue status check failed: %s", e)
+        return {"pipeline": "unreachable", "queue_depth": None, "consumers": 0}
+
+
+def _parse_ts(value) -> Optional[datetime]:
+    if not value:
+        return None
+    for fmt in (None, "%m/%d/%Y %H:%M:%S", "%Y-%m-%d %H:%M:%S"):
+        try:
+            return datetime.fromisoformat(str(value).replace("Z", "+00:00")) if fmt is None else datetime.strptime(str(value), fmt)
+        except ValueError:
+            continue
+    return None
+
+
 @router.get("/status", status_code=200)
-def get_ingestion_status(db: Session = Depends(get_db)):
+def get_ingestion_status(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     try:
         today_count = db.execute(
             text("SELECT COUNT(*) FROM normalized_events WHERE DATE(timestamp) = CURRENT_DATE")
@@ -64,22 +105,33 @@ def get_ingestion_status(db: Session = Depends(get_db)):
     except Exception:
         pass
 
+    queue = _queue_state()
     return {
-        "status": "healthy",
-        "pipeline": "running",
+        "status": "healthy" if queue["pipeline"] == "running" else "degraded",
         "connectors": connector_statuses,
         "events_processed_today": int(today_count),
         "total_events": int(total),
-        "queue_depth": 0,
+        **queue,
     }
 
 
 @router.post("/events", status_code=202)
-async def ingest_event(payload: dict, db: Session = Depends(get_db)):
+async def ingest_event(
+    payload: dict,
+    db: Session = Depends(get_db),
+    authorization: str = Header(default=None),
+    x_agent_token: str = Header(default=None),
+):
     """Accept a raw event, persist + publish to ML pipeline queue."""
-    user_id = str(payload.get("user_id", "UNKNOWN"))
+    # Validate agent token if provided (Bearer or X-Agent-Token header)
+    token_str = x_agent_token
+    if not token_str and authorization and authorization.startswith("Bearer "):
+        token_str = authorization.split(" ", 1)[1]
 
-    # Merge detail + metadata into the detail JSONB column for later querying
+    # A valid token's owner is the user — never the payload value
+    user_id = agent_identity(db, token_str) or str(payload.get("user_id", "UNKNOWN"))
+
+    # Merge detail + metadata + scan_result into the detail JSONB column for later querying
     detail_data = {}
     if payload.get("detail"):
         detail_data.update(payload["detail"])
@@ -87,6 +139,8 @@ async def ingest_event(payload: dict, db: Session = Depends(get_db)):
         detail_data.update(payload["metadata"])
     if payload.get("device_name"):
         detail_data["device_name"] = payload["device_name"]
+    if payload.get("scan_result"):
+        detail_data["scan_result"] = payload["scan_result"]
 
     # For email events, persist key features into detail so the UI can query them
     features = payload.get("features", {})
@@ -98,7 +152,7 @@ async def ingest_event(payload: dict, db: Session = Depends(get_db)):
     event = NormalizedEvent(
         user_id=user_id,
         event_type=payload.get("event_type", "unknown"),
-        action_type=payload.get("action_type"),
+        action_type=payload.get("action_type") or payload.get("action"),
         resource_accessed=payload.get("resource") or payload.get("resource_accessed"),
         destination_ip=payload.get("ip_address"),
         bytes_transferred=int(payload.get("bytes_transferred", 0)),
@@ -131,7 +185,7 @@ async def ingest_event(payload: dict, db: Session = Depends(get_db)):
 
 
 @router.post("/logs/{source}", status_code=202)
-def ingest_connector_log(source: str, payload: dict, db: Session = Depends(get_db)):
+def ingest_connector_log(source: str, payload: dict, db: Session = Depends(get_db), current_user: User = Depends(_require_manager)):
     """
     POST /ingestion/logs/{source}
     Connector webhook for VPN, GitLab, GDrive, Jira, Slack.
@@ -203,8 +257,9 @@ def ingest_connector_log(source: str, payload: dict, db: Session = Depends(get_d
 @router.post("/upload", status_code=202)
 async def upload_log_file(
     file: UploadFile = File(...),
-    source: Optional[str] = None,
+    source: Optional[str] = Form(None),
     db: Session = Depends(get_db),
+    current_user: User = Depends(_require_manager),
 ):
     """
     POST /ingestion/upload — manual CSV or JSON log file upload.
@@ -231,6 +286,7 @@ async def upload_log_file(
                 user_id = str(row.get("user_id") or row.get("user") or "upload_unknown")
                 event = NormalizedEvent(
                     user_id=user_id,
+                    timestamp=_parse_ts(row.get("timestamp") or row.get("date")) or datetime.utcnow(),
                     event_type=row.get("event_type", "upload_event"),
                     action_type=(source or row.get("source", "UPLOAD")).upper()[:50],
                     resource_accessed=str(row.get("resource", ""))[:255] or None,
@@ -265,6 +321,7 @@ async def upload_log_file(
             event_type = _ACTIVITY_MAP.get((row.get("activity") or "").lower(), row.get("event_type", "upload_event"))
             event = NormalizedEvent(
                 user_id=user_id,
+                timestamp=_parse_ts(row.get("timestamp") or row.get("date")) or datetime.utcnow(),
                 event_type=event_type,
                 action_type=(source or row.get("source", "UPLOAD")).upper()[:50],
                 resource_accessed=str(row.get("resource", row.get("filename", "")))[:255] or None,
@@ -297,6 +354,7 @@ async def upload_log_file(
 async def import_cert_dataset(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
+    current_user: User = Depends(_require_manager),
 ):
     """
     POST /ingestion/cert-dataset/import
@@ -414,3 +472,100 @@ async def import_cert_dataset(
         "skipped":  errors,
         "message":  f"Queued {accepted} events for ML pipeline processing.",
     }
+
+
+@router.get("/file-scans", status_code=200)
+def get_file_scans(
+    user_id: Optional[str] = None,
+    limit: int = 100,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    GET /ingestion/file-scans
+    Returns file scan events from normalized_events where event_type indicates
+    a file was scanned (malware_detected, disguised_file_detected, file_access).
+    Query param ?user_id= to filter by user.
+    """
+    FILE_TYPES = ("malware_detected", "disguised_file_detected", "file_access")
+
+    q = (
+        db.query(NormalizedEvent)
+        .filter(NormalizedEvent.event_type.in_(FILE_TYPES))
+    )
+    if current_user.role.value not in STAFF_ROLES:
+        q = q.filter(NormalizedEvent.user_id.in_(user_identities(current_user)))
+    elif user_id:
+        q = q.filter(NormalizedEvent.user_id == user_id)
+
+    events = q.order_by(NormalizedEvent.timestamp.desc()).limit(min(limit, 500)).all()
+
+    results = []
+    for ev in events:
+        detail = ev.detail or {}
+        scan   = detail.get("scan_result") or {}
+        # Only include events that have scan data
+        if not scan and ev.event_type == "file_access":
+            continue
+        results.append({
+            "id":            ev.id,
+            "user_id":       ev.user_id,
+            "event_type":    ev.event_type,
+            "filename":      ev.resource_accessed or scan.get("filename") or "unknown",
+            "timestamp":     ev.timestamp.isoformat() if ev.timestamp else None,
+            # scan result fields — fallback to detail summary if no full scan_result
+            "final_risk_tier":  scan.get("final_risk_tier")  or detail.get("risk_tier") or "UNKNOWN",
+            "final_risk_score": scan.get("final_risk_score"),
+            "is_malicious":     scan.get("is_malicious", ev.event_type == "malware_detected"),
+            "is_disguised":     scan.get("is_disguised", ev.event_type == "disguised_file_detected"),
+            "extension":        scan.get("extension"),
+            "real_extension":   scan.get("real_extension") or detail.get("real_extension"),
+            "vt_checked":       scan.get("vt_checked", False),
+            "vt_malicious":     scan.get("vt_malicious", 0),
+            "vt_suspicious":    scan.get("vt_suspicious", 0),
+            "vt_engines_total": scan.get("vt_engines_total", 0),
+            "vt_threat_name":   scan.get("vt_threat_name") or detail.get("vt_threat_name"),
+            "sha256":           scan.get("sha256"),
+            "admin_note":       detail.get("admin_note"),
+            "admin_note_at":    detail.get("admin_note_at"),
+        })
+
+    return results
+
+
+class NotePayload(BaseModel):
+    note: str
+
+
+@router.patch("/file-scans/{event_id}/note", status_code=200)
+def set_scan_note(
+    event_id: int,
+    body: NotePayload,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    PATCH /ingestion/file-scans/{event_id}/note
+    Admin/IT head writes a note on a file scan event. Stored in detail JSONB.
+    The note is visible to the user who owns the scan.
+    """
+    require_roles(current_user, ("admin", "it_head"))
+    event = db.query(NormalizedEvent).filter(NormalizedEvent.id == event_id).first()
+    if not event:
+        raise HTTPException(status_code=404, detail="Scan event not found")
+
+    detail = dict(event.detail or {})
+    detail["admin_note"]       = body.note.strip()
+    detail["admin_note_at"]    = datetime.utcnow().isoformat()
+    detail["admin_note_by"]    = current_user.email
+
+    # Use SQLAlchemy's JSONB update
+    from sqlalchemy import update
+    db.execute(
+        update(NormalizedEvent)
+        .where(NormalizedEvent.id == event_id)
+        .values(detail=detail)
+    )
+    db.commit()
+    logger.info(f"[SCAN NOTE] event_id={event_id} note saved")
+    return {"status": "saved", "event_id": event_id}

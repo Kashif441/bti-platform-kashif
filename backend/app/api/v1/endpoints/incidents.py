@@ -41,7 +41,7 @@ def create_incident(data: IncidentCreateIn, db: Session = Depends(get_db), curre
         risk_score=data.risk_score,
         severity=data.severity.upper(),
         status=IncidentStatus.OPEN.value,
-        assigned_to=data.assigned_to or "SOC Analyst",
+        assigned_to=data.assigned_to or None,
         summary=data.summary or f"Manually created incident for entity '{data.user_id}'.",
     )
     db.add(inc)
@@ -96,7 +96,7 @@ def list_incidents(
                 "risk_score": r_score,
                 "severity": r_sev,
                 "status": r_stat,
-                "assigned_to": r.assigned_to or "SOC Analyst",
+                "assigned_to": r.assigned_to or None,
                 "summary": r_sum,
                 "created_at": c_at,
                 "updated_at": u_at
@@ -157,11 +157,46 @@ def get_incident(incident_id: int, db: Session = Depends(get_db), current_user: 
         "risk_score": r_score,
         "severity": r_sev,
         "status": r_stat,
-        "assigned_to": r.assigned_to or "SOC Analyst",
+        "assigned_to": r.assigned_to or None,
         "summary": r.summary or f"Automated SOC incident case for entity '{r_user}'.",
         "created_at": r.created_at.isoformat() if r.created_at else datetime.utcnow().isoformat(),
         "updated_at": r.updated_at.isoformat() if r.updated_at else None
     }
+
+@router.get("/{incident_id}/timeline", status_code=200)
+def get_incident_timeline(incident_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    from app.models.audit import AuditLog
+    r = db.query(IncidentCase).filter(IncidentCase.id == incident_id).first()
+    if not r:
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    events = [{
+        "type": "opened",
+        "actor": "ML pipeline",
+        "detail": f"Case {r.case_number} opened",
+        "created_at": r.created_at.isoformat() if r.created_at else None,
+    }]
+    logs = (
+        db.query(AuditLog)
+        .filter(
+            ((AuditLog.entity_type == "INCIDENT") & (AuditLog.action == "INCIDENT_STATUS_CHANGED")) |
+            (AuditLog.entity_type == "INCIDENT_NOTE"),
+            AuditLog.entity_id == incident_id,
+        )
+        .order_by(AuditLog.id.asc())
+        .all()
+    )
+    for log in logs:
+        d = log.detail or {}
+        if log.entity_type == "INCIDENT_NOTE":
+            events.append({"type": "note", "actor": log.actor, "detail": "Added a note",
+                           "created_at": log.created_at.isoformat() if log.created_at else None})
+        else:
+            events.append({"type": "status", "actor": log.actor,
+                           "detail": f"{d.get('from_status', '?').title()} → {d.get('to_status', '?').title()}",
+                           "to_status": d.get("to_status"),
+                           "created_at": log.created_at.isoformat() if log.created_at else None})
+    return events
 
 @router.get("/{incident_id}/notes", status_code=200)
 def get_incident_notes(incident_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
@@ -194,8 +229,10 @@ def get_incident_notes(incident_id: int, db: Session = Depends(get_db), current_
 def add_incident_note(incident_id: int, data: dict, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Persists an analyst note as an audit log entry."""
     from app.services.audit_service import write_audit as _write_audit
-    author = data.get("user_id") or data.get("author") or "SOC Analyst"
-    note   = data.get("note") or data.get("content") or ""
+    author = current_user.full_name or current_user.email
+    note   = (data.get("note") or data.get("content") or "").strip()
+    if not note:
+        raise HTTPException(status_code=422, detail="Note cannot be empty")
     entry  = _write_audit(db, actor=author, action="INCIDENT_NOTE_ADDED",
                           entity_type="INCIDENT_NOTE", entity_id=incident_id,
                           detail={"note": note, "incident_id": incident_id})
@@ -211,8 +248,11 @@ def update_incident_status(incident_id: int, data: IncidentStatusUpdate, db: Ses
     r = db.query(IncidentCase).filter(IncidentCase.id == incident_id).first()
     if not r:
         raise HTTPException(status_code=404, detail="Incident not found")
+    new_status = data.status.lower()
+    if new_status not in {s.value for s in IncidentStatus}:
+        raise HTTPException(status_code=422, detail=f"Invalid status '{data.status}'")
     prev_status = str(getattr(r.status, "value", r.status) or "").upper()
-    r.status = data.status.lower()
+    r.status = new_status
     r.updated_at = datetime.utcnow()
     db.commit()
 
@@ -241,7 +281,7 @@ def assign_incident(incident_id: int, data: dict, db: Session = Depends(get_db),
     r = db.query(IncidentCase).filter(IncidentCase.id == incident_id).first()
     if not r:
         raise HTTPException(status_code=404, detail="Incident not found")
-    analyst = data.get("assigned_to", "SOC Analyst")
+    analyst = (data.get("assigned_to") or "").strip() or None
     r.assigned_to = analyst
     r.updated_at = datetime.utcnow()
     db.commit()
@@ -273,7 +313,7 @@ def export_incident_pdf(incident_id: int, db: Session = Depends(get_db), current
     r_sev   = str(getattr(r.severity, "value", r.severity) or "HIGH").upper()
     r_stat  = str(getattr(r.status,   "value", r.status)   or "OPEN").upper()
     r_case  = r.case_number or f"INC-{incident_id:06d}"
-    r_assgn = r.assigned_to or "SOC Analyst"
+    r_assgn = r.assigned_to or "Unassigned"
     c_at    = r.created_at.strftime("%d %B %Y, %H:%M UTC") if r.created_at else "N/A"
     u_at    = r.updated_at.strftime("%d %B %Y, %H:%M UTC") if r.updated_at else "N/A"
     gen_at  = datetime.now(timezone.utc).strftime("%d %B %Y, %H:%M UTC")

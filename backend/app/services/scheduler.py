@@ -3,7 +3,7 @@ from datetime import datetime
 from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import FastAPI
 from app.core.database import SessionLocal
-from app.services.baseline_service import BaselineService
+from app.services.baseline_service import recompute_baseline
 from app.services.alert_escalation_worker import check_and_escalate_alerts
 
 logger = logging.getLogger(__name__)
@@ -17,11 +17,11 @@ def _nightly_baseline_recompute() -> None:
             text("SELECT DISTINCT user_id FROM normalized_events WHERE timestamp >= NOW() - INTERVAL '30 days'")
         )
         user_ids = [row[0] for row in result.fetchall()]
-        svc = BaselineService(db)
         for uid in user_ids:
             try:
-                svc.recompute_baseline(uid)
+                recompute_baseline(db, uid)
             except Exception as exc:
+                db.rollback()
                 logger.error("[Scheduler] Failed for %s: %s", uid, exc)
     finally:
         db.close()

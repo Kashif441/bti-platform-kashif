@@ -7,12 +7,13 @@ Events: Issue created, Issue updated, Issue deleted, Comment created
 """
 import logging
 from datetime import datetime, timezone
+from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.services.connector_utils import touch_connector
+from app.services.connector_utils import touch_connector, require_connector_secret
 from app.core.rabbitmq import publish_event
 from app.models.event import NormalizedEvent
 
@@ -26,7 +27,14 @@ def _after_hours() -> bool:
 
 
 @router.post("/jira", status_code=202)
-async def jira_webhook(payload: dict, db: Session = Depends(get_db)):
+async def jira_webhook(
+    payload: dict,
+    secret: Optional[str] = Query(None),
+    x_webhook_secret: Optional[str] = Header(None),
+    db: Session = Depends(get_db),
+):
+    # Jira's webhook UI cannot add custom headers, so the secret may come as ?secret=
+    require_connector_secret(db, "jira", x_webhook_secret or secret)
     webhook_event = payload.get("webhookEvent", "")
 
     # ── Extract user ──────────────────────────────────────────────────────────

@@ -25,7 +25,6 @@ class AlertStatus(str, enum.Enum):
     pending = "pending"
     sent = "sent"
     failed = "failed"
-    acknowledged = "acknowledged"
 
 
 class Alert(Base):

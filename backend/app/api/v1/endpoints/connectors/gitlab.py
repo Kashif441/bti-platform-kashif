@@ -17,18 +17,10 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.rabbitmq import publish_event
 from app.models.event import NormalizedEvent
-from app.services.connector_utils import touch_connector
+from app.services.connector_utils import touch_connector, require_connector_secret
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Connector — GitLab"])
-
-GITLAB_SECRET = os.getenv("GITLAB_WEBHOOK_SECRET", "")
-
-
-def _verify_token(token: str):
-    if GITLAB_SECRET and token != GITLAB_SECRET:
-        raise HTTPException(status_code=403, detail="Invalid GitLab webhook token")
-
 
 def _after_hours(dt: datetime) -> bool:
     return dt.hour < 8 or dt.hour >= 18
@@ -40,7 +32,7 @@ async def gitlab_webhook(
     x_gitlab_token: str = Header(default="", alias="X-Gitlab-Token"),
     db: Session = Depends(get_db),
 ):
-    _verify_token(x_gitlab_token)
+    require_connector_secret(db, "gitlab", x_gitlab_token)
 
     kind = payload.get("object_kind", "push")
 

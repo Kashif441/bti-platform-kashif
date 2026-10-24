@@ -3,7 +3,7 @@ from app.api.v1.endpoints import (
     auth, ingestion, assets, baseline,
     anomaly, risk, explain, incidents,
     alerts, audit, heatmap, hunt, storage,
-    users, usb, connector_config, reports, retrain,
+    users, usb, connector_config, reports, retrain, agent,
 )
 from app.api.v1.endpoints.connectors import gitlab, slack, jira, gdrive, vpn, gmail
 
@@ -26,6 +26,7 @@ api_router.include_router(users.router,      prefix="/users",      tags=["Users"
 api_router.include_router(usb.router,        prefix="/usb",        tags=["USB Activity"])
 api_router.include_router(reports.router,    prefix="/reports",    tags=["Reports"])
 api_router.include_router(retrain.router,    prefix="/admin",      tags=["Model Retraining"])
+api_router.include_router(agent.router,      prefix="/agent",      tags=["Agent Provisioning"])
 
 # ── Connector management (connect/disconnect/status) ─────────────────────────
 api_router.include_router(connector_config.router, prefix="/connectors", tags=["Connector Management"])

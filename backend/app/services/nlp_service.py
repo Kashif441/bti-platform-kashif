@@ -1,450 +1,379 @@
 """
 app/services/nlp_service.py
-M5.1 Natural Language Threat Hunting Query Engine.
-Translates analyst questions into SQL filters over audit_log + risk_scores.
+M5.1 Natural Language Threat Hunting.
+
+A query is parsed into structured criteria (sources, users, risk band, time window,
+hours, event types, size, free-text terms). Every criterion is applied to every
+source it makes sense for; results from all sources are merged by time and only
+then cut to the limit. When nothing matches, nothing is returned.
 """
 import re
 import logging
-from typing import Dict, Any, List
-from sqlalchemy.orm import Session
+from typing import Any, Dict, List, Optional, Set, Tuple
+
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
-# Keyword → SQL clause for normalized_events (if table exists)
-KEYWORD_FILTERS = {
-    "usb":          "action_type ILIKE '%usb%' OR resource_accessed ILIKE '%usb%'",
-    "removable":    "action_type ILIKE '%usb%' OR action_type ILIKE '%removable%'",
-    "payroll":      "resource_accessed ILIKE '%payroll%' OR destination_ip ILIKE '%payroll%'",
-    "database":     "resource_accessed ILIKE '%db%' OR resource_accessed ILIKE '%database%'",
-    "vpn":          "event_type = 'vpn' OR action_type ILIKE '%vpn%'",
-    "login":        "action_type ILIKE '%login%' OR action_type ILIKE '%logon%'",
-    "failed login": "action_type ILIKE '%fail%' AND action_type ILIKE '%login%'",
-    "download":     "action_type ILIKE '%download%' OR bytes_transferred > 5000000",
-    "bulk":         "bytes_transferred > 5000000",
-    "exfil":        "action_type ILIKE '%share%' OR bytes_transferred > 10000000",
-    "print":        "action_type ILIKE '%print%'",
-    "email":        "event_type ILIKE '%email%' OR event_type ILIKE '%mail%'",
-    "forward":      "action_type ILIKE '%forward%'",
-    "external":     "destination_ip NOT ILIKE '192.168.%' AND destination_ip NOT ILIKE '10.%' AND destination_ip IS NOT NULL",
-    "file":         "event_type ILIKE '%file%'",
-    "new device":   "action_type ILIKE '%new%device%' OR action_type ILIKE '%device%connect%'",
+WORK_START, WORK_END = 9, 18
+LARGE_BYTES = 5_000_000
+
+EVENT_TYPE_WORDS: Dict[str, List[str]] = {
+    "usb":       ["usb_device", "usb_file_copy"],
+    "removable": ["usb_device", "usb_file_copy"],
+    "device":    ["usb_device"],
+    "file":      ["file_access", "file_copy", "usb_file_copy"],
+    "files":     ["file_access", "file_copy", "usb_file_copy"],
+    "copy":      ["file_copy", "usb_file_copy"],
+    "copied":    ["file_copy", "usb_file_copy"],
+    "copies":    ["file_copy", "usb_file_copy"],
+    "web":       ["http_activity"],
+    "http":      ["http_activity"],
+    "browsing":  ["http_activity"],
+    "website":   ["http_activity"],
+    "upload":    ["http_activity"],
+    "uploads":   ["http_activity"],
+    "email":     ["email_activity"],
+    "emails":    ["email_activity"],
+    "mail":      ["email_activity"],
+    "vpn":       ["vpn_connection"],
+    "login":     ["user_logon"],
+    "logins":    ["user_logon"],
+    "logon":     ["user_logon"],
+    "logons":    ["user_logon"],
+    "logoff":    ["user_logoff"],
+    "logout":    ["user_logoff"],
+    "malware":   ["malware_detected", "disguised_file_detected"],
+    "disguised": ["disguised_file_detected"],
+    "commit":    ["code_commit"],
+    "commits":   ["code_commit"],
+    "code":      ["code_commit"],
+    "ticket":    ["ticket_activity"],
+    "tickets":   ["ticket_activity"],
+    "slack":     ["message_activity"],
+    "message":   ["message_activity"],
+    "messages":  ["message_activity"],
 }
-
-# Keyword → audit_log action patterns (fallback when normalized_events is empty)
-AUDIT_KEYWORD_FILTERS = {
-    "pipeline":     "a.action ILIKE '%PIPELINE%'",
-    "alert":        "a.action ILIKE '%ALERT%'",
-    "incident":     "a.action ILIKE '%INCIDENT%'",
-    "suspend":      "a.action ILIKE '%SUSPENSION%'",
-    "login":        "a.action ILIKE '%LOGIN%'",
-    "critical":     "a.detail::text ILIKE '%CRITICAL%'",
-    "high":         "a.detail::text ILIKE '%HIGH%'",
-    "medium":       "a.detail::text ILIKE '%MEDIUM%'",
-    "exfil":        "a.detail::text ILIKE '%exfil%'",
-    "usb":          "a.detail::text ILIKE '%usb%' OR a.detail::text ILIKE '%device%'",
-    "email":        "a.detail::text ILIKE '%email%'",
-    "file":         "a.detail::text ILIKE '%file%'",
+SIZE_WORDS = {"large", "big", "bulk", "huge"}
+ALERT_WORDS = {"alert", "alerts"}
+INCIDENT_WORDS = {"incident", "incidents", "case", "cases"}
+RISK_WORDS = {"risky", "score", "scores", "scored", "riskiest"}
+BAND_WORDS = {"critical": "CRITICAL", "high": "HIGH", "medium": "MEDIUM", "moderate": "MEDIUM", "low": "LOW"}
+STOPWORDS = {
+    "show", "find", "get", "list", "all", "the", "a", "an", "me", "for", "in", "of", "to", "and", "or",
+    "with", "from", "by", "who", "what", "when", "where", "that", "this", "is", "are", "was", "were",
+    "any", "on", "at", "did", "do", "does", "has", "have", "users", "user", "events", "event", "activity",
+    "activities", "records", "data", "risk", "today", "yesterday", "week", "hour", "hours", "after",
+    "night", "weekend", "last", "past", "days", "day", "before", "outside", "business", "off", "pipeline",
+    "made", "their", "them", "which", "employee", "employees", "account", "accounts",
+    "connection", "connections", "connect", "connected", "session", "sessions", "transfer", "transfers",
+    "access", "accessed", "accessing", "sent", "send", "visit", "visits", "visited", "happened",
+    "suspicious", "unusual", "anomalous", "behaviour", "behavior", "logs", "log",
+    "involving", "involve", "involves", "related", "about", "containing", "contains", "contain", "named",
+    "like", "into", "onto", "via", "using", "used", "between", "during", "please", "can", "you", "there",
 }
+BAND_ORDER = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
 
 
-def parse_natural_language_query(query: str) -> Dict[str, Any]:
-    """
-    Extracts structured hunting criteria from a natural language query.
-    Returns: user_id, time_filter, hour_filter, keywords, risk_band filter.
-    """
+def _known_users(db: Session) -> Dict[str, str]:
+    rows = db.execute(text("""
+        SELECT user_id FROM normalized_events UNION SELECT user_id FROM risk_scores
+        UNION SELECT user_id FROM alerts UNION SELECT user_id FROM incident_cases
+    """)).fetchall()
+    return {str(r[0]).lower(): str(r[0]) for r in rows if r[0]}
+
+
+def parse_query(db: Session, query: str) -> Dict[str, Any]:
     q = query.lower()
-    filters_norm = []   # for normalized_events
-    filters_audit = []  # for audit_log fallback
-    extracted = {
-        "keywords":    [],
-        "user_id":     None,
-        "time_filter": None,
-        "hour_filter": None,
-        "risk_band":   None,
-    }
+    tokens = re.findall(r"[a-z0-9_.@:-]+", q)
+    known = _known_users(db)
+    consumed: Set[str] = set()
 
-    # 1. User identification
-    user_match = re.search(r'\b(?:user|usr|emp|employee)[\s_-]+([a-zA-Z0-9_]+)\b', q)
-    if user_match:
-        candidate = user_match.group(1)
-        if candidate.upper() not in ("S", "ID", "NAME", "ALL", "WHO", "THAT", "WITH"):
-            extracted["user_id"] = candidate
-            filters_norm.append("user_id ILIKE :user_id")
-            filters_audit.append("a.actor ILIKE :user_id")
+    users = []
+    for t in tokens:
+        if t in known and known[t] not in users:
+            users.append(known[t])
+            consumed.add(t)
+    unknown_user = None
+    m = re.search(r"\b(?:user|employee)\s+([a-z0-9_.@:-]+)", q)
+    if m and m.group(1) not in known and m.group(1) not in STOPWORDS:
+        unknown_user = m.group(1)
+        consumed.add(unknown_user)
 
-    # 2. Risk band keywords
-    if any(w in q for w in ["critical", "critically"]):
-        extracted["risk_band"] = "CRITICAL"
-    elif any(w in q for w in ["high risk", "high-risk", "high band"]):
-        extracted["risk_band"] = "HIGH"
-    elif any(w in q for w in ["medium risk", "medium band", "moderate"]):
-        extracted["risk_band"] = "MEDIUM"
-    elif any(w in q for w in ["low risk", "low band", "lowest", "safest", "no threat", "clean"]):
-        extracted["risk_band"] = "LOW"
+    band = next((BAND_WORDS[t] for t in tokens if t in BAND_WORDS), None)
+    consumed.update(t for t in tokens if t in BAND_WORDS)
 
-    # 3. Time-of-day filters
-    if "midnight" in q or "after midnight" in q:
-        extracted["hour_filter"] = "00:00–05:00"
-        filters_norm.append("EXTRACT(HOUR FROM timestamp) >= 0 AND EXTRACT(HOUR FROM timestamp) < 6")
-        filters_audit.append("EXTRACT(HOUR FROM a.created_at) >= 0 AND EXTRACT(HOUR FROM a.created_at) < 6")
-    elif "after hours" in q or "off hours" in q or "after-hours" in q:
-        extracted["hour_filter"] = "Outside 09:00–18:00"
-        filters_norm.append("(EXTRACT(HOUR FROM timestamp) < 9 OR EXTRACT(HOUR FROM timestamp) >= 18)")
-        filters_audit.append("(EXTRACT(HOUR FROM a.created_at) < 9 OR EXTRACT(HOUR FROM a.created_at) >= 18)")
-    elif "weekend" in q:
-        extracted["hour_filter"] = "Weekend"
-        filters_norm.append("EXTRACT(DOW FROM timestamp) IN (0, 6)")
-        filters_audit.append("EXTRACT(DOW FROM a.created_at) IN (0, 6)")
-
-    # 4. Relative date filters
-    if "last week" in q or "this week" in q:
-        extracted["time_filter"] = "Last 7 days"
-        filters_norm.append("timestamp >= NOW() - INTERVAL '7 days'")
-        filters_audit.append("a.created_at >= NOW() - INTERVAL '7 days'")
-    elif "yesterday" in q:
-        extracted["time_filter"] = "Yesterday"
-        filters_norm.append("timestamp >= NOW() - INTERVAL '2 days' AND timestamp < NOW() - INTERVAL '1 day'")
-        filters_audit.append("a.created_at >= NOW() - INTERVAL '2 days' AND a.created_at < NOW() - INTERVAL '1 day'")
-    elif "today" in q or "last 24 hours" in q or "24 hours" in q:
-        extracted["time_filter"] = "Last 24 hours"
-        filters_norm.append("timestamp >= NOW() - INTERVAL '24 hours'")
-        filters_audit.append("a.created_at >= NOW() - INTERVAL '24 hours'")
+    time_filter = None
+    days_m = re.search(r"\blast\s+(\d+)\s+days?\b", q)
+    if days_m:
+        time_filter = ("days", int(days_m.group(1)))
     elif "last hour" in q:
-        extracted["time_filter"] = "Last hour"
-        filters_norm.append("timestamp >= NOW() - INTERVAL '1 hour'")
-        filters_audit.append("a.created_at >= NOW() - INTERVAL '1 hour'")
+        time_filter = ("hours", 1)
+    elif "yesterday" in q:
+        time_filter = ("yesterday", None)
+    elif "today" in q or "24 hours" in q:
+        time_filter = ("hours", 24)
+    elif "this week" in q or "last week" in q or "past week" in q:
+        time_filter = ("days", 7)
+    elif "this month" in q or "last month" in q:
+        time_filter = ("days", 30)
 
-    # 5. Keyword filters
-    for word, sql_clause in KEYWORD_FILTERS.items():
-        if word in q:
-            extracted["keywords"].append(word)
-            filters_norm.append(f"({sql_clause})")
+    hour_filter = None
+    if "weekend" in q:
+        hour_filter = "weekend"
+    elif "midnight" in q or "night" in q:
+        hour_filter = "night"
+    elif re.search(r"after[\s-]hours|off[\s-]hours|outside business", q):
+        hour_filter = "after_hours"
 
-    for word, sql_clause in AUDIT_KEYWORD_FILTERS.items():
-        if word in q and sql_clause not in filters_audit:
-            if word not in [k for k in KEYWORD_FILTERS if k in q]:
-                extracted["keywords"].append(word) if word not in extracted["keywords"] else None
-            filters_audit.append(f"({sql_clause})")
+    event_types: List[str] = []
+    for t in tokens:
+        if t in EVENT_TYPE_WORDS:
+            consumed.add(t)
+            for et in EVENT_TYPE_WORDS[t]:
+                if et not in event_types:
+                    event_types.append(et)
+    large = any(t in SIZE_WORDS for t in tokens)
+    consumed.update(t for t in tokens if t in SIZE_WORDS)
 
-    # Escape % in static ILIKE patterns to %% for psycopg2
-    # (bind params like :user_id are fine — psycopg2 only interprets %name% as placeholders)
-    def _escape_pct(s: str) -> str:
-        # Only escape % that are part of ILIKE patterns (not bind param markers)
-        # We do this by replacing standalone % (not followed by () with %%)
-        import re as _re
-        return _re.sub(r"(?<!%)%(?![%(])", "%%", s)
+    wants_alerts = any(t in ALERT_WORDS for t in tokens)
+    wants_incidents = any(t in INCIDENT_WORDS for t in tokens)
+    wants_risk = any(t in RISK_WORDS for t in tokens) or (band is not None and "events" not in tokens and not event_types)
+    consumed.update(t for t in tokens if t in ALERT_WORDS | INCIDENT_WORDS | RISK_WORDS)
 
-    norm_where  = " AND ".join(_escape_pct(f) for f in filters_norm)  if filters_norm  else "1=1"
-    audit_where = " AND ".join(_escape_pct(f) for f in filters_audit) if filters_audit else "1=1"
+    terms = [t.strip(".:-") for t in tokens
+             if t not in consumed and t not in STOPWORDS and len(t.strip(".:-")) > 2 and not t.isdigit()]
+    terms = list(dict.fromkeys(terms))[:4]
+
+    sources = []
+    if wants_alerts:
+        sources.append("alerts")
+    if wants_incidents:
+        sources.append("incidents")
+    if wants_risk:
+        sources.append("risk_scores")
+    if not sources or event_types or large or terms:
+        sources.insert(0, "events")
 
     return {
-        "norm_where":    norm_where,
-        "audit_where":   audit_where,
-        "extracted_entities": extracted,
-        # Legacy key for schema compatibility
-        "where_clause":  norm_where,
+        "sources": sources, "users": users, "unknown_user": unknown_user, "risk_band": band,
+        "time_filter": time_filter, "hour_filter": hour_filter, "event_types": event_types,
+        "large": large, "terms": terms,
     }
 
 
-def _safe_rollback(db: Session):
-    try:
-        db.rollback()
-    except Exception:
-        pass
+def _bands_for(band: Optional[str]) -> List[str]:
+    if band in ("CRITICAL", "HIGH"):
+        return BAND_ORDER[BAND_ORDER.index(band):]
+    return [band] if band else []
 
 
-
-def execute_threat_hunt(db: Session, query: str, limit: int = 50) -> Dict[str, Any]:
-    """
-    Multi-source threat hunt:
-      1. normalized_events  (SIEM table — may be empty)
-      2. alerts table       (when query mentions alerts)
-      3. incidents table    (when query mentions incidents)
-      4. risk_scores        (when query mentions risk bands or user scores)
-      5. audit_log          (general fallback — always has data after pipeline runs)
-    Results are enriched with MITRE ATT&CK TTPs per user from event_explanations.
-    """
-    from app.services.risk_engine import sigmoid_transform, to_display_score
-
-    parsed   = parse_natural_language_query(query)
-    criteria = parsed["extracted_entities"]
-    timeline: List[Dict] = []
-    q_lower  = query.lower()
+def _time_sql(col: str, tf) -> Optional[str]:
+    if not tf:
+        return None
+    kind, n = tf
+    if kind == "days":
+        return f"{col} >= NOW() - INTERVAL '{int(n)} days'"
+    if kind == "hours":
+        return f"{col} >= NOW() - INTERVAL '{int(n)} hours'"
+    if kind == "yesterday":
+        return f"{col} >= date_trunc('day', NOW()) - INTERVAL '1 day' AND {col} < date_trunc('day', NOW())"
+    return None
 
 
-    uid_val  = criteria.get("user_id")    # raw user id string or None
-    band_val = criteria.get("risk_band")  # 'CRITICAL' / 'HIGH' / 'MEDIUM' / 'LOW' / None
+def _hour_sql(col: str, hf: Optional[str]) -> Optional[str]:
+    if hf == "after_hours":
+        return f"(EXTRACT(HOUR FROM {col}) < {WORK_START} OR EXTRACT(HOUR FROM {col}) >= {WORK_END})"
+    if hf == "night":
+        return f"EXTRACT(HOUR FROM {col}) < 6"
+    if hf == "weekend":
+        return f"EXTRACT(DOW FROM {col}) IN (0, 6)"
+    return None
 
-    # ── Helper: build time WHERE fragment for a column ─────────────────────────
-    def _time_clause(col: str) -> str:
-        """Return SQL time restriction for a given timestamp column."""
-        if "last week" in q_lower or "this week" in q_lower:
-            return f"{col} >= NOW() - INTERVAL '7 days'"
-        if "yesterday" in q_lower:
-            return f"{col} >= NOW() - INTERVAL '2 days' AND {col} < NOW() - INTERVAL '1 day'"
-        if "today" in q_lower or "24 hours" in q_lower:
-            return f"{col} >= NOW() - INTERVAL '24 hours'"
-        if "last hour" in q_lower:
-            return f"{col} >= NOW() - INTERVAL '1 hour'"
-        return ""
 
-    # ── 1. normalized_events ───────────────────────────────────────────────────
-    try:
-        sql = text(f"""
-            SELECT id, event_id, user_id, timestamp, event_type, action_type,
-                   resource_accessed, destination_ip, bytes_transferred
-            FROM normalized_events
-            WHERE {parsed['norm_where']}
-            ORDER BY timestamp DESC
-            LIMIT :limit
-        """)
-        params: Dict[str, Any] = {"limit": limit}
-        if uid_val:
-            params["user_id"] = f"%{uid_val}%"
-        rows = db.execute(sql, params).fetchall()
+def _latest_scores(db: Session) -> Dict[str, Tuple[int, str]]:
+    from app.services.risk_engine import sigmoid_transform, to_display_score, classify_band
+    rows = db.execute(text("""
+        SELECT DISTINCT ON (user_id) user_id, raw_score_r FROM risk_scores
+        WHERE raw_score_r IS NOT NULL ORDER BY user_id, id DESC
+    """)).fetchall()
+    out = {}
+    for uid, raw in rows:
+        s = to_display_score(sigmoid_transform(float(raw)))
+        out[str(uid)] = (s, classify_band(s))
+    return out
+
+
+def _run(db: Session, base_sql: str, where: List[str], params: Dict[str, Any], order: str, limit: int):
+    clause = " AND ".join(where) if where else "TRUE"
+    total = db.execute(text(f"SELECT COUNT(*) FROM ({base_sql} WHERE {clause}) s"), params).scalar() or 0
+    rows = db.execute(text(f"{base_sql} WHERE {clause} ORDER BY {order} LIMIT :limit"), {**params, "limit": limit}).fetchall()
+    return int(total), rows
+
+
+def execute_threat_hunt(db: Session, query: str, limit: int = 100) -> Dict[str, Any]:
+    c = parse_query(db, query)
+    scores = _latest_scores(db)
+    timeline: List[Dict[str, Any]] = []
+    counts: Dict[str, int] = {}
+
+    if c["unknown_user"]:
+        return _response(query, c, timeline, counts, db, scores,
+                         note=f"No user named '{c['unknown_user']}' exists in the monitored data.")
+
+    band_users = None
+    if c["risk_band"]:
+        allowed = _bands_for(c["risk_band"])
+        band_users = [u for u, (_, b) in scores.items() if b in allowed]
+
+    def user_filter(col: str, where: List[str], params: Dict[str, Any]) -> bool:
+        users = c["users"]
+        if band_users is not None:
+            users = [u for u in (users or band_users) if u in band_users]
+            if not users:
+                return False
+        if users:
+            where.append(f"{col} = ANY(:users)")
+            params["users"] = users
+        return True
+
+    def term_filter(cols: List[str], where: List[str], params: Dict[str, Any]):
+        for i, term in enumerate(c["terms"]):
+            params[f"t{i}"] = f"%{term}%"
+            where.append("(" + " OR ".join(f"{col} ILIKE :t{i}" for col in cols) + ")")
+
+    # Events
+    if "events" in c["sources"]:
+        where, params = [], {}
+        if user_filter("user_id", where, params):
+            if c["event_types"]:
+                where.append("event_type = ANY(:etypes)")
+                params["etypes"] = c["event_types"]
+            if c["large"]:
+                where.append(f"bytes_transferred > {LARGE_BYTES}")
+            for clause in (_time_sql("timestamp", c["time_filter"]), _hour_sql("timestamp", c["hour_filter"])):
+                if clause:
+                    where.append(clause)
+            term_filter(["resource_accessed", "destination_ip", "action_type", "event_type", "COALESCE(detail::text, '')"], where, params)
+            total, rows = _run(db, """SELECT id, user_id, timestamp, event_type, action_type, resource_accessed,
+                                             destination_ip, bytes_transferred, detail FROM normalized_events""",
+                               where, params, "timestamp DESC", limit)
+            counts["events"] = total
+            for r in rows:
+                s = scores.get(str(r[1]))
+                timeline.append({
+                    "id": r[0], "user_id": str(r[1]), "timestamp": r[2].isoformat() if r[2] else None,
+                    "event_type": r[3] or "unknown", "action": r[4] or (r[3] or "event"),
+                    "resource": r[5], "destination": r[6], "bytes": int(r[7] or 0) or None,
+                    "risk_score": None, "risk_band": None,
+                    "user_score": s[0] if s else None, "user_band": s[1] if s else None,
+                    "source": "events", "detail": r[8] if isinstance(r[8], dict) else None,
+                })
+
+    # Alerts
+    if "alerts" in c["sources"]:
+        where, params = [], {}
+        if c["users"]:
+            where.append("user_id = ANY(:users)")
+            params["users"] = c["users"]
+        if c["risk_band"]:
+            where.append("risk_band = ANY(:bands)")
+            params["bands"] = _bands_for(c["risk_band"])
+        for clause in (_time_sql("created_at", c["time_filter"]), _hour_sql("created_at", c["hour_filter"])):
+            if clause:
+                where.append(clause)
+        term_filter(["message"], where, params)
+        total, rows = _run(db, "SELECT id, user_id, risk_band, risk_score, message, created_at, status, incident_id FROM alerts",
+                           where, params, "created_at DESC", limit)
+        counts["alerts"] = total
         for r in rows:
             timeline.append({
-                "id": r[0], "event_id": r[1], "user_id": r[2],
-                "timestamp":   r[3].isoformat() if r[3] else None,
-                "event_type":  r[4] or "UNKNOWN",
-                "action":      r[5] or "—",
-                "resource":    r[6], "destination": r[7], "bytes": r[8],
-                "risk_score":  None, "risk_band": None, "source": "normalized_events",
+                "id": r[0], "user_id": str(r[1] or "system"), "timestamp": r[5].isoformat() if r[5] else None,
+                "event_type": "alert", "action": f"Alert #{r[0]}", "resource": r[4],
+                "risk_score": float(r[3]) if r[3] is not None else None, "risk_band": str(r[2]) if r[2] else None,
+                "source": "alerts", "link": f"/incidents/{r[7]}" if r[7] else None,
+                "detail": {"status": str(r[6]) if r[6] else None},
             })
-    except Exception as e:
-        logger.debug(f"normalized_events skipped: {e}")
-        _safe_rollback(db)
 
-    # ── 2. alerts table ────────────────────────────────────────────────────────
-    if any(w in q_lower for w in ("alert", "alerts")):
-        try:
-            parts = ["1=1"]
-            params_a: Dict[str, Any] = {"limit": limit}
-            if uid_val:
-                parts.append("user_id ILIKE :user_id")
-                params_a["user_id"] = f"%{uid_val}%"
-            if band_val:
-                parts.append(f"risk_band = '{band_val}'")
-            tc = _time_clause("created_at")
-            if tc:
-                parts.append(tc)
-            where = " AND ".join(parts)
-            rows = db.execute(text(f"""
-                SELECT id, user_id, risk_band, message, created_at
-                FROM alerts
-                WHERE {where}
-                ORDER BY created_at DESC
-                LIMIT :limit
-            """), params_a).fetchall()
-            for r in rows:
-                timeline.append({
-                    "id": r[0], "event_id": None, "user_id": r[1] or "system",
-                    "timestamp":  r[4].isoformat() if r[4] else None,
-                    "event_type": "ALERT",
-                    "action":     "ALERT_CREATED",
-                    "resource":   f"alert #{r[0]}",
-                    "destination": None, "bytes": None,
-                    "risk_score": None,
-                    "risk_band":  str(r[2]) if r[2] else None,
-                    "source":     "alerts",
-                    "detail":     {"message": r[3], "risk_band": str(r[2]) if r[2] else None},
-                })
-        except Exception as e:
-            logger.debug(f"alerts query failed: {e}")
-            _safe_rollback(db)
+    # Incidents
+    if "incidents" in c["sources"]:
+        where, params = [], {}
+        if c["users"]:
+            where.append("user_id = ANY(:users)")
+            params["users"] = c["users"]
+        if c["risk_band"]:
+            where.append("UPPER(severity) = ANY(:bands)")
+            params["bands"] = _bands_for(c["risk_band"])
+        for clause in (_time_sql("created_at", c["time_filter"]), _hour_sql("created_at", c["hour_filter"])):
+            if clause:
+                where.append(clause)
+        term_filter(["COALESCE(summary, '')", "case_number"], where, params)
+        total, rows = _run(db, "SELECT id, case_number, user_id, severity, status, risk_score, summary, created_at FROM incident_cases",
+                           where, params, "created_at DESC", limit)
+        counts["incidents"] = total
+        for r in rows:
+            timeline.append({
+                "id": r[0], "user_id": str(r[2] or "system"), "timestamp": r[7].isoformat() if r[7] else None,
+                "event_type": "incident", "action": r[1], "resource": r[6],
+                "risk_score": float(r[5]) if r[5] is not None else None, "risk_band": str(r[3]).upper() if r[3] else None,
+                "source": "incidents", "link": f"/incidents/{r[0]}", "detail": {"status": str(r[4]).upper() if r[4] else None},
+            })
 
-    # ── 3. incidents table ────────────────────────────────────────────────────
-    if any(w in q_lower for w in ("incident", "incidents", "case")):
-        try:
-            parts = ["1=1"]
-            params_i: Dict[str, Any] = {"limit": limit}
-            if uid_val:
-                parts.append("user_id ILIKE :user_id")
-                params_i["user_id"] = f"%{uid_val}%"
-            if band_val:
-                parts.append(f"severity = '{band_val}'")
-            tc = _time_clause("created_at")
-            if tc:
-                parts.append(tc)
-            where = " AND ".join(parts)
-            rows = db.execute(text(f"""
-                SELECT id, case_number, user_id, severity, status, risk_score, summary, created_at
-                FROM incidents
-                WHERE {where}
-                ORDER BY created_at DESC
-                LIMIT :limit
-            """), params_i).fetchall()
-            for r in rows:
-                timeline.append({
-                    "id": r[0], "event_id": r[1], "user_id": r[2] or "system",
-                    "timestamp":  r[7].isoformat() if r[7] else None,
-                    "event_type": "INCIDENT",
-                    "action":     "INCIDENT_CREATED",
-                    "resource":   r[1] or f"incident #{r[0]}",
-                    "destination": None, "bytes": None,
-                    "risk_score": float(r[5]) if r[5] else None,
-                    "risk_band":  str(r[3]) if r[3] else None,
-                    "source":     "incidents",
-                    "detail":     {"case": r[1], "status": r[4], "summary": r[6], "severity": str(r[3]) if r[3] else None},
-                })
-        except Exception as e:
-            logger.debug(f"incidents query failed: {e}")
-            _safe_rollback(db)
+    # Users by current risk
+    if "risk_scores" in c["sources"]:
+        allowed = _bands_for(c["risk_band"])
+        matched = [(u, s, b) for u, (s, b) in scores.items()
+                   if (not allowed or b in allowed) and (not c["users"] or u in c["users"])]
+        matched.sort(key=lambda x: x[1], reverse=True)
+        counts["users"] = len(matched)
+        when = dict(db.execute(text("""
+            SELECT DISTINCT ON (user_id) user_id, computed_at FROM risk_scores ORDER BY user_id, id DESC
+        """)).fetchall())
+        for u, s, b in matched[:limit]:
+            at = when.get(u)
+            timeline.append({
+                "id": abs(hash(u)) % 10**9, "user_id": u, "timestamp": at.isoformat() if at else None,
+                "event_type": "risk_score", "action": "Current risk score", "resource": None,
+                "risk_score": s, "risk_band": b, "source": "risk_scores", "link": f"/users/{u}",
+            })
 
-    # ── 4. risk_scores — for band/user queries ─────────────────────────────────
-    if band_val or (uid_val and not timeline):
-        try:
-            parts = ["1=1"]
-            params_r: Dict[str, Any] = {"limit": limit}
-            if uid_val:
-                parts.append("user_id ILIKE :user_id")
-                params_r["user_id"] = f"%{uid_val}%"
-            if band_val == "CRITICAL":
-                parts.append("risk_band = 'CRITICAL'")
-            elif band_val == "HIGH":
-                parts.append("risk_band IN ('HIGH','CRITICAL')")
-            elif band_val == "MEDIUM":
-                parts.append("risk_band = 'MEDIUM'")
-            elif band_val == "LOW":
-                parts.append("risk_band = 'LOW'")
-            tc = _time_clause("computed_at")
-            if tc:
-                parts.append(tc)
-            hour_f = criteria.get("hour_filter")
-            if hour_f:
-                if "Outside" in hour_f:
-                    parts.append("(EXTRACT(HOUR FROM computed_at) < 9 OR EXTRACT(HOUR FROM computed_at) >= 18)")
-                elif "00:00" in hour_f:
-                    parts.append("EXTRACT(HOUR FROM computed_at) < 6")
-            where = " AND ".join(parts)
-            rows = db.execute(text(f"""
-                SELECT id, user_id, raw_score_r, risk_band, computed_at
-                FROM risk_scores
-                WHERE {where}
-                ORDER BY computed_at DESC
-                LIMIT :limit
-            """), params_r).fetchall()
-            for r in rows:
-                display = to_display_score(sigmoid_transform(float(r[2]))) if r[2] is not None else None
-                band    = str(r[3]) if r[3] else None
-                timeline.append({
-                    "id": r[0], "event_id": None, "user_id": r[1] or "unknown",
-                    "timestamp":  r[4].isoformat() if r[4] else None,
-                    "event_type": "RISK_SCORE",
-                    "action":     "RISK_COMPUTED",
-                    "resource":   f"risk_score #{r[0]}",
-                    "destination": None, "bytes": None,
-                    "risk_score": display,
-                    "risk_band":  band,
-                    "source":     "risk_scores",
-                    "detail":     {"display_score": display, "risk_band": band, "raw_score_r": float(r[2]) if r[2] else None},
-                })
-        except Exception as e:
-            logger.debug(f"risk_scores query failed: {e}")
-            _safe_rollback(db)
-
-    # ── 5. audit_log — runs if nothing found yet ──────────────────────────────
-    # Extract meaningful words from the raw query for free-text search.
-    # Skip stopwords and words already handled by other strategies.
-    STOPWORDS = {"show", "find", "get", "list", "all", "the", "a", "an", "me",
-                 "for", "in", "of", "to", "and", "or", "with", "from", "by",
-                 "who", "what", "when", "where", "that", "this", "is", "are",
-                 "users", "user", "events", "event", "data", "records"}
-    raw_words = [w for w in re.sub(r"[^a-z0-9 ]", " ", q_lower).split()
-                 if len(w) > 2 and w not in STOPWORDS]
-
-    # Words not already captured by keyword lists become free-text search terms
-    known = set(criteria.get("keywords", []))
-    free_words = [w for w in raw_words if w not in known
-                  and w not in ("critical", "high", "medium", "low", "lowest",
-                                "highest", "today", "yesterday", "week", "hour",
-                                "hours", "after", "before", "last", "this")]
-
-    if not timeline:
-        try:
-            parts = ["1=1"]
-            params_au: Dict[str, Any] = {"limit": limit}
-
-            if uid_val:
-                parts.append("actor ILIKE :user_id")
-                params_au["user_id"] = f"%{uid_val}%"
-
-            # Free-text: match any word against action, entity_type, detail
-            for i, word in enumerate(free_words[:3]):
-                key = f"fw{i}"
-                params_au[key] = f"%{word}%"
-                parts.append(
-                    f"(a.action ILIKE :{key} OR a.entity_type ILIKE :{key} "
-                    f"OR a.detail::text ILIKE :{key})"
-                )
-
-            tc = _time_clause("created_at")
-            if tc:
-                parts.append(tc)
-            hour_f = criteria.get("hour_filter")
-            if hour_f and "Outside" in hour_f:
-                parts.append("(EXTRACT(HOUR FROM created_at) < 9 OR EXTRACT(HOUR FROM created_at) >= 18)")
-
-            where = " AND ".join(parts)
-            rows = db.execute(text(f"""
-                SELECT a.id, a.actor, a.action, a.entity_type, a.entity_id,
-                       a.detail, a.created_at,
-                       r.raw_score_r, r.risk_band
-                FROM audit_log a
-                LEFT JOIN LATERAL (
-                    SELECT raw_score_r, risk_band
-                    FROM risk_scores
-                    WHERE user_id = a.actor
-                    ORDER BY computed_at DESC
-                    LIMIT 1
-                ) r ON true
-                WHERE {where}
-                ORDER BY a.created_at DESC
-                LIMIT :limit
-            """), params_au).fetchall()
-
-            seen: set = set()
-            for row in rows:
-                if row[0] in seen:
-                    continue
-                seen.add(row[0])
-                detail = row[5] or {}
-                if not isinstance(detail, dict):
-                    detail = {}
-                display_score = None
-                band = None
-                if row[7] is not None:
-                    display_score = to_display_score(sigmoid_transform(float(row[7])))
-                    band = str(row[8]) if row[8] else None
-                elif "display_score" in detail:
-                    display_score = detail["display_score"]
-                    band = detail.get("risk_band")
-                timeline.append({
-                    "id": row[0], "event_id": None, "user_id": row[1] or "system",
-                    "timestamp":   row[6].isoformat() if row[6] else None,
-                    "event_type":  row[3] or "AUDIT",
-                    "action":      row[2] or "EVENT",
-                    "resource":    f"{row[3]} #{row[4]}" if row[4] else str(row[3] or "—"),
-                    "destination": None, "bytes": None,
-                    "risk_score":  display_score,
-                    "risk_band":   band,
-                    "source":      "audit_log",
-                    "detail":      detail,
-                })
-        except Exception as e:
-            logger.error(f"audit_log fallback failed: {e}")
-            _safe_rollback(db)
-
-    # Add matched free-text words to criteria so frontend can show them as tags
-    if free_words:
-        criteria["keywords"] = criteria.get("keywords", []) + free_words[:3]
+    timeline.sort(key=lambda t: t.get("timestamp") or "", reverse=True)
+    return _response(query, c, timeline[:limit], counts, db, scores)
 
 
+def _response(query, c, timeline, counts, db, scores, note: Optional[str] = None) -> Dict[str, Any]:
+    latest = db.execute(text("SELECT MAX(timestamp) FROM normalized_events")).scalar()
+    hits: Dict[str, int] = {}
+    for t in timeline:
+        hits[t["user_id"]] = hits.get(t["user_id"], 0) + 1
+    user_summary = sorted(
+        [{"user_id": u, "hits": n, "score": scores.get(u, (None, None))[0], "risk_band": scores.get(u, (None, None))[1]}
+         for u, n in hits.items()],
+        key=lambda x: (-x["hits"], x["user_id"]))
+    tf = c["time_filter"]
+    time_label = None
+    if tf:
+        time_label = {"days": f"Last {tf[1]} days", "hours": "Last hour" if tf[1] == 1 else f"Last {tf[1]} hours",
+                      "yesterday": "Yesterday"}[tf[0]]
+    hour_label = {"after_hours": f"Outside {WORK_START:02d}:00–{WORK_END:02d}:00", "night": "00:00–06:00",
+                  "weekend": "Weekends"}.get(c["hour_filter"])
+    band_label = None
+    if c["risk_band"]:
+        band_label = f"{c['risk_band']} or above" if c["risk_band"] in ("HIGH",) else c["risk_band"]
+    criteria = {
+        "sources": c["sources"], "users": c["users"], "risk_band": band_label, "time_filter": time_label,
+        "hour_filter": hour_label, "event_types": c["event_types"], "large_transfers": c["large"],
+        "keywords": c["terms"],
+    }
     return {
-        "query":                query,
-        "matched_events_count": len(timeline),
-        "extracted_criteria":   criteria,
-        "generated_sql_filter": parsed["audit_where"],
-        "timeline":             timeline[:limit],
+        "query": query,
+        "matched_events_count": sum(counts.values()),
+        "counts": counts,
+        "extracted_criteria": criteria,
+        "generated_sql_filter": "; ".join(f"{k}={v}" for k, v in criteria.items() if v),
+        "timeline": timeline,
+        "user_summary": user_summary,
+        "latest_event_at": latest.isoformat() if latest else None,
+        "note": note,
     }

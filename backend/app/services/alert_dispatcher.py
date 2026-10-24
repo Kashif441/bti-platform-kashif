@@ -37,22 +37,6 @@ from app.schemas.alert import AlertDispatchResponse, ChannelLogOut
 
 logger = logging.getLogger(__name__)
 
-# ── Risk thresholds ───────────────────────────────────────────────────────────
-RISK_BANDS = [
-    (0.75, "CRITICAL"),
-    (0.55, "HIGH"),
-    (0.35, "MEDIUM"),
-    (0.0,  "LOW"),
-]
-
-
-def _band_from_score(score: float) -> str:
-    for threshold, band in RISK_BANDS:
-        if score >= threshold:
-            return band
-    return "LOW"
-
-
 # ── HTML email template ───────────────────────────────────────────────────────
 _EMAIL_HTML_TEMPLATE = """\
 <!DOCTYPE html>
@@ -146,11 +130,10 @@ class AlertDispatcher:
         event_type: str = "",
         hostname: str = "",
     ) -> AlertDispatchResponse:
-        risk_band = _band_from_score(signal_a)
-        message = self._build_message(user_id, signal_a, risk_band, event_type, hostname)
-        
-        # Calculate display score for frontend (0-100)
+        from app.services.risk_engine import classify_band
         display_score = risk_score if risk_score is not None else round(signal_a * 100, 2)
+        risk_band = classify_band(int(round(display_score)))
+        message = self._build_message(user_id, signal_a, risk_band, event_type, hostname)
 
         # ── Create master alert record ────────────────────────────────────
         alert = Alert(
@@ -239,7 +222,7 @@ class AlertDispatcher:
                         risk_score=float(risk_score),
                         severity=sev_map.get(risk_band, "HIGH"),
                         status=IncidentStatus.OPEN.value,
-                        assigned_to="SOC Analyst",
+                        assigned_to=None,
                         summary=f"Auto-generated incident: {risk_band} anomaly detected for '{user_id}'. Signal A={signal_a:.4f}.",
                     )
                     self.db.add(inc)

@@ -8,7 +8,7 @@ Subscribe to: message.channels, file_shared, member_joined_channel
 import hashlib
 import hmac
 import logging
-import os
+import time
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Header, Request, HTTPException, Depends
@@ -17,30 +17,30 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.rabbitmq import publish_event
 from app.models.event import NormalizedEvent
-from app.services.connector_utils import touch_connector
+from app.services.connector_utils import touch_connector, connector_secret
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Connector — Slack"])
 
-SLACK_SIGNING_SECRET = os.getenv("SLACK_SIGNING_SECRET", "")
+_MAX_SKEW_SECONDS = 300
 
 
-async def _verify_slack_signature(request: Request):
-    """Verify Slack request signature to prevent spoofing."""
-    if not SLACK_SIGNING_SECRET:
-        return  # skip verification if secret not configured
+async def _verify_slack_signature(request: Request, db: Session):
+    """Verify Slack's request signature with the signing secret saved on the Connectors page."""
+    secret = connector_secret(db, "slack")
+    if not secret:
+        raise HTTPException(status_code=403, detail="The slack connector is not enabled.")
 
     ts = request.headers.get("X-Slack-Request-Timestamp", "")
     sig = request.headers.get("X-Slack-Signature", "")
+    try:
+        if abs(time.time() - int(ts)) > _MAX_SKEW_SECONDS:
+            raise ValueError
+    except ValueError:
+        raise HTTPException(status_code=403, detail="Stale or missing Slack timestamp")
+
     body = (await request.body()).decode("utf-8")
-
-    base = f"v0:{ts}:{body}"
-    expected = "v0=" + hmac.new(
-        SLACK_SIGNING_SECRET.encode(),
-        base.encode(),
-        hashlib.sha256
-    ).hexdigest()
-
+    expected = "v0=" + hmac.new(secret.encode(), f"v0:{ts}:{body}".encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(expected, sig):
         raise HTTPException(status_code=403, detail="Invalid Slack signature")
 
@@ -55,6 +55,7 @@ def _after_hours(ts_str: str) -> bool:
 
 @router.post("/slack", status_code=200)
 async def slack_webhook(request: Request, db: Session = Depends(get_db)):
+    await _verify_slack_signature(request, db)
     payload = await request.json()
 
     # ── URL Verification (Slack sends this on first setup) ────────────────────

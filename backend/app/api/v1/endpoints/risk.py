@@ -92,33 +92,46 @@ def compute_risk(body: ComputeIn, current_user: User = Depends(get_current_user)
 def get_top_risk_scores(limit: int = 50, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """GET /api/v1/risk/scores/top — returns distinct top at-risk users from real database."""
     try:
-        records = (
-            db.query(RiskScore)
-            .order_by(RiskScore.raw_score_r.desc(), RiskScore.id.desc())
-            .all()
-        )
+        records = db.query(RiskScore).order_by(RiskScore.id.desc()).all()
         results = []
         seen = set()
         for r in records:
-            if r.user_id and r.user_id not in seen:
+            if r.user_id and r.user_id not in seen and r.raw_score_r is not None:
                 seen.add(r.user_id)
-                prob_p = sigmoid_transform(r.raw_score_r) if hasattr(r, "raw_score_r") and r.raw_score_r is not None else 0.75
-                s = to_display_score(prob_p)
+                s = to_display_score(sigmoid_transform(r.raw_score_r))
                 results.append({
                     "user_id": r.user_id,
                     "username": r.user_id,
-                    "department": "Monitored Workstation (PC-1)",
                     "raw_score_r": r.raw_score_r,
                     "display_score": s,
-                    "risk_band": str(getattr(r.risk_band, "value", r.risk_band)) if r.risk_band else "HIGH",
+                    "risk_band": classify_band(s),
                     "computed_at": r.computed_at.isoformat() if hasattr(r.computed_at, "isoformat") and r.computed_at else None,
                 })
-                if len(results) >= limit:
-                    break
-        return results
+        results.sort(key=lambda x: x["display_score"], reverse=True)
+        return results[:limit]
     except Exception as e:
         logger.error(f"Error fetching top risk scores: {e}")
         return []
+
+@router.get("/scores/{user_id}/history", status_code=status.HTTP_200_OK)
+def get_user_risk_history(user_id: str, limit: int = 60, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    rows = (
+        db.query(RiskScore)
+        .filter(RiskScore.user_id == str(user_id))
+        .order_by(RiskScore.computed_at.desc())
+        .limit(limit)
+        .all()
+    )
+    return [
+        {
+            "computed_at":   r.computed_at.isoformat() if r.computed_at else None,
+            "display_score": to_display_score(sigmoid_transform(r.raw_score_r)),
+            "risk_band":     str(getattr(r.risk_band, "value", r.risk_band)),
+            "signal_a": r.signal_a, "signal_b": r.signal_b, "signal_c": r.signal_c, "signal_d": r.signal_d,
+        }
+        for r in reversed(rows)
+    ]
+
 
 @router.get("/scores/{user_id}/latest", status_code=status.HTTP_200_OK)
 def get_user_latest_risk(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
@@ -130,43 +143,29 @@ def get_user_latest_risk(user_id: str, db: Session = Depends(get_db), current_us
             .order_by(RiskScore.id.desc())
             .first()
         )
-        if record:
-            prob_p = sigmoid_transform(record.raw_score_r) if hasattr(record, "raw_score_r") and record.raw_score_r is not None else 0.75
+        if record and record.raw_score_r is not None:
+            prob_p = sigmoid_transform(record.raw_score_r)
             display_score = to_display_score(prob_p)
             return {
                 "id": record.id,
                 "user_id": record.user_id,
-                "signal_a": getattr(record, "signal_a", 0.8),
-                "signal_b": getattr(record, "signal_b", 0.7),
-                "signal_c": getattr(record, "signal_c", 0.6),
-                "signal_d": getattr(record, "signal_d", 0.7),
-                "raw_score_r": getattr(record, "raw_score_r", 0.75),
+                "signal_a": record.signal_a,
+                "signal_b": record.signal_b,
+                "signal_c": record.signal_c,
+                "signal_d": record.signal_d,
+                "raw_score_r": record.raw_score_r,
                 "probability_p": prob_p,
                 "display_score": display_score,
                 "score": display_score,
-                "risk_band": str(getattr(record.risk_band, "value", record.risk_band)) if record.risk_band else "HIGH",
+                "risk_band": classify_band(display_score),
+                "context": record.context_snapshot or {},
                 "weights": get_current_weights(),
                 "computed_at": record.computed_at.isoformat() if hasattr(record.computed_at, "isoformat") and record.computed_at else None,
             }
     except Exception as e:
         logger.error(f"Error fetching latest risk for user {user_id}: {e}")
 
-    # Fallback
-    return {
-        "user_id": str(user_id),
-        "signal_a": 0.82,
-        "signal_b": 0.74,
-        "signal_c": 0.65,
-        "signal_d": 0.70,
-        "raw_score_r": 0.76,
-        "probability_p": 0.81,
-        "display_score": 78,
-        "score": 78,
-        "risk_band": "HIGH",
-        "weights": get_current_weights(),
-        "computed_at": datetime.utcnow().isoformat(),
-        "is_synthetic": True,
-    }
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No risk score computed for '{user_id}' yet.")
 
 @router.get("/scores/{user_id}/trend", status_code=status.HTTP_200_OK)
 def get_user_risk_trend(user_id: str, days: int = 7, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):

@@ -99,6 +99,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: bti_worker
+    restart: unless-stopped
     env_file:
       - .env
     environment:
@@ -122,6 +123,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: bti_scheduler
+    restart: unless-stopped
     env_file:
       - .env
     environment:

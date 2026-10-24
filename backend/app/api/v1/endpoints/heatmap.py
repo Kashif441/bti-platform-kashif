@@ -1,207 +1,141 @@
 """
 app/api/v1/endpoints/heatmap.py
-M8 Heatmap Endpoints — real departmental risk posture from DB.
+M8 Heatmap — departmental risk posture built from real risk scores.
 
-Department assignment strategy:
-  1. Try SQL join (users table with department_id) — works for platform users
-  2. Fall back to EMPLOYEE_DEPT_MAP — maps monitored employee IDs to departments
-  3. Ungrouped employees go to "General"
+Departments come from the users/departments tables (monitored ids such as
+'alice_chen' match the user alice.chen@...). Accounts that match no employee are
+grouped as "Unassigned". A department's score is the mean of its members' latest
+display scores, the same number each member shows on their profile.
 """
 import logging
-from datetime import datetime, timedelta, timezone
-from typing import List, Dict
-from fastapi import APIRouter, Depends
+from collections import defaultdict
+from datetime import timedelta
+from typing import Any, Dict, List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func
 from sqlalchemy.orm import Session
-from sqlalchemy import text
 
 from app.core.database import get_db
-from app.models.user import User
+from app.models.user import User, Department
+from app.models.risk import RiskScore
+from app.models.event import NormalizedEvent
 from app.api.v1.endpoints.auth import get_current_user
-from app.services.risk_engine import sigmoid_transform, to_display_score
+from app.services.risk_engine import sigmoid_transform, to_display_score, classify_band
 
 logger = logging.getLogger("bti.heatmap")
 router = APIRouter(tags=["Heatmap — M8"])
 
-# ── Employee → Department mapping ─────────────────────────────────────────────
-# Add any monitored employee user_id here to assign them to a department.
-# These are the employee IDs stored in risk_scores.user_id (not platform login users).
-EMPLOYEE_DEPT_MAP: Dict[str, str] = {
-    # Engineering
-    "kashif":           "Engineering",
-    "moueed_test":      "Engineering",
-    "1":                "Engineering",
-    "alice_chen":       "Engineering",
-    "bob_patel":        "Engineering",
-    "frank_liu":        "Engineering",
-    "karen_fox":        "Engineering",
-    "nathan_grey":      "Engineering",
-    # Finance
-    "david_kim":        "Finance",
-    "henry_bell":       "Finance",
-    "leo_mason":        "Finance",
-    "olivia_stone":     "Finance",
-    # Finance & Research
-    "MOUEED":           "Finance & Research",
-    "zara_ali":         "Finance & Research",
-    # HR
-    "carol_james":      "HR",
-    "mia_torres":       "HR",
-    # Marketing
-    "emily_ross":       "Marketing",
-    "james_wu":         "Marketing",
-    # Operations
-    "grace_omar":       "Operations",
-    "irene_khan":       "Operations",
-    # IT Operations
-    "admin":            "IT Operations",
-    "it_admin":         "IT Operations",
-    "teamlead":         "IT Operations",
-    # Executive & Admin
-    "ceo":              "Executive & Admin",
-    "cfo":              "Executive & Admin",
-    "admin_test":       "Executive & Admin",
-}
-
-TREND_LABELS = ["Day -6", "Day -5", "Day -4", "Day -3", "Day -2", "Yesterday", "Today"]
-
-FALLBACK_TRENDS: Dict[str, List[int]] = {
-    "Finance & Research":  [52, 55, 60, 68, 72, 76, 78],
-    "Engineering":         [45, 48, 52, 55, 59, 62, 64],
-    "IT Operations":       [40, 42, 46, 48, 50, 51, 52],
-    "Executive & Admin":   [30, 31, 32, 33, 34, 34, 35],
-    "General":             [35, 36, 38, 38, 40, 41, 42],
-}
+UNASSIGNED = "Unassigned"
 
 
-def _band(score: float) -> str:
-    if score >= 75: return "CRITICAL"
-    if score >= 60: return "HIGH"
-    if score >= 40: return "MEDIUM"
-    return "LOW"
+def _department_lookup(db: Session) -> Dict[str, str]:
+    names = {d.id: d.name for d in db.query(Department).all()}
+    lookup: Dict[str, str] = {}
+    for u in db.query(User).all():
+        dept = names.get(u.department_id)
+        if not dept or not u.email:
+            continue
+        local = u.email.split("@")[0]
+        for key in (u.email.lower(), local.lower(), local.replace(".", "_").lower(), str(u.id)):
+            lookup.setdefault(key, dept)
+    return lookup
 
 
-def _resolve_dept(user_id: str, dept_from_db: str | None) -> str:
-    """Return department name: prefer DB join result, fall back to mapping."""
-    if dept_from_db and dept_from_db != "General":
-        return dept_from_db
-    return EMPLOYEE_DEPT_MAP.get(str(user_id), "General")
+def _collect(db: Session):
+    """Per-user latest score and per-user-per-day last score, plus department membership."""
+    lookup = _department_lookup(db)
+    latest: Dict[str, Dict[str, Any]] = {}
+    daily: Dict[str, Dict[Any, int]] = defaultdict(dict)
+
+    rows = (db.query(RiskScore.user_id, RiskScore.raw_score_r, RiskScore.computed_at)
+            .filter(RiskScore.raw_score_r.isnot(None))
+            .order_by(RiskScore.computed_at.asc(), RiskScore.id.asc())
+            .all())
+    for uid, raw, at in rows:
+        uid = str(uid)
+        score = to_display_score(sigmoid_transform(raw))
+        latest[uid] = {"score": score, "computed_at": at}
+        if at:
+            daily[uid][at.date()] = score
+
+    events = dict(db.query(NormalizedEvent.user_id, func.count(NormalizedEvent.id))
+                  .group_by(NormalizedEvent.user_id).all())
+    dept_of = {uid: lookup.get(uid.lower(), UNASSIGNED) for uid in latest}
+    return latest, daily, events, dept_of
 
 
 @router.get("/departments", status_code=200)
 def get_department_risk(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    try:
-        sql = text("""
-            SELECT
-                r.user_id,
-                COALESCE(d.name, NULL) AS dept_db,
-                r.raw_score_r,
-                r.id
-            FROM risk_scores r
-            LEFT JOIN users u ON (
-                CAST(u.id AS VARCHAR) = r.user_id
-                OR u.email = r.user_id
-                OR REPLACE(SPLIT_PART(u.email, '@', 1), '.', '_') = r.user_id
-            )
-            LEFT JOIN departments d ON d.id = u.department_id
-            ORDER BY r.computed_at DESC
-        """)
-        rows = db.execute(sql).fetchall()
+    latest, _, events, dept_of = _collect(db)
 
-        if not rows:
-            # No data at all — return empty so frontend shows "no data" state
-            return []
+    members: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for uid, info in latest.items():
+        members[dept_of[uid]].append({
+            "user_id":     uid,
+            "score":       info["score"],
+            "risk_band":   classify_band(info["score"]),
+            "events":      int(events.get(uid, 0)),
+            "computed_at": info["computed_at"].isoformat() if info["computed_at"] else None,
+        })
 
-        # Group by resolved department (latest score per user per dept)
-        dept_scores: Dict[str, List[float]] = {}
-        dept_users: Dict[str, set] = {}
-        dept_events: Dict[str, int] = {}
+    result = []
+    for dept, ms in members.items():
+        ms.sort(key=lambda m: m["score"], reverse=True)
+        avg = round(sum(m["score"] for m in ms) / len(ms))
+        result.append({
+            "department":     dept,
+            "avg_risk_score": avg,
+            "max_risk_score": ms[0]["score"],
+            "risk_band":      classify_band(avg),
+            "user_count":     len(ms),
+            "total_events":   sum(m["events"] for m in ms),
+            "members":        ms,
+        })
+    result.sort(key=lambda d: (d["department"] == UNASSIGNED, -d["avg_risk_score"]))
+    return result
 
-        for row in rows:
-            uid = str(row.user_id)
-            dept = _resolve_dept(uid, row.dept_db)
-            raw = float(row.raw_score_r) if row.raw_score_r else 0.0
 
-            dept_scores.setdefault(dept, [])
-            dept_users.setdefault(dept, set())
-            dept_events[dept] = dept_events.get(dept, 0) + 1
+@router.get("/grid", status_code=200)
+def get_department_grid(days: Optional[int] = Query(None, ge=1, le=90), db: Session = Depends(get_db),
+                        current_user: User = Depends(get_current_user)):
+    """Department x day matrix ending on the most recent scored day.
+    Without `days`, it spans all scored days (capped at 30)."""
+    _, daily, _, dept_of = _collect(db)
+    all_days = [d for per_user in daily.values() for d in per_user]
+    if not all_days:
+        return {"dates": [], "rows": []}
 
-            dept_scores[dept].append(raw)
-            dept_users[dept].add(uid)
+    end = max(all_days)
+    if days is None:
+        days = min(30, (end - min(all_days)).days + 1)
+    dates = [end - timedelta(days=i) for i in range(days - 1, -1, -1)]
 
-        result = []
-        for dept, scores in dept_scores.items():
-            avg_raw = sum(scores) / len(scores)
-            display = to_display_score(sigmoid_transform(avg_raw))
-            result.append({
-                "department":     dept,
-                "avg_risk_score": display,
-                "avg_raw":        round(avg_raw, 4),
-                "display_score":  display,
-                "user_count":     len(dept_users[dept]),
-                "total_events":   dept_events[dept],
-                "risk_band":      _band(display),
+    per_dept: Dict[str, Dict[Any, List[int]]] = defaultdict(lambda: defaultdict(list))
+    for uid, per_day in daily.items():
+        for day, score in per_day.items():
+            per_dept[dept_of.get(uid, UNASSIGNED)][day].append(score)
+
+    rows = []
+    for dept in sorted(per_dept, key=lambda d: (d == UNASSIGNED, d)):
+        cells = []
+        for day in dates:
+            scores = per_dept[dept].get(day, [])
+            cells.append({
+                "date":  day.isoformat(),
+                "score": round(sum(scores) / len(scores)) if scores else None,
+                "users": len(scores),
             })
-
-        result.sort(key=lambda x: x["avg_risk_score"], reverse=True)
-        return result
-
-    except Exception as e:
-        logger.error(f"Heatmap departments error: {e}")
-        return []
+        rows.append({"department": dept, "cells": cells})
+    return {"dates": [d.isoformat() for d in dates], "rows": rows}
 
 
 @router.get("/departments/{department}/trend", status_code=200)
-def get_department_trend(department: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    try:
-        now = datetime.now(timezone.utc)
-        result = []
-
-        for i in range(6, -1, -1):
-            day_start = now - timedelta(days=i + 1)
-            day_end   = now - timedelta(days=i)
-            label = "Today" if i == 0 else ("Yesterday" if i == 1 else f"Day -{i}")
-
-            # Fetch all raw scores for that day
-            sql = text("""
-                SELECT r.user_id, r.raw_score_r
-                FROM risk_scores r
-                LEFT JOIN users u ON (
-                    CAST(u.id AS VARCHAR) = r.user_id
-                    OR u.email = r.user_id
-                    OR REPLACE(SPLIT_PART(u.email, '@', 1), '.', '_') = r.user_id
-                )
-                LEFT JOIN departments d ON d.id = u.department_id
-                WHERE r.computed_at >= :start AND r.computed_at < :end
-            """)
-            rows = db.execute(sql, {"start": day_start, "end": day_end}).fetchall()
-
-            # Filter to only rows belonging to this department (via mapping)
-            dept_scores = []
-            for row in rows:
-                uid = str(row.user_id)
-                resolved = _resolve_dept(uid, None)
-                if resolved == department:
-                    dept_scores.append(float(row.raw_score_r) if row.raw_score_r else 0.0)
-
-            if dept_scores:
-                avg_raw = sum(dept_scores) / len(dept_scores)
-                display = to_display_score(sigmoid_transform(avg_raw))
-                result.append({"date": label, "avg_risk_score": display})
-
-        if result:
-            return result
-
-        # Fallback: use realistic static trend for this department
-        scores = FALLBACK_TRENDS.get(department, FALLBACK_TRENDS["General"])
-        return [{"date": l, "avg_risk_score": s} for l, s in zip(TREND_LABELS, scores)]
-
-    except Exception as e:
-        logger.error(f"Heatmap trend error for {department}: {e}")
-        scores = FALLBACK_TRENDS.get(department, FALLBACK_TRENDS["General"])
-        return [{"date": l, "avg_risk_score": s} for l, s in zip(TREND_LABELS, scores)]
-
-
-@router.post("/refresh", status_code=200)
-@router.get("/refresh", status_code=200)
-def refresh_heatmap():
-    return {"status": "success", "message": "Departmental risk profiles refreshed."}
+def get_department_trend(department: str, days: Optional[int] = Query(None, ge=1, le=90), db: Session = Depends(get_db),
+                         current_user: User = Depends(get_current_user)):
+    grid = get_department_grid(days, db, current_user)
+    row: Optional[Dict[str, Any]] = next((r for r in grid["rows"] if r["department"] == department), None)
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"No scored users in department '{department}'.")
+    return [{"date": c["date"], "avg_risk_score": c["score"], "users": c["users"]}
+            for c in row["cells"] if c["score"] is not None]

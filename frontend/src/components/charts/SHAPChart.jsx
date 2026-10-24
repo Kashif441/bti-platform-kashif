@@ -82,10 +82,10 @@ export default function SHAPChart({ features = [] }) {
           <YAxis
             type="category"
             dataKey="name"
-            tick={{ fill: '#555', fontSize: 11, fontWeight: 500 }}
+            tick={{ fill: '#555', fontSize: 10, fontWeight: 500 }}
             axisLine={false}
             tickLine={false}
-            width={100}
+            width={90}
           />
           <Tooltip content={<CustomTooltip />} cursor={{ fill: '#f8f8f8' }} />
           <Bar dataKey="value" radius={[0, 6, 6, 0]} maxBarSize={22}>

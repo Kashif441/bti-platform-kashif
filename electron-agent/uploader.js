@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
 const FormData = require('form-data');
+const { agentHeaders } = require('./auth-headers');
 
 // Explicit IPv4 127.0.0.1 prevents Windows Node.js ::1 IPv6 ECONNREFUSED
 const BTI_API_BASE = process.env.BTI_API_URL || 'http://127.0.0.1:8000/api/v1';
@@ -20,10 +21,7 @@ async function uploadBackupFile(filePath, userId, reason = 'Real-time endpoint d
   console.log(`[UPLOADER] Streaming '${path.basename(filePath)}' to ${BACKUP_ENDPOINT} for user '${userId}'...`);
 
   const response = await axios.post(BACKUP_ENDPOINT, form, {
-    headers: {
-      ...form.getHeaders(),
-      'X-User-Role': 'it_head'
-    },
+    headers: agentHeaders(form.getHeaders()),
     maxContentLength: Infinity,
     maxBodyLength: Infinity,
     timeout: 30000

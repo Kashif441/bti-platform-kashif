@@ -12,7 +12,7 @@ import redis as redis_lib
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.models.user import User, UserRole, AccountStatus
-from app.models.audit import AuditLog
+from app.services.audit_service import write_audit
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +62,8 @@ def check_heartbeats():
                     r.setex(logout_key, 3600, "done")
                     r.delete(alert_key)
 
-                    db.add(AuditLog(
+                    write_audit(
+                        db,
                         actor="SYSTEM_HEARTBEAT",
                         action="USER_FORCE_LOGOUT_HEARTBEAT",
                         entity_type="USER",
@@ -71,8 +72,7 @@ def check_heartbeats():
                             "last_heartbeat": user.last_heartbeat.isoformat(),
                             "minutes_silent": int((now - user.last_heartbeat).total_seconds() / 60),
                         },
-                    ))
-                    db.commit()
+                    )
 
             # ── Stage 1: Alert IT Head + Admin ───────────────────────────────
             elif user.last_heartbeat < grace_cutoff:
@@ -80,7 +80,8 @@ def check_heartbeats():
                     logger.warning("HEARTBEAT ALERT — user %s (%s) silent for >%d min",
                                    user.id, user.email, settings.HEARTBEAT_GRACE_MINUTES)
 
-                    db.add(AuditLog(
+                    write_audit(
+                        db,
                         actor="SYSTEM_HEARTBEAT",
                         action="HEARTBEAT_MISSED",
                         entity_type="USER",
@@ -89,7 +90,7 @@ def check_heartbeats():
                             "last_heartbeat": user.last_heartbeat.isoformat(),
                             "minutes_silent": int((now - user.last_heartbeat).total_seconds() / 60),
                         },
-                    ))
+                    )
 
                     _send_heartbeat_alerts(db, user)
                     r.setex(alert_key, settings.HEARTBEAT_GRACE_MINUTES * 60, "alerted")

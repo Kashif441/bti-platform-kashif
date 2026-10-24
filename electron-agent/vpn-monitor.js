@@ -5,6 +5,7 @@
 
 const axios = require('axios');
 const os    = require('os');
+const { agentHeaders } = require('./auth-headers');
 
 const BTI_API_BASE = process.env.BTI_API_URL || 'http://127.0.0.1:8000/api/v1';
 const USERNAME     = process.env.BTI_USERNAME || os.userInfo().username;
@@ -28,7 +29,7 @@ async function reportVpnEvent(action, fromIp, toIp) {
             client_ip:   action === 'connect' ? toIp : fromIp,
             vpn_gateway: 'Generic VPN (IP change detected)',
             location:    'PK',
-        }, { timeout: 8000 });
+        }, { timeout: 8000, headers: agentHeaders() });
         console.log(`[BTI VPN] ${action} reported (${fromIp} → ${toIp}) event_id=${res.data.event_id}`);
     } catch (err) {
         console.error(`[BTI VPN] Failed to report ${action}:`, err.message);

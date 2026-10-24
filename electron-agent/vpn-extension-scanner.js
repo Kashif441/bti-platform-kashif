@@ -14,6 +14,7 @@ const path   = require('path')
 const os     = require('os')
 const net    = require('net')
 const axios  = require('axios')
+const { agentHeaders } = require('./auth-headers')
 
 const BTI_API_BASE     = process.env.BTI_API_URL || 'http://127.0.0.1:8000/api/v1'
 const USERNAME         = process.env.BTI_USERNAME || os.userInfo().username
@@ -113,10 +114,7 @@ async function scanAndReport() {
             const extInfo = VPN_EXTENSIONS[id]
             if (!extInfo) continue
 
-            const isInstalled = true
-            const isEnabled   = enabledIds.has(id)
-
-            if (!isInstalled) continue
+            const isEnabled = enabledIds.has(id)
 
             if (!isEnabled) {
                 console.log(`[BTI VPN-EXT] ${extInfo.name} installed but DISABLED — no event`)
@@ -161,7 +159,7 @@ async function reportEvent(action, info) {
             client_ip:   `localhost:${info.port}`,
             vpn_gateway: `Browser Extension: ${info.name} (${info.browser})`,
             location:    '',
-        }, { timeout: 8000 })
+        }, { timeout: 8000, headers: agentHeaders() })
         console.log(`[BTI VPN-EXT] ${action} reported → event_id=${res.data.event_id}`)
     } catch (err) {
         console.error(`[BTI VPN-EXT] Failed to report ${action}:`, err.message)

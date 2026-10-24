@@ -3,9 +3,9 @@ app/api/v1/endpoints/anomaly.py
 M3 Anomaly Scoring Endpoints (Isolation Forest + LSTM).
 """
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -46,11 +46,7 @@ def get_anomaly_score(user_id: str, db: Session = Depends(get_db), current_user:
     except Exception as e:
         logger.error(f"Anomaly score lookup error: {e}")
 
-    return {
-        "user_id": user_id, "signal_a": 0.82,
-        "is_anomaly": True, "timestamp": datetime.now(timezone.utc).isoformat(),
-        "is_synthetic": True,
-    }
+    raise HTTPException(status_code=404, detail=f"No anomaly score recorded for '{user_id}' yet.")
 
 
 @router.get("/scores/{user_id}/timeline", status_code=200)
@@ -104,23 +100,7 @@ def get_anomaly_timeline(user_id: str, db: Session = Depends(get_db), current_us
     except Exception as e:
         logger.error(f"Anomaly timeline error for {user_id}: {e}")
 
-    # Synthetic fallback
-    now = datetime.now(timezone.utc)
-    synthetic = [0.35, 0.42, 0.51, 0.62, 0.68, 0.74, 0.82]
-    return [
-        {
-            "timestamp":   (now - timedelta(days=6 - i)).isoformat(),
-            "date":        (now - timedelta(days=6 - i)).strftime("%Y-%m-%d"),
-            "if_score":    s,
-            "lstm_score":  round(s * 0.9, 3),
-            "signal_a":    s,
-            "raw_score_r": s,
-            "display_score": int(round(s * 100)),
-            "risk_band":   "HIGH" if s >= 0.60 else "MEDIUM",
-            "is_synthetic": True,
-        }
-        for i, s in enumerate(synthetic)
-    ]
+    return []
 
 
 class PredictIn(BaseModel):
@@ -198,5 +178,17 @@ def record_feedback(data: FeedbackIn, db: Session = Depends(get_db), current_use
         db.commit()
         return {"status": "recorded", "feedback_id": fb.id}
     except Exception as e:
+        db.rollback()
         logger.error(f"Feedback store error: {e}")
-        return {"status": "success", "message": "Feedback recorded"}
+        raise HTTPException(status_code=500, detail="Could not save the verdict.")
+
+
+@router.get("/feedback/user/{user_id}", status_code=200)
+def get_user_feedback(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    rows = (db.query(AnalystFeedback).filter(AnalystFeedback.user_id == user_id)
+            .order_by(AnalystFeedback.id.desc()).limit(20).all())
+    return [
+        {"id": f.id, "verdict": f.verdict, "analyst": f.analyst_id, "notes": f.notes,
+         "created_at": f.created_at.isoformat() if f.created_at else None}
+        for f in rows
+    ]

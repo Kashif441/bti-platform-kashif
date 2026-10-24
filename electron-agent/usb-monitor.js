@@ -8,7 +8,8 @@ const os = require('os');
 const path = require('path');
 const axios = require('axios');
 const chokidar = require('chokidar');
-const { collectFeatures, isAfterHours, getContextIndicators, USERNAME: REAL_USER } = require('./feature-collector');
+const { agentHeaders } = require('./auth-headers');
+const { collectFeatures, getContextIndicators, USERNAME: REAL_USER } = require('./feature-collector');
 
 const BTI_API_BASE = process.env.BTI_API_URL || 'http://127.0.0.1:8000/api/v1';
 const USERNAME = REAL_USER || os.userInfo().username || 'AGENT_USER';
@@ -39,11 +40,11 @@ function getRemovableDrives() {
 // ── Event reporter ────────────────────────────────────────────────────────────
 
 async function reportEvent(eventType, actionType, driveLetter, extra = {}, retries = 3) {
-    const features = collectFeatures();
+    const features = await collectFeatures();
     const payload = {
         user_id: USERNAME,
         event_type: eventType,
-        action_type: actionType,
+        action: actionType,
         timestamp: new Date().toISOString(),
         asset_tier: 'TIER1',
         context_indicators: getContextIndicators({ exfil: true }),
@@ -58,7 +59,7 @@ async function reportEvent(eventType, actionType, driveLetter, extra = {}, retri
     for (let attempt = 1; attempt <= retries; attempt++) {
         try {
             const res = await axios.post(`${BTI_API_BASE}/ingestion/events`, payload, {
-                headers: { 'Content-Type': 'application/json', 'X-User-Role': 'admin' },
+                headers: agentHeaders({ 'Content-Type': 'application/json' }),
                 timeout: 15000
             });
             console.log(`[USB] ${actionType} -> ${extra.file_name || driveLetter} (event_id: ${res.data?.event_id})`);
@@ -89,9 +90,9 @@ function startFileWatcher(driveLetter) {
         persistent: true,
         depth: 3,              // watch up to 3 folders deep
         usePolling: true,      // required on Windows for FAT32/exFAT removable drives
-        interval: 500,         // polling interval in ms
-        binaryInterval: 1000,
-        awaitWriteFinish: { stabilityThreshold: 1000, pollInterval: 200 },
+        interval: 300,         // polling interval in ms
+        binaryInterval: 500,
+        awaitWriteFinish: { stabilityThreshold: 300, pollInterval: 100 },
         ignored: [/(^|[\/\\])\../, /System Volume Information/, /\$RECYCLE\.BIN/]
     });
 
@@ -134,8 +135,11 @@ function stopFileWatcher(driveLetter) {
 // ── Stale session cleanup ─────────────────────────────────────────────────────
 
 async function closeStaleSessionsOnStartup(currentDrives) {
+    // Use the email resolved from agent-config (set by main.js as BTI_USER_EMAIL), which
+    // is how events are stored in the DB. Fall back to Windows username for older installs.
+    const activityUser = process.env.BTI_USER_EMAIL || USERNAME;
     try {
-        const resp = await axios.get(`${BTI_API_BASE}/usb/activity/${USERNAME}`, { timeout: 5000 });
+        const resp = await axios.get(`${BTI_API_BASE}/usb/activity/${encodeURIComponent(activityUser)}`, { timeout: 5000 });
         const sessions = resp.data || [];
         for (const session of sessions) {
             if (!session.ejected_at && session.drive && !session.drive.startsWith('?')) {
@@ -160,14 +164,21 @@ async function closeStaleSessionsOnStartup(currentDrives) {
 function startUsbMonitor() {
     console.log(`[USB MONITOR] 🔌 Starting USB monitor (polling every ${POLL_INTERVAL_MS / 1000}s)...`);
 
-    // Seed existing drives as baseline — don't alert for them
     const initial = getRemovableDrives();
-    initial.forEach(d => knownDrives.add(d));
-    if (initial.length > 0) {
-        console.log(`[USB MONITOR] 📋 Pre-existing drives at startup (ignored): ${initial.join(', ')}`);
+
+    // Report insert for drives already connected when agent starts so eject is always paired
+    for (const drive of initial) {
+        knownDrives.add(drive);
+        console.log(`[USB MONITOR] 📋 Drive present at startup, recording session: ${drive}`);
+        reportEvent('usb_device', 'device_insert', drive, {
+            device_name: `USB Removable Drive (${drive})`,
+            inserted_at: new Date().toISOString(),
+            note: 'agent_startup'
+        });
+        startFileWatcher(drive);
     }
 
-    // Close any sessions that were left open because agent was offline during ejection
+    // Close any sessions left open from a previous agent run that are no longer connected
     closeStaleSessionsOnStartup(new Set(initial));
 
     setInterval(() => {

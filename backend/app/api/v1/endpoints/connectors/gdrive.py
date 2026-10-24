@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.rabbitmq import publish_event
 from app.models.event import NormalizedEvent
-from app.services.connector_utils import touch_connector
+from app.services.connector_utils import touch_connector, require_connector_secret
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Connector — Google Drive"])
@@ -49,12 +49,15 @@ async def gdrive_push_notification(
     x_goog_resource_state: str = Header(default="", alias="X-Goog-Resource-State"),
     x_goog_channel_id: str = Header(default="", alias="X-Goog-Channel-Id"),
     x_goog_resource_id: str = Header(default="", alias="X-Goog-Resource-Id"),
+    x_goog_channel_token: str = Header(default="", alias="X-Goog-Channel-Token"),
+    db: Session = Depends(get_db),
 ):
     """
     Google Drive sends a minimal notification — no file details included.
     Use this to trigger a poll from your gdrive_poller.py script.
     The poller then calls /gdrive/activity with full details.
     """
+    require_connector_secret(db, "gdrive", x_goog_channel_token)
     if x_goog_resource_state == "sync":
         return {"status": "sync_ack"}
 
@@ -65,7 +68,9 @@ async def gdrive_push_notification(
 # ── Activity report (from polling script or manual shipper) ──────────────────
 
 @router.post("/gdrive/activity", status_code=202)
-async def gdrive_activity(payload: dict, db: Session = Depends(get_db)):
+async def gdrive_activity(payload: dict, db: Session = Depends(get_db),
+                          x_webhook_secret: str = Header(default="", alias="X-Webhook-Secret")):
+    require_connector_secret(db, "gdrive", x_webhook_secret)
     """
     Accept structured Drive activity from the polling script.
     Expected payload:

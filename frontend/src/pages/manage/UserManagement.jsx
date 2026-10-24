@@ -1,31 +1,29 @@
-import { useState, useEffect, useRef } from 'react'
-import { Plus, ShieldOff, ShieldCheck, Send, CheckCircle, XCircle, Clock, AlertTriangle, RefreshCw } from 'lucide-react'
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { Plus, ShieldOff, ShieldCheck, Send, CheckCircle, XCircle, Clock, AlertTriangle, Search, Users, X } from 'lucide-react'
 import AppLayout from '../../components/layout/AppLayout'
-import PageHeader from '../../components/ui/PageHeader'
-import { Table, Th, Td, Tr } from '../../components/ui/Table'
-import { StatusBadge } from '../../components/ui/Badge'
-import EmptyState from '../../components/ui/EmptyState'
-import { getRoleLabel, getRoleColor, getUser } from '../../utils/auth'
+import { Card, StatTile, Empty, Banner, Segmented } from '../../components/ui/Surface'
+import { apiError } from '../../utils/ui'
+import { getRoleLabel, getUser } from '../../utils/auth'
 import api from '../../api/client'
-import { formatDate, getApiError } from '../../utils/format'
+import { formatDate } from '../../utils/format'
 
 const ROLES = ['employee', 'analyst', 'team_lead', 'manager', 'it_head', 'admin']
+const RANK = Object.fromEntries(ROLES.map((r, i) => [r, i]))
 
-const STATUS_LABEL = {
-  active:           { label: 'Active',            cls: 'badge-low' },
-  pending_invite:   { label: 'Setup Pending',       cls: 'badge-medium' },
-  pending_approval: { label: 'Pending Approval',   cls: 'badge-purple' },
-  suspended:        { label: 'Suspended',          cls: 'badge-critical' },
-  under_review:     { label: 'Under Review',       cls: 'badge-medium' },
-  suspicious:       { label: 'Suspicious',         cls: 'badge-critical' },
+const STATUS = {
+  active:           { label: 'Active',            color: '#16a34a', bg: '#f0fdf4', border: '#bbf7d0' },
+  pending_invite:   { label: 'Setup pending',     color: '#b45309', bg: '#fffbeb', border: '#fde68a' },
+  pending_approval: { label: 'Awaiting approval', color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
+  suspended:        { label: 'Suspended',         color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
+  under_review:     { label: 'Under review',      color: '#b45309', bg: '#fffbeb', border: '#fde68a' },
+  suspicious:       { label: 'Suspicious',        color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
 }
 
-function AccountStatusBadge({ status }) {
-  const s = STATUS_LABEL[status] || { label: status, cls: 'badge-blue' }
-  return <span className={`badge ${s.cls}`}>{s.label}</span>
+function Pill({ status }) {
+  const s = STATUS[status] || { label: status, color: '#64748b', bg: '#f8fafc', border: '#e2e8f0' }
+  return <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap" style={{ color: s.color, background: s.bg, border: `1px solid ${s.border}` }}>{s.label}</span>
 }
 
-// ── Countdown timer component ────────────────────────────────────────────────
 function Countdown({ minutesLeft }) {
   const [secs, setSecs] = useState(Math.max(0, Math.round(minutesLeft * 60)))
   const ref = useRef(null)
@@ -33,336 +31,251 @@ function Countdown({ minutesLeft }) {
     ref.current = setInterval(() => setSecs(s => Math.max(0, s - 1)), 1000)
     return () => clearInterval(ref.current)
   }, [])
-  const m = Math.floor(secs / 60)
-  const s = secs % 60
-  const urgent = secs < 120
   return (
-    <span className={`font-mono font-bold text-sm ${urgent ? 'text-risk-critical' : 'text-risk-medium'}`}>
-      {m}:{String(s).padStart(2, '0')}
+    <span className="font-mono font-bold text-sm" style={{ color: secs < 120 ? '#dc2626' : '#b45309' }}>
+      {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}
     </span>
   )
 }
 
+const ActionBtn = ({ onClick, color, bg, border, icon: Icon, children, disabled }) => (
+  <button onClick={onClick} disabled={disabled}
+    className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg border disabled:opacity-50"
+    style={{ color, background: bg, borderColor: border }}>
+    <Icon size={12} />{children}
+  </button>
+)
+
 export default function UserManagement() {
-  const me = getUser()
-  const isAdmin = me?.role === 'admin'
+  const stored = getUser()
+  const me = stored ? { ...stored, id: stored.user_id ?? stored.id } : null
+  const isAdmin  = me?.role === 'admin'
   const isItHead = me?.role === 'it_head' || isAdmin
 
-  const [users, setUsers] = useState([])
-  const [pending, setPending] = useState([])           // admin: pending_approval
-  const [reactivations, setReactivations] = useState([]) // it_head: under_review
-  const [suspensionAlerts, setSuspensionAlerts] = useState([]) // it_head: countdown
-  const [loading, setLoading] = useState(true)
-  const [showForm, setShowForm] = useState(false)
-  const [form, setForm] = useState({ full_name: '', email: '', role: 'analyst' })
-  const [saving, setSaving] = useState(false)
-  const [toast, setToast] = useState('')
+  const [users, setUsers]             = useState([])
+  const [pending, setPending]         = useState([])
+  const [reactivations, setReact]     = useState([])
+  const [suspensions, setSuspensions] = useState([])
+  const [loading, setLoading]         = useState(true)
+  const [showForm, setShowForm]       = useState(false)
+  const [form, setForm]               = useState({ full_name: '', email: '', role: 'analyst' })
+  const [saving, setSaving]           = useState(false)
+  const [busyId, setBusyId]           = useState(null)
+  const [search, setSearch]           = useState('')
+  const [filter, setFilter]           = useState('all')
+  const [msg, setMsg]                 = useState(null)
 
-  const notify = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000) }
+  const say = (kind, text) => setMsg({ kind, text })
 
-  const fetchUsers = () =>
-    api.get('/users').then(r => setUsers(r.data || [])).catch(() => setUsers([]))
-
-  const fetchPending = () => {
-    if (!isAdmin) return
-    api.get('/users/pending-approval').then(r => setPending(r.data || [])).catch(() => setPending([]))
-  }
-
-  const fetchReactivations = () => {
-    if (!isItHead) return
-    api.get('/users/pending-reactivation').then(r => setReactivations(r.data || [])).catch(() => setReactivations([]))
-  }
-
-  const fetchSuspensionAlerts = () => {
-    if (!isItHead) return
-    api.get('/users/pending-suspension').then(r => setSuspensionAlerts(r.data || [])).catch(() => setSuspensionAlerts([]))
-  }
+  const load = useCallback(() => {
+    const calls = [api.get('/users').then(r => setUsers(r.data || []))]
+    if (isAdmin) calls.push(api.get('/users/pending-approval').then(r => setPending(r.data || [])))
+    if (isItHead) {
+      calls.push(api.get('/users/pending-reactivation').then(r => setReact(r.data || [])))
+      calls.push(api.get('/users/pending-suspension').then(r => setSuspensions(r.data || [])))
+    }
+    return Promise.all(calls).catch(e => say('error', apiError(e, 'Could not load users.'))).finally(() => setLoading(false))
+  }, [isAdmin, isItHead])
 
   useEffect(() => {
-    Promise.all([
-      api.get('/users').then(r => setUsers(r.data || [])),
-      isAdmin ? api.get('/users/pending-approval').then(r => setPending(r.data || [])) : Promise.resolve(),
-      isItHead ? api.get('/users/pending-reactivation').then(r => setReactivations(r.data || [])) : Promise.resolve(),
-      isItHead ? api.get('/users/pending-suspension').then(r => setSuspensionAlerts(r.data || [])) : Promise.resolve(),
-    ]).finally(() => setLoading(false))
-    // Refresh suspension alerts every 30s
-    const interval = setInterval(fetchSuspensionAlerts, 30000)
-    return () => clearInterval(interval)
-  }, [])
+    load()
+    const t = setInterval(load, 30000)
+    return () => clearInterval(t)
+  }, [load])
 
-  const sendInvite = () => {
-    if (!form.full_name || !form.email) return notify('Fill in name and email.')
+  const act = (id, request, success) => {
+    setBusyId(id)
+    request()
+      .then(() => { say('success', success); load() })
+      .catch(e => say('error', apiError(e, 'The action failed.')))
+      .finally(() => setBusyId(null))
+  }
+
+  const create = () => {
+    if (!form.full_name.trim() || !form.email.trim()) { say('error', 'Name and email are required.'); return }
     setSaving(true)
-    api.post('/users', form)
-      .then(() => {
-        setShowForm(false)
-        setForm({ full_name: '', email: '', role: 'analyst' })
-        fetchUsers()
-        notify(`User created — setup link sent to ${form.email}`)
-      })
-      .catch(err => notify(getApiError(err, 'Failed to create user.')))
+    api.post('/users', { ...form, full_name: form.full_name.trim(), email: form.email.trim() })
+      .then(() => { say('success', `Account created. A setup link was sent to ${form.email}.`); setShowForm(false); setForm({ full_name: '', email: '', role: 'analyst' }); load() })
+      .catch(e => say('error', apiError(e, 'Could not create the user.')))
       .finally(() => setSaving(false))
   }
 
-  const resendInvite = (user) => {
-    api.post('/auth/resend-invite', { user_id: user.id })
-      .then(() => { fetchUsers(); notify(`Invite resent to ${user.email}`) })
-      .catch(err => notify(getApiError(err, 'Failed.')))
+  const suspend = (u) => {
+    const reason = window.prompt(`Reason for suspending ${u.full_name || u.email} (at least 10 characters):`)
+    if (reason == null) return
+    if (reason.trim().length < 10) { say('error', 'The reason must be at least 10 characters.'); return }
+    act(u.id ?? u.user_id, () => api.put(`/users/${u.id ?? u.user_id}/suspend`, { reason: reason.trim() }), `${u.full_name} suspended.`)
+  }
+  const reinstate = (u) => {
+    if (!window.confirm(`Reinstate ${u.full_name}? They will be able to log in again.`)) return
+    act(u.id, () => api.put(`/users/${u.id}/reinstate`, { reason: `Reinstated by ${me?.email}` }), `${u.full_name} reinstated.`)
+  }
+  const reject = (u) => {
+    if (!window.confirm(`Reject ${u.full_name}'s account request?`)) return
+    act(u.id, () => api.post('/auth/reject-user', { user_id: u.id, reason: 'Rejected by admin' }), `${u.full_name} rejected.`)
   }
 
-  const approveUser = (user) => {
-    api.post('/auth/approve-user', { user_id: user.id })
-      .then(() => { fetchUsers(); fetchPending(); notify(`${user.full_name} approved.`) })
-      .catch(err => notify(getApiError(err, 'Failed.')))
-  }
+  const canManage = (u) => u.id !== me?.id && (isAdmin || RANK[u.role] < RANK[me?.role])
+  const creatableRoles = ROLES.filter(r => isAdmin || RANK[r] < RANK[me?.role])
 
-  const rejectUser = (user) => {
-    api.post('/auth/reject-user', { user_id: user.id, reason: 'Rejected by admin' })
-      .then(() => { fetchUsers(); fetchPending(); notify(`${user.full_name} rejected.`) })
-      .catch(err => notify(getApiError(err, 'Failed.')))
+  const counts = {
+    all: users.length,
+    active: users.filter(u => u.account_status === 'active').length,
+    pending: users.filter(u => ['pending_invite', 'pending_approval'].includes(u.account_status)).length,
+    suspended: users.filter(u => ['suspended', 'suspicious', 'under_review'].includes(u.account_status)).length,
   }
+  const visible = users
+    .filter(u => filter === 'all'
+      || (filter === 'active' && u.account_status === 'active')
+      || (filter === 'pending' && ['pending_invite', 'pending_approval'].includes(u.account_status))
+      || (filter === 'suspended' && ['suspended', 'suspicious', 'under_review'].includes(u.account_status)))
+    .filter(u => !search.trim() || `${u.full_name} ${u.email} ${u.department || ''}`.toLowerCase().includes(search.toLowerCase()))
 
-  const reactivateUser = (user) => {
-    api.post('/auth/reactivate-user', { user_id: user.id })
-      .then(() => { fetchUsers(); fetchReactivations(); notify(`${user.full_name} reactivated.`) })
-      .catch(err => notify(getApiError(err, 'Failed.')))
-  }
-
-  const suspendNow = (userId, fullName) => {
-    api.put(`/users/${userId}/suspend`, { reason: 'Manual suspension by IT Head — HIGH/CRITICAL alert' })
-      .then(() => { fetchUsers(); fetchSuspensionAlerts(); notify(`${fullName} suspended.`) })
-      .catch(err => notify(getApiError(err, 'Failed.')))
-  }
-
-  const toggleSuspend = (user) => {
-    const req = user.is_suspended
-      ? api.put(`/users/${user.id}/reinstate`, { reason: 'Manual action' })
-      : api.put(`/users/${user.id}/suspend`, { reason: 'Manual action' })
-    req.then(() => fetchUsers()).catch(() => fetchUsers())
-  }
+  const th = 'px-5 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider'
+  const td = 'px-5 py-3 text-xs'
 
   return (
-    <AppLayout title="User Management" subtitle="Manage accounts and roles">
-      {toast && (
-        <div className="fixed bottom-4 right-4 bg-bg-card border border-border rounded-lg px-4 py-3 text-sm text-text-primary shadow-lg z-50">
-          {toast}
+    <AppLayout title="User Management" subtitle="Accounts, roles and suspensions" onRefresh={() => { setLoading(true); load() }} loading={loading}>
+      <div className="space-y-4">
+        {msg && <Banner kind={msg.kind} onClose={() => setMsg(null)}>{msg.text}</Banner>}
+
+        {/* Page header */}
+        <div>
+          <h1 className="text-xl font-bold text-text-primary">User Management</h1>
+          <p className="text-sm text-text-secondary mt-0.5">Accounts, roles and suspensions</p>
         </div>
-      )}
 
-      <PageHeader
-        title="User Management"
-        subtitle={`${users.length} users registered`}
-        actions={
-          isItHead && (
-            <button onClick={() => setShowForm(v => !v)} className="btn-primary gap-2">
-              <Plus size={14} /> Create User
-            </button>
-          )
-        }
-      />
-
-      {/* ── Create User form (IT Head / Admin only) ─────────────────────────── */}
-      {showForm && (
-        <div className="card p-5 mb-4 animate-slide-in">
-          <h3 className="text-sm font-semibold text-text-primary mb-4">Create New User</h3>
-          <p className="text-xs text-text-secondary mb-3">
-            A setup link will be emailed to the user so they can set their own password.
-            Admin must then approve the account before they can log in.
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div>
-              <label className="label">Full Name</label>
-              <input className="input" value={form.full_name}
-                onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))}
-                placeholder="Jane Smith" />
-            </div>
-            <div>
-              <label className="label">Email</label>
-              <input className="input" type="email" value={form.email}
-                onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-                placeholder="jane@company.com" />
-            </div>
-            <div>
-              <label className="label">Role</label>
-              <select className="input" value={form.role}
-                onChange={e => setForm(f => ({ ...f, role: e.target.value }))}>
-                {ROLES.map(r => <option key={r} value={r}>{getRoleLabel(r)}</option>)}
-              </select>
-            </div>
-          </div>
-          <div className="flex gap-2 mt-4">
-            <button onClick={sendInvite} disabled={saving} className="btn-primary gap-2">
-              <Plus size={14} /> {saving ? 'Creating...' : 'Create User'}
-            </button>
-            <button onClick={() => setShowForm(false)} className="btn-secondary">Cancel</button>
-          </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <StatTile label="Accounts" value={counts.all} loading={loading} />
+          <StatTile label="Active" value={counts.active} loading={loading} color="#16a34a" bg="#f0fdf4" />
+          <StatTile label="Pending setup or approval" value={counts.pending} loading={loading} color="#b45309" bg="#fffbeb" />
+          <StatTile label="Suspended or under review" value={counts.suspended} loading={loading} color="#dc2626" bg="#fef2f2" />
         </div>
-      )}
 
-      {/* ── Pending approval panel (Admin only) ────────────────────────────── */}
-      {isAdmin && pending.length > 0 && (
-        <div className="card mb-4">
-          <div className="p-4 border-b border-border flex items-center gap-2">
-            <Clock size={16} className="text-risk-medium" />
-            <h3 className="text-sm font-semibold text-text-primary">
-              Pending Approval ({pending.length})
-            </h3>
-          </div>
-          <Table minWidth="600px">
-            <thead><tr className="border-b border-border">
-              <Th>Name</Th><Th>Email</Th><Th>Role</Th><Th>Status</Th><Th>Actions</Th>
-            </tr></thead>
-            <tbody>
-              {pending.map(u => (
-                <Tr key={u.id}>
-                  <Td><span className="font-medium">{u.full_name}</span></Td>
-                  <Td><span className="font-mono text-xs text-text-secondary">{u.email}</span></Td>
-                  <Td><span className={getRoleColor(u.role)}>{getRoleLabel(u.role)}</span></Td>
-                  <Td><AccountStatusBadge status={u.account_status} /></Td>
-                  <Td>
-                    <div className="flex gap-2">
-                      <button onClick={() => approveUser(u)}
-                        className="btn-ghost p-1.5 gap-1 text-xs text-risk-low">
-                        <CheckCircle size={13} /> Approve
-                      </button>
-                      <button onClick={() => rejectUser(u)}
-                        className="btn-ghost p-1.5 gap-1 text-xs text-risk-critical">
-                        <XCircle size={13} /> Reject
-                      </button>
-                    </div>
-                  </Td>
-                </Tr>
-              ))}
-            </tbody>
-          </Table>
-        </div>
-      )}
-
-      {/* ── Suspension countdown panel (IT Head / Admin) ───────────────────── */}
-      {isItHead && suspensionAlerts.length > 0 && (
-        <div className="card mb-4 border border-risk-critical/30">
-          <div className="p-4 border-b border-border flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <AlertTriangle size={16} className="text-risk-critical" />
-              <h3 className="text-sm font-semibold text-text-primary">
-                Suspension Required ({suspensionAlerts.length})
-              </h3>
-            </div>
-            <button onClick={fetchSuspensionAlerts} className="btn-ghost p-1">
-              <RefreshCw size={13} />
-            </button>
-          </div>
-          <Table minWidth="650px">
-            <thead><tr className="border-b border-border">
-              <Th>User</Th><Th>Incident</Th><Th>Severity</Th><Th>Time Until Auto-Suspend</Th><Th>Action</Th>
-            </tr></thead>
-            <tbody>
-              {suspensionAlerts.map(a => (
-                <Tr key={a.incident_id}>
-                  <Td>
-                    <div>
-                      <span className="font-medium">{a.full_name}</span>
-                      <p className="text-xs text-text-secondary font-mono">{a.email}</p>
-                    </div>
-                  </Td>
-                  <Td><span className="font-mono text-xs">{a.case_number}</span></Td>
-                  <Td>
-                    <span className={`badge ${a.severity === 'CRITICAL' ? 'badge-critical' : 'badge-medium'}`}>
-                      {a.severity}
-                    </span>
-                  </Td>
-                  <Td><Countdown minutesLeft={a.auto_suspend_in_minutes} /></Td>
-                  <Td>
-                    <button
-                      onClick={() => suspendNow(a.user_id, a.full_name)}
-                      className="btn-ghost p-1.5 gap-1 text-xs text-risk-critical font-semibold border border-risk-critical/30 rounded">
-                      <ShieldOff size={13} /> Suspend Now
-                    </button>
-                  </Td>
-                </Tr>
-              ))}
-            </tbody>
-          </Table>
-        </div>
-      )}
-
-      {/* ── Reactivation panel (IT Head / Admin) ───────────────────────────── */}
-      {isItHead && reactivations.length > 0 && (
-        <div className="card mb-4">
-          <div className="p-4 border-b border-border flex items-center gap-2">
-            <ShieldCheck size={16} className="text-risk-low" />
-            <h3 className="text-sm font-semibold text-text-primary">
-              Suspended Accounts ({reactivations.length})
-            </h3>
-          </div>
-          <Table minWidth="600px">
-            <thead><tr className="border-b border-border">
-              <Th>Name</Th><Th>Email</Th><Th>Role</Th><Th>Actions</Th>
-            </tr></thead>
-            <tbody>
-              {reactivations.map(u => (
-                <Tr key={u.id}>
-                  <Td><span className="font-medium">{u.full_name}</span></Td>
-                  <Td><span className="font-mono text-xs text-text-secondary">{u.email}</span></Td>
-                  <Td><span className={getRoleColor(u.role)}>{getRoleLabel(u.role)}</span></Td>
-                  <Td>
-                    <button onClick={() => reactivateUser(u)}
-                      className="btn-ghost p-1.5 gap-1 text-xs text-risk-low">
-                      <ShieldCheck size={13} /> Reactivate
-                    </button>
-                  </Td>
-                </Tr>
-              ))}
-            </tbody>
-          </Table>
-        </div>
-      )}
-
-      {/* ── All users table ─────────────────────────────────────────────────── */}
-      <div className="card">
-        {loading
-          ? <div className="p-6 space-y-2">{Array.from({ length: 5 }).map((_, i) =>
-              <div key={i} className="h-10 shimmer rounded" />)}</div>
-          : users.length === 0
-            ? <EmptyState icon="👥" title="No users" message="Create the first user." />
-            : (
-              <Table minWidth="700px">
-                <thead><tr className="border-b border-border">
-                  <Th>Name</Th><Th>Email</Th><Th>Role</Th><Th>Account Status</Th>
-                  <Th>Created</Th><Th>Actions</Th>
-                </tr></thead>
+        {isItHead && suspensions.length > 0 && (
+          <Card icon={AlertTriangle} iconColor="#dc2626" title={`Suspension Required (${suspensions.length})`} bodyClass="">
+            <p className="text-xs px-5 pt-3" style={{ color: '#64748b' }}>These users have an unacknowledged HIGH or CRITICAL incident and will be suspended automatically when the timer runs out.</p>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px]">
+                <thead><tr style={{ borderBottom: '1px solid #f1f5f9', color: '#94a3b8' }}>{['User', 'Incident', 'Severity', 'Auto-suspends in', ''].map(h => <th key={h} className={th}>{h}</th>)}</tr></thead>
                 <tbody>
-                  {users.map(u => (
-                    <Tr key={u.id}>
-                      <Td><span className="font-medium">{u.full_name}</span></Td>
-                      <Td><span className="font-mono text-xs text-text-secondary">{u.email}</span></Td>
-                      <Td><span className={getRoleColor(u.role)}>{getRoleLabel(u.role)}</span></Td>
-                      <Td><AccountStatusBadge status={u.account_status || (u.is_suspended ? 'suspended' : 'active')} /></Td>
-                      <Td><span className="text-text-muted text-xs">{formatDate(u.created_at)}</span></Td>
-                      <Td>
-                        <div className="flex gap-1">
-                          {u.account_status === 'pending_invite' && isItHead && (
-                            <button onClick={() => resendInvite(u)}
-                              className="btn-ghost p-1.5 gap-1 text-xs text-text-secondary">
-                              <Send size={13} /> Resend Link
-                            </button>
-                          )}
-                          {['active', 'suspended', 'suspicious'].includes(u.account_status) && (
-                            <button onClick={() => toggleSuspend(u)}
-                              className={`btn-ghost p-1.5 gap-1 text-xs ${u.is_suspended ? 'text-risk-low' : 'text-risk-critical'}`}>
-                              {u.is_suspended
-                                ? <><ShieldCheck size={13} /> Reinstate</>
-                                : <><ShieldOff size={13} /> Suspend</>}
-                            </button>
-                          )}
-                        </div>
-                      </Td>
-                    </Tr>
+                  {suspensions.map(a => (
+                    <tr key={a.incident_id} style={{ borderBottom: '1px solid #f8fafc' }}>
+                      <td className={td}><p className="font-semibold" style={{ color: '#0f172a' }}>{a.full_name}</p><p style={{ color: '#94a3b8' }}>{a.email}</p></td>
+                      <td className={`${td} font-mono`}>{a.case_number}</td>
+                      <td className={td}><span className="font-bold" style={{ color: a.severity === 'CRITICAL' ? '#dc2626' : '#ea580c' }}>{a.severity}</span></td>
+                      <td className={td}><Countdown key={`${a.incident_id}-${a.auto_suspend_in_minutes}`} minutesLeft={a.auto_suspend_in_minutes} /></td>
+                      <td className={`${td} text-right`}>
+                        <ActionBtn onClick={() => suspend({ ...a, id: a.user_id })} disabled={busyId === a.user_id} icon={ShieldOff} color="#dc2626" bg="#fef2f2" border="#fecaca">Suspend now</ActionBtn>
+                      </td>
+                    </tr>
                   ))}
                 </tbody>
-              </Table>
-            )
-        }
+              </table>
+            </div>
+          </Card>
+        )}
+
+        {isAdmin && pending.length > 0 && (
+          <Card icon={Clock} iconColor="#7c3aed" title={`Awaiting Approval (${pending.length})`} bodyClass="px-3 py-2">
+            {pending.map(u => (
+              <div key={u.id} className="flex items-center gap-3 px-2 py-2.5 flex-wrap" style={{ borderBottom: '1px solid #f8fafc' }}>
+                <div className="flex-1 min-w-[200px]">
+                  <p className="text-xs font-semibold" style={{ color: '#0f172a' }}>{u.full_name}</p>
+                  <p className="text-[11px]" style={{ color: '#94a3b8' }}>{u.email} · {getRoleLabel(u.role)}</p>
+                </div>
+                <ActionBtn onClick={() => act(u.id, () => api.post('/auth/approve-user', { user_id: u.id }), `${u.full_name} approved.`)} disabled={busyId === u.id} icon={CheckCircle} color="#16a34a" bg="#f0fdf4" border="#bbf7d0">Approve</ActionBtn>
+                <ActionBtn onClick={() => reject(u)} disabled={busyId === u.id} icon={XCircle} color="#dc2626" bg="#fef2f2" border="#fecaca">Reject</ActionBtn>
+              </div>
+            ))}
+          </Card>
+        )}
+
+        {isItHead && reactivations.length > 0 && (
+          <Card icon={ShieldCheck} iconColor="#16a34a" title={`Awaiting Reactivation (${reactivations.length})`} bodyClass="px-3 py-2">
+            {reactivations.map(u => (
+              <div key={u.id} className="flex items-center gap-3 px-2 py-2.5 flex-wrap" style={{ borderBottom: '1px solid #f8fafc' }}>
+                <div className="flex-1 min-w-[200px]">
+                  <p className="text-xs font-semibold" style={{ color: '#0f172a' }}>{u.full_name}</p>
+                  <p className="text-[11px]" style={{ color: '#94a3b8' }}>{u.email} · {getRoleLabel(u.role)}</p>
+                </div>
+                <ActionBtn onClick={() => act(u.id, () => api.post('/auth/reactivate-user', { user_id: u.id }), `${u.full_name} reactivated.`)} disabled={busyId === u.id} icon={ShieldCheck} color="#16a34a" bg="#f0fdf4" border="#bbf7d0">Reactivate</ActionBtn>
+              </div>
+            ))}
+          </Card>
+        )}
+
+        {showForm && (
+          <Card icon={Plus} iconColor="#0891b2" title="Create Account"
+            right={<button onClick={() => setShowForm(false)} className="p-1 rounded-md hover:bg-bg-800"><X size={14} style={{ color: '#94a3b8' }} /></button>}>
+            <p className="text-xs mb-3" style={{ color: '#64748b' }}>The user receives a link to set their own password; an admin then approves the account.</p>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div><label className="label">Full name</label><input className="input" value={form.full_name} onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))} placeholder="Jane Smith" /></div>
+              <div><label className="label">Email</label><input className="input" type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="jane@company.com" /></div>
+              <div><label className="label">Role</label>
+                <select className="input" value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))}>
+                  {creatableRoles.map(r => <option key={r} value={r}>{getRoleLabel(r)}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="flex gap-2 mt-4">
+              <button onClick={create} disabled={saving} className="btn-primary gap-1.5 text-xs"><Send size={13} />{saving ? 'Creating…' : 'Create and send link'}</button>
+              <button onClick={() => setShowForm(false)} className="btn-secondary text-xs">Cancel</button>
+            </div>
+          </Card>
+        )}
+
+        <Card icon={Users} title="All Accounts" bodyClass=""
+          right={<>
+            <div className="relative">
+              <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: '#94a3b8' }} />
+              <input className="input pl-7 text-xs py-1.5 w-48" placeholder="Search name, email, department…" value={search} onChange={e => setSearch(e.target.value)} />
+            </div>
+            <Segmented options={[['all', `All ${counts.all}`], ['active', 'Active'], ['pending', 'Pending'], ['suspended', 'Suspended']]} value={filter} onChange={setFilter} />
+            {isItHead && !showForm && <button onClick={() => setShowForm(true)} className="btn-primary gap-1.5 text-xs py-1.5"><Plus size={13} />New account</button>}
+          </>}>
+          {loading ? (
+            <div className="p-5 space-y-2">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-10 shimmer rounded-xl" />)}</div>
+          ) : visible.length === 0 ? (
+            <Empty icon={Users} title="No accounts match" />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px]">
+                <thead><tr style={{ background: '#fafafa', borderBottom: '1px solid #f1f5f9', color: '#94a3b8' }}>{['Name', 'Role', 'Department', 'Status', 'Created', ''].map(h => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                <tbody>
+                  {visible.map(u => {
+                    const suspended = ['suspended', 'suspicious', 'under_review'].includes(u.account_status)
+                    return (
+                      <tr key={u.id} className="hover:bg-bg-800" style={{ borderBottom: '1px solid #f8fafc' }}>
+                        <td className={td}>
+                          <p className="font-semibold" style={{ color: '#0f172a' }}>{u.full_name}{u.id === me?.id && <span className="ml-1.5 text-[10px]" style={{ color: '#94a3b8' }}>(you)</span>}</p>
+                          <p className="font-mono text-[11px]" style={{ color: '#94a3b8' }}>{u.email}</p>
+                        </td>
+                        <td className={td} style={{ color: '#334155' }}>{getRoleLabel(u.role)}</td>
+                        <td className={td} style={{ color: '#64748b' }}>{u.department || '—'}</td>
+                        <td className={td}><Pill status={u.account_status} /></td>
+                        <td className={td} style={{ color: '#94a3b8' }}>{formatDate(u.created_at)}</td>
+                        <td className={`${td} text-right`}>
+                          <div className="flex gap-1.5 justify-end">
+                            {u.account_status === 'pending_invite' && isItHead && (
+                              <ActionBtn onClick={() => act(u.id, () => api.post('/auth/resend-invite', { user_id: u.id }), `Setup link resent to ${u.email}.`)} disabled={busyId === u.id} icon={Send} color="#475569" bg="#f8fafc" border="#e2e8f0">Resend link</ActionBtn>
+                            )}
+                            {canManage(u) && u.account_status === 'active' && (
+                              <ActionBtn onClick={() => suspend(u)} disabled={busyId === u.id} icon={ShieldOff} color="#dc2626" bg="#fef2f2" border="#fecaca">Suspend</ActionBtn>
+                            )}
+                            {canManage(u) && suspended && (
+                              <ActionBtn onClick={() => reinstate(u)} disabled={busyId === u.id} icon={ShieldCheck} color="#16a34a" bg="#f0fdf4" border="#bbf7d0">Reinstate</ActionBtn>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
       </div>
     </AppLayout>
   )

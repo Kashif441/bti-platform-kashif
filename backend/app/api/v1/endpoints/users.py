@@ -28,6 +28,7 @@ class UserOut(BaseModel):
     role: str
     is_suspended: bool
     account_status: str
+    department: Optional[str] = None
     created_at: Optional[datetime] = None
 
     class Config:
@@ -35,6 +36,19 @@ class UserOut(BaseModel):
 
 
 _VALID_ROLES = {"analyst", "team_lead", "manager", "it_head", "admin", "employee"}
+_ROLE_RANK = {"employee": 0, "analyst": 1, "team_lead": 2, "manager": 3, "it_head": 4, "admin": 5}
+
+
+def _rank(user: User) -> int:
+    return _ROLE_RANK.get(user.role.value, 0)
+
+
+def _require_can_manage(actor: User, target: User, verb: str) -> None:
+    """Nobody acts on themselves; non-admins only act on accounts ranked below them."""
+    if actor.id == target.id:
+        raise HTTPException(status_code=403, detail=f"You cannot {verb} your own account.")
+    if actor.role != UserRole.admin and _rank(target) >= _rank(actor):
+        raise HTTPException(status_code=403, detail=f"You cannot {verb} an account with a role equal to or above yours.")
 
 
 class UserCreate(BaseModel):
@@ -67,6 +81,10 @@ def list_users(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if current_user.role not in (UserRole.admin, UserRole.it_head, UserRole.manager):
+        raise HTTPException(status_code=403, detail="Access to the user directory is restricted.")
+    from app.models.user import Department
+    depts = {d.id: d.name for d in db.query(Department).all()}
     users = db.query(User).order_by(User.created_at.desc()).all()
     return [
         UserOut(
@@ -76,6 +94,7 @@ def list_users(
             role=u.role.value,
             is_suspended=u.is_suspended,
             account_status=u.account_status.value if u.account_status else "active",
+            department=depts.get(u.department_id),
             created_at=u.created_at,
         )
         for u in users
@@ -207,10 +226,9 @@ def create_user(
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered.")
 
-    try:
-        role = UserRole(req.role)
-    except ValueError:
-        role = UserRole.analyst
+    role = UserRole(req.role)
+    if current_user.role != UserRole.admin and _ROLE_RANK[req.role] >= _rank(current_user):
+        raise HTTPException(status_code=403, detail="You can only create accounts with a role below your own.")
 
     token = secrets.token_urlsafe(32)
     expiry = datetime.utcnow() + timedelta(hours=24)
@@ -230,7 +248,7 @@ def create_user(
 
     db.commit()
     db.refresh(user)
-    _write_audit(db, actor=str(current_user.id), action="USER_INVITE_SENT",
+    _write_audit(db, actor=current_user.email, action="USER_INVITE_SENT",
                  entity_type="USER", entity_id=user.id,
                  detail={"email": req.email, "role": req.role, "invited_by": current_user.email})
 
@@ -257,14 +275,16 @@ def suspend_user(
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail=f"User {user_id} not found.")
+    _require_can_manage(current_user, user, "suspend")
 
+    before = user.account_status.value if user.account_status else "active"
     user.is_suspended = True
     user.suspended_at = datetime.utcnow()
     user.account_status = AccountStatus.suspended
 
-    _write_audit(db, actor=str(current_user.id), action="USER_SUSPENDED",
-                 entity_type="USER", entity_id=user_id, detail={"reason": req.reason},
-                 before={"account_status": "active"}, after={"account_status": "suspended"})
+    _write_audit(db, actor=current_user.email, action="USER_SUSPENDED",
+                 entity_type="USER", entity_id=user_id, detail={"reason": req.reason, "target": user.email},
+                 before={"account_status": before}, after={"account_status": "suspended"})
     return SuspendResponse(user_id=user.id, is_suspended=True,
                            suspended_at=user.suspended_at, reason=req.reason)
 
@@ -281,12 +301,14 @@ def reinstate_user(
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail=f"User {user_id} not found.")
+    _require_can_manage(current_user, user, "reinstate")
 
+    before = user.account_status.value if user.account_status else "suspended"
     user.is_suspended = False
     user.suspended_at = None
     user.account_status = AccountStatus.active
 
-    _write_audit(db, actor=str(current_user.id), action="USER_REINSTATED",
-                 entity_type="USER", entity_id=user_id, detail={"reason": req.reason},
-                 before={"account_status": "suspended"}, after={"account_status": "active"})
+    _write_audit(db, actor=current_user.email, action="USER_REINSTATED",
+                 entity_type="USER", entity_id=user_id, detail={"reason": req.reason, "target": user.email},
+                 before={"account_status": before}, after={"account_status": "active"})
     return SuspendResponse(user_id=user.id, is_suspended=False, suspended_at=None, reason=req.reason)

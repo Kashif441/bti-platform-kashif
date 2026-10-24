@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+﻿import { useState, useEffect, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import api from '../api/client'
 import { setAuth } from '../utils/auth'
@@ -16,27 +16,25 @@ export default function SecurityChallenge() {
   const [questions, setQuestions] = useState(null)
   const [answers, setAnswers] = useState({ a1: '', a2: '', a3: '' })
   const [challengeToken, setChallengeToken] = useState('')
-  const [totpEnabled, setTotpEnabled] = useState(true)
   const [totpCode, setTotpCode] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(!!emailParam)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    if (emailParam) loadQuestions(emailParam)
-  }, [emailParam])
+  const fetchQuestions = useCallback((e) =>
+    api.get(`/auth/security-questions?email=${encodeURIComponent(e)}`)
+      .then(res => { setQuestions(res.data); setError('') })
+      .catch(() => setError('No security questions found for this account. Contact your IT Head.'))
+      .finally(() => setLoading(false)), [])
 
-  const loadQuestions = async (e) => {
+  const loadQuestions = (e) => {
     setError('')
     setLoading(true)
-    try {
-      const res = await api.get(`/auth/security-questions?email=${encodeURIComponent(e)}`)
-      setQuestions(res.data)
-    } catch {
-      setError('No security questions found for this account. Contact your IT Head.')
-    } finally {
-      setLoading(false)
-    }
+    return fetchQuestions(e)
   }
+
+  useEffect(() => {
+    if (emailParam) fetchQuestions(emailParam)
+  }, [emailParam, fetchQuestions])
 
   // Step 1 — submit security question answers
   const submitAnswers = async (ev) => {
@@ -51,7 +49,6 @@ export default function SecurityChallenge() {
         answer_3: answers.a3,
       })
       setChallengeToken(res.data.challenge_token)
-      setTotpEnabled(res.data.totp_enabled)
       // If TOTP not set up, skip straight to consent
       setStep(res.data.totp_enabled ? STEPS.TOTP : STEPS.CONSENT)
     } catch (err) {
@@ -88,8 +85,14 @@ export default function SecurityChallenge() {
         challenge_token: challengeToken,
         consent: true,
       })
+      let profile = {}
+      try {
+        profile = (await api.get('/auth/me', { headers: { Authorization: `Bearer ${res.data.access_token}` } })).data || {}
+      } catch (e) { void e }
       setAuth(res.data.access_token, {
-        id: res.data.user_id,
+        email: profile.username || profile.email,
+        full_name: profile.full_name || '',
+        user_id: res.data.user_id,
         role: res.data.role,
         totp_enabled: res.data.totp_enabled,
         security_questions_set: res.data.security_questions_set,
@@ -144,12 +147,12 @@ export default function SecurityChallenge() {
             <div key={n} className="flex items-center flex-1">
               <div className="flex flex-col items-center flex-1">
                 <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold
-                  ${step > n ? 'bg-[#4f46e5] text-white' : step === n ? 'bg-[#4f46e5] text-white ring-4 ring-[#eef2ff]' : 'bg-gray-200 text-gray-500'}`}>
+                  ${step > n ? 'bg-[#0f172a] text-white' : step === n ? 'bg-[#0f172a] text-white ring-4 ring-[#f1f5f9]' : 'bg-gray-200 text-gray-500'}`}>
                   {step > n ? '✓' : n}
                 </div>
                 <span className="text-[10px] text-text-muted mt-1">{label}</span>
               </div>
-              {i < 2 && <div className={`h-0.5 flex-1 mb-4 ${step > n ? 'bg-[#4f46e5]' : 'bg-gray-200'}`} />}
+              {i < 2 && <div className={`h-0.5 flex-1 mb-4 ${step > n ? 'bg-[#0f172a]' : 'bg-gray-200'}`} />}
             </div>
           ))}
         </div>

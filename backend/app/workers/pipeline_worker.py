@@ -6,6 +6,7 @@ End-to-End Orchestrator: Chains Ingestion -> Baseline -> Anomaly -> Risk -> SHAP
 import os
 import json
 import logging
+import time
 from typing import Dict, Any, Optional
 import pika
 from sqlalchemy.orm import Session
@@ -210,16 +211,11 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
         if display_score >= 0:
             try:
                 from app.models.explain import EventExplanation
-                from app.services.shap_explainer import explain_isolation_forest, FEATURE_NAMES
+                from app.services.user_explainer import explain_features
                 from app.services.mitre_mapper import map_top_features_to_ttps
                 from app.services.explanation_formatter import generate_plain_language_summary
 
-                vec = [features.get(f, 0.0) for f in FEATURE_NAMES]
-                shap_res = explain_isolation_forest(vec)
-                top_reasons = shap_res.get("top_features", [])
-
-                for r in top_reasons:
-                    r["observed_value"] = features.get(r["feature"])
+                top_reasons = explain_features(features)["top_features"]
 
                 summary = generate_plain_language_summary(
                     user_id=user_id,
@@ -264,8 +260,9 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
 
         # Step 10: PostgreSQL Audit Log (matching actor and detail schema)
         try:
-            from app.models.audit import AuditLog
-            audit = AuditLog(
+            from app.services.audit_service import write_audit
+            write_audit(
+                db,
                 actor=user_id,
                 action="EVENT_PIPELINE_PROCESSED",
                 entity_type="RISK_SCORE",
@@ -275,10 +272,8 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
                     "risk_band": risk_band,
                     "signals": {"A": signal_a, "B": signal_b, "C": signal_c, "D": signal_d},
                     "explanation_stored": explanation_saved
-                }
+                },
             )
-            db.add(audit)
-            db.commit()
         except Exception as audit_err:
             logger.warning(f"Audit log write failed: {audit_err}")
             db.rollback()
@@ -342,28 +337,35 @@ def start_consumer(
     except Exception as shap_err:
         logger.warning(f"⚠️ SHAP init warning in worker: {shap_err}")
 
-    try:
-        connection = pika.BlockingConnection(parameters)
-        channel = connection.channel()
-        channel.queue_declare(queue=queue_name, durable=True)
-        channel.basic_qos(prefetch_count=1)
+    def callback(ch, method, _properties, body):
+        try:
+            payload = json.loads(body.decode("utf-8"))
+            logger.info(f"Consumed event from RabbitMQ: user={payload.get('user_id')}")
+            process_event(payload)
+            ch.basic_ack(delivery_tag=method.delivery_tag)
+        except Exception as proc_err:
+            logger.error(f"Failed to process consumed message: {proc_err}")
+            ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
 
-        def callback(ch, method, _properties, body):
-            try:
-                payload = json.loads(body.decode("utf-8"))
-                logger.info(f"Consumed event from RabbitMQ: user={payload.get('user_id')}")
-                process_event(payload)
-                ch.basic_ack(delivery_tag=method.delivery_tag)
-            except Exception as proc_err:
-                logger.error(f"Failed to process consumed message: {proc_err}")
-                ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
-
-        channel.basic_consume(queue=queue_name, on_message_callback=callback)
-        logger.info(f"Pipeline Worker listening on RabbitMQ queue '{queue_name}' at {rabbitmq_host}:{rabbitmq_port}...")
-        channel.start_consuming()
-
-    except Exception as mq_err:
-        logger.error(f"RabbitMQ consumer connection failure: {mq_err}")
+    # The broker is often still booting when this container starts, and connections can drop
+    # later; keep reconnecting instead of exiting (which silently stops all risk scoring).
+    delay = 2
+    while True:
+        try:
+            connection = pika.BlockingConnection(parameters)
+            channel = connection.channel()
+            channel.queue_declare(queue=queue_name, durable=True)
+            channel.basic_qos(prefetch_count=1)
+            channel.basic_consume(queue=queue_name, on_message_callback=callback)
+            logger.info(f"Pipeline Worker listening on RabbitMQ queue '{queue_name}' at {rabbitmq_host}:{rabbitmq_port}...")
+            delay = 2
+            channel.start_consuming()
+        except KeyboardInterrupt:
+            break
+        except Exception as mq_err:
+            logger.error(f"RabbitMQ consumer connection failure: {mq_err}. Retrying in {delay}s")
+            time.sleep(delay)
+            delay = min(delay * 2, 60)
 
 
 if __name__ == "__main__":

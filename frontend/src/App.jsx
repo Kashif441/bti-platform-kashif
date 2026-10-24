@@ -4,9 +4,11 @@ import { getUser } from './utils/auth'
 
 function DefaultRedirect() {
   const user = getUser()
-  return <Navigate to={user?.role === 'employee' ? '/storage' : '/dashboard'} replace />
+  if (!user) return <Landing />
+  return <Navigate to={user.role === 'employee' ? '/storage' : '/dashboard'} replace />
 }
 
+import Landing              from './pages/Landing'
 import Login                from './pages/Login'
 import SetPassword          from './pages/SetPassword'
 import SecurityChallenge    from './pages/SecurityChallenge'
@@ -27,6 +29,8 @@ import Connectors       from './pages/Connectors'
 import Settings         from './pages/Settings'
 import UserManagement   from './pages/manage/UserManagement'
 import Reports          from './pages/Reports'
+import AgentDownload    from './pages/AgentDownload'
+import FileScanHistory  from './pages/FileScanHistory'
 
 export default function App() {
   return (
@@ -58,7 +62,9 @@ export default function App() {
         <Route path="/storage"    element={<PrivateRoute roles={['admin','it_head','manager','team_lead','employee']}><Storage /></PrivateRoute>} />
         <Route path="/settings"   element={<PrivateRoute roles={['admin','it_head']}><Settings /></PrivateRoute>} />
         <Route path="/manage/users" element={<PrivateRoute roles={['admin','it_head']}><UserManagement /></PrivateRoute>} />
-        <Route path="/reports"     element={<PrivateRoute roles={['admin','it_head','manager']}><Reports /></PrivateRoute>} />
+        <Route path="/reports"       element={<PrivateRoute roles={['admin','it_head','manager']}><Reports /></PrivateRoute>} />
+        <Route path="/agent-download" element={<PrivateRoute roles={['admin','it_head','manager','team_lead','analyst','employee']}><AgentDownload /></PrivateRoute>} />
+        <Route path="/file-scans"     element={<PrivateRoute roles={['admin','it_head','manager','team_lead','analyst','employee']}><FileScanHistory /></PrivateRoute>} />
 
         <Route path="*" element={<DefaultRedirect />} />
       </Routes>

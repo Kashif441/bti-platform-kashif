@@ -90,10 +90,6 @@ function collectFallbackFeatures() {
         fallback.exe_file_count = procCount > 0 ? procCount : 0;
 
         // System uptime in hours → rough proxy for session length
-        const uptimeOut = runPS(
-            `[math]::Round((New-TimeSpan -Start (gcim Win32_OperatingSystem).LastBootUpTime).TotalHours, 1)`
-        );
-        const uptimeHours = parseFloat(uptimeOut) || 0;
         // At minimum 1 login for the current session
         fallback.login_count  = 1;
         fallback.logoff_count = 0;
@@ -247,15 +243,6 @@ async function collectFeatures() {
         const browser = await collectBrowserHistory();
         features.http_count  = browser.http_count;
         features.unique_urls = browser.unique_urls;
-    } catch {}
-
-    // Merge session file ops counter from watcher (covers Desktop/Documents/Downloads)
-    try {
-        const { getSessionFileOps } = require('./watcher');
-        const sessionOps = getSessionFileOps();
-        if (sessionOps > features.file_ops_count) {
-            features.file_ops_count = sessionOps;
-        }
     } catch {}
 
     console.log(`[FEATURES] login=${features.login_count} after_hrs=${features.after_hours_logins} ` +

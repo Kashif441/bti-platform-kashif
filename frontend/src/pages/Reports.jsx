@@ -1,57 +1,53 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { FileText, Download, AlertTriangle, Shield, ClipboardList, Loader } from 'lucide-react'
 import AppLayout from '../components/layout/AppLayout'
 import api from '../api/client'
 
 const REPORTS = [
   {
-    id: 'incidents-pdf',
+    id: 'incidents',
     icon: AlertTriangle,
     color: '#dc2626',
     bg: '#fef2f2',
     title: 'Incident Report',
     description: 'All incidents for the selected time window, including case number, severity, status, and assigned analyst.',
     endpoint: '/reports/incidents/pdf',
-    filename: 'bti_incidents.pdf',
-    type: 'pdf',
+    stem: 'bti_incidents',
     hasDays: true,
     defaultDays: 30,
   },
   {
-    id: 'alerts-pdf',
+    id: 'alerts',
     icon: Shield,
     color: '#ea580c',
     bg: '#fff7ed',
     title: 'Alert Report',
     description: 'All dispatched alerts with risk band, score, and status. Useful for SOC review meetings.',
     endpoint: '/reports/alerts/pdf',
-    filename: 'bti_alerts.pdf',
-    type: 'pdf',
+    stem: 'bti_alerts',
     hasDays: true,
     defaultDays: 7,
   },
   {
-    id: 'risk-summary-pdf',
+    id: 'risk-summary',
     icon: FileText,
-    color: '#4f46e5',
-    bg: '#eef2ff',
+    color: '#0f172a',
+    bg: '#f1f5f9',
     title: 'Risk Summary',
-    description: 'Current open HIGH and CRITICAL alerts grouped by user. Snapshot of active threats across the organisation.',
+    description: 'Users currently at HIGH or CRITICAL risk. Snapshot of active threats across the organisation.',
     endpoint: '/reports/risk-summary/pdf',
-    filename: 'bti_risk_summary.pdf',
-    type: 'pdf',
+    stem: 'bti_risk_summary',
     hasDays: false,
   },
   {
-    id: 'audit-pdf',
+    id: 'audit',
     icon: ClipboardList,
     color: '#0891b2',
     bg: '#ecfeff',
     title: 'Audit Log Export',
-    description: 'Full audit trail as a formatted PDF. Suitable for compliance reviews, forensics, and management reporting.',
+    description: 'Full tamper-evident audit trail. Suitable for compliance reviews, forensics, and management reporting.',
     endpoint: '/reports/audit/pdf',
-    filename: 'bti_audit.pdf',
-    type: 'pdf',
+    stem: 'bti_audit',
     hasDays: true,
     defaultDays: 30,
   },
@@ -59,23 +55,25 @@ const REPORTS = [
 
 function ReportCard({ report }) {
   const [days, setDays] = useState(report.defaultDays || 30)
+  const [format, setFormat] = useState('pdf')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const Icon = report.icon
+
+  const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+  const filename = `${report.stem}_${stamp}.${format}`
 
   const download = async () => {
     setError('')
     setLoading(true)
     try {
-      const params = report.hasDays ? { days } : {}
-      const res = await api.get(report.endpoint, {
-        params,
-        responseType: 'blob',
-      })
-      const url = window.URL.createObjectURL(new Blob([res.data]))
+      const params = { format, ...(report.hasDays ? { days } : {}) }
+      const res = await api.get(report.endpoint, { params, responseType: 'blob' })
+      const mime = format === 'csv' ? 'text/csv' : 'application/pdf'
+      const url = window.URL.createObjectURL(new Blob([res.data], { type: mime }))
       const a = document.createElement('a')
       a.href = url
-      a.download = report.filename
+      a.download = filename
       document.body.appendChild(a)
       a.click()
       a.remove()
@@ -103,16 +101,29 @@ function ReportCard({ report }) {
           <h3 className="text-sm font-semibold text-text-primary">{report.title}</h3>
           <p className="text-xs text-text-secondary mt-0.5 leading-relaxed">{report.description}</p>
         </div>
-        <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full uppercase"
-          style={{ background: report.bg, color: report.color }}>
-          {report.type}
-        </span>
       </div>
 
       {/* Controls */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 flex-wrap">
+        {/* Format toggle */}
+        <div className="flex rounded-lg border border-border overflow-hidden text-xs">
+          {['pdf', 'csv'].map(f => (
+            <button
+              key={f}
+              onClick={() => setFormat(f)}
+              className={`px-3 py-1.5 font-semibold uppercase transition-colors ${
+                format === f
+                  ? 'bg-[#0f172a] text-white'
+                  : 'bg-bg-900 text-text-muted hover:text-text-primary'
+              }`}
+            >
+              {f}
+            </button>
+          ))}
+        </div>
+
         {report.hasDays && (
-          <div className="flex items-center gap-2 flex-1">
+          <div className="flex items-center gap-2">
             <label className="text-xs text-text-muted whitespace-nowrap">Last</label>
             <select
               className="input py-1.5 text-xs"
@@ -125,15 +136,15 @@ function ReportCard({ report }) {
             </select>
           </div>
         )}
-        {!report.hasDays && <div className="flex-1" />}
+
         <button
           onClick={download}
           disabled={loading}
-          className="btn-primary gap-2 py-1.5 px-4 text-sm shrink-0"
+          className="btn-primary gap-2 py-1.5 px-4 text-sm shrink-0 ml-auto"
         >
           {loading
             ? <><Loader size={14} className="animate-spin" />Generating...</>
-            : <><Download size={14} />Download</>}
+            : <><Download size={14} />Download {format.toUpperCase()}</>}
         </button>
       </div>
 
@@ -146,14 +157,17 @@ function ReportCard({ report }) {
 
 export default function Reports() {
   return (
-    <AppLayout>
+    <AppLayout title="Reports" subtitle="Incident, alert and compliance reporting">
       <div className="space-y-6">
+
         {/* Page header */}
-        <div>
-          <h1 className="text-xl font-bold text-text-primary">Reports</h1>
-          <p className="text-text-secondary text-sm mt-1">
-            Generate and download PDF and CSV reports for incidents, alerts, risk summaries, and audit logs.
-          </p>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-bold text-text-primary">Reports</h1>
+            <p className="text-sm text-text-secondary mt-0.5">
+              Generate and download reports as PDF or CSV for compliance, auditing, and SOC operations
+            </p>
+          </div>
         </div>
 
         {/* Report cards grid */}

@@ -1,608 +1,326 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import {
-  Wifi, WifiOff, Upload, RefreshCw, CheckCircle, AlertCircle,
-  ChevronDown, ChevronUp, Plug, Link, Copy, ExternalLink,
-  Shield, Unplug, Activity, Key,
+  Wifi, WifiOff, Upload, CheckCircle, ChevronDown, ChevronUp, Plug, Link2, Copy,
+  ExternalLink, Shield, Unplug, Activity, Key, Server,
 } from 'lucide-react'
 import AppLayout from '../components/layout/AppLayout'
+import { Card, StatTile, Banner } from '../components/ui/Surface'
+import { CARD_SHADOW, apiError } from '../utils/ui'
 import api from '../api/client'
+import { formatDate } from '../utils/format'
 
-// ── Per-connector setup instructions ─────────────────────────────────────────
+// How each service proves a webhook came from it. The secret saved here is what BTI checks.
 const CONNECTORS = [
   {
-    id: 'gitlab',
-    label: 'GitLab / Code Repository',
-    description: 'Code commits, clones, push events, branch activity',
-    color: '#e24329', bg: '#fff5f5', border: '#fecaca',
-    secretHeader: 'X-Gitlab-Token',
+    id: 'gitlab', label: 'GitLab', description: 'Pushes, merge requests and tag pushes',
+    color: '#e24329', bg: '#fff5f5',
     docsUrl: 'https://docs.gitlab.com/ee/user/project/integrations/webhooks.html',
+    secretHint: 'Sent by GitLab in the X-Gitlab-Token header.',
     steps: (url, secret) => [
-      { text: 'Open your GitLab project', detail: 'Settings → Webhooks' },
-      { text: 'Paste the Webhook URL', detail: url, copy: true },
-      { text: 'Set Secret Token', detail: secret, copy: true },
-      { text: 'Select trigger events', detail: 'Push events, Merge request events, Tag push events' },
-      { text: 'Click "Add webhook"', detail: null },
+      ['Open your GitLab project', 'Settings → Webhooks'],
+      ['URL', url, true],
+      ['Secret token', secret, true],
+      ['Trigger events', 'Push events, Merge request events, Tag push events'],
+      ['Click "Add webhook"'],
     ],
   },
   {
-    id: 'slack',
-    label: 'Slack',
-    description: 'Messages, file shares, channel joins, DM activity',
-    color: '#4a154b', bg: '#fdf4ff', border: '#e9d5ff',
-    secretHeader: 'X-Slack-Signature',
+    id: 'slack', label: 'Slack', description: 'Messages, file shares and channel joins',
+    color: '#4a154b', bg: '#fdf4ff',
     docsUrl: 'https://api.slack.com/apis/events-api',
-    steps: (url, secret) => [
-      { text: 'Go to api.slack.com/apps → Create New App', detail: 'Choose "From Scratch", name it BTI Monitor' },
-      { text: 'Enable Event Subscriptions', detail: 'App Settings → Event Subscriptions → toggle On' },
-      { text: 'Paste Request URL', detail: url, copy: true },
-      { text: 'Subscribe to bot events', detail: 'message.channels, file_shared, member_joined_channel' },
-      { text: 'Copy Signing Secret into BTI secret field', detail: 'Basic Information → App Credentials → Signing Secret', copy: false },
-      { text: 'Install app to workspace', detail: 'OAuth & Permissions → Install to Workspace' },
+    secretHint: 'Paste your Slack app\'s Signing Secret here. BTI checks every request\'s signature with it.',
+    requireSecret: true,
+    steps: (url) => [
+      ['Create an app at api.slack.com/apps', 'From scratch, e.g. "BTI Monitor"'],
+      ['Basic Information → App Credentials', 'Copy the Signing Secret into the secret field above before saving'],
+      ['Event Subscriptions → Request URL', url, true],
+      ['Subscribe to bot events', 'message.channels, file_shared, member_joined_channel'],
+      ['Install the app to your workspace'],
     ],
-    secretLabel: 'Signing Secret (from Slack App → Basic Information)',
   },
   {
-    id: 'jira',
-    label: 'Jira',
-    description: 'Ticket updates, project access, issue activity',
-    color: '#0052cc', bg: '#eff6ff', border: '#bfdbfe',
-    secretHeader: null,
+    id: 'jira', label: 'Jira', description: 'Issue and comment activity',
+    color: '#0052cc', bg: '#eff6ff',
     docsUrl: 'https://developer.atlassian.com/server/jira/platform/webhooks/',
-    steps: (url, _secret) => [
-      { text: 'Open Jira as Admin', detail: 'Settings → System → WebHooks (in Advanced section)' },
-      { text: 'Click "Create a WebHook"', detail: null },
-      { text: 'Paste URL', detail: url, copy: true },
-      { text: 'Select events', detail: 'Issue: created, updated, deleted | Comment: created' },
-      { text: 'Click "Create"', detail: null },
+    secretHint: 'Jira cannot send custom headers, so the secret is part of the URL.',
+    urlWithSecret: true,
+    steps: (url) => [
+      ['Jira → Settings → System → WebHooks', 'Create a WebHook'],
+      ['URL (includes the secret)', url, true],
+      ['Events', 'Issue: created, updated, deleted · Comment: created'],
+      ['Click "Create"'],
     ],
   },
   {
-    id: 'gdrive',
-    label: 'Google Drive',
-    description: 'File downloads, uploads, shares, folder access',
-    color: '#0f9d58', bg: '#f0fdf4', border: '#bbf7d0',
-    secretHeader: 'X-Goog-Channel-Token',
+    id: 'gdrive', label: 'Google Drive', description: 'Downloads, uploads and shares',
+    color: '#0f9d58', bg: '#f0fdf4',
     docsUrl: 'https://developers.google.com/drive/api/guides/push',
+    secretHint: 'Used as the channel token for push notifications and the X-Webhook-Secret header for the poller.',
     steps: (url, secret) => [
-      { text: 'Open Google Cloud Console', detail: 'console.cloud.google.com → Enable Drive API' },
-      { text: 'Create a push notification channel', detail: 'Use Drive API files.watch() or the Explorer' },
-      { text: 'Set address to BTI URL', detail: url, copy: true },
-      { text: 'Set token (optional)', detail: secret, copy: true },
-      { text: 'Grant service account access', detail: 'Share your Drive folder with the service account email' },
+      ['Google Cloud Console', 'Enable the Drive API for your project'],
+      ['Create a push channel with files.watch()', 'address:'],
+      ['Address', url, true],
+      ['token', secret, true],
+      ['Activity poller', 'Send X-Webhook-Secret with the same secret to /connectors/gdrive/activity'],
     ],
   },
   {
-    id: 'vpn',
-    label: 'VPN / Active Directory',
-    description: 'Authentication logs, remote access, login anomalies',
-    color: '#4f46e5', bg: '#eef2ff', border: '#c7d2fe',
-    secretHeader: 'X-Webhook-Secret',
+    id: 'vpn', label: 'VPN / remote access', description: 'Connect and disconnect sessions',
+    color: '#0f172a', bg: '#f1f5f9',
     docsUrl: null,
-    showProviders: true,
+    secretHint: 'Sent by your VPN provider in the X-Webhook-Secret header.',
     steps: (url, secret) => [
-      { text: 'Choose your VPN provider below', detail: null },
-      { text: 'Paste the Webhook URL into your VPN dashboard', detail: url, copy: true },
-      { text: 'Add the secret as a header', detail: `X-Webhook-Secret: ${secret}`, copy: true },
-      { text: 'Select connect/disconnect events', detail: 'vpn.session.start and vpn.session.end (or equivalent)' },
-      { text: 'Save and trigger a test event', detail: null },
+      ['In your VPN dashboard, add a webhook', 'Tailscale, Cloudflare Zero Trust, Perimeter81, NordLayer or a custom script'],
+      ['URL (add ?provider=tailscale etc., or leave it for auto-detect)', url, true],
+      ['Header', `X-Webhook-Secret: ${secret}`, true],
+      ['Events', 'Session start and session end'],
     ],
   },
 ]
 
-const VPN_PROVIDERS = [
-  { id: 'tailscale',   name: 'Tailscale',            color: '#5352ED', suffix: '?provider=tailscale',   docsUrl: 'https://tailscale.com/kb/1213/webhooks' },
-  { id: 'cloudflare',  name: 'Cloudflare Zero Trust', color: '#F6821F', suffix: '?provider=cloudflare',  docsUrl: 'https://developers.cloudflare.com/logs/get-started/enable-destinations/http/' },
-  { id: 'perimeter81', name: 'Perimeter81',           color: '#00B4D8', suffix: '?provider=perimeter81', docsUrl: 'https://support.perimeter81.com/docs/webhooks' },
-  { id: 'nordlayer',   name: 'NordLayer',             color: '#4687FF', suffix: '?provider=nordlayer',   docsUrl: 'https://nordlayer.com/blog/nordlayer-api/' },
-  { id: 'generic',     name: 'Other / Custom',        color: '#6b7280', suffix: '?provider=generic',     docsUrl: null },
-]
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-function timeAgo(iso) {
-  if (!iso) return 'Never'
-  const s = (Date.now() - new Date(iso)) / 1000
-  if (s < 60)    return `${Math.round(s)}s ago`
-  if (s < 3600)  return `${Math.round(s / 60)}m ago`
-  if (s < 86400) return `${Math.round(s / 3600)}h ago`
-  return `${Math.round(s / 86400)}d ago`
+const STATUS = {
+  connected:    { label: 'Receiving events', color: '#16a34a', bg: '#f0fdf4', border: '#bbf7d0' },
+  configured:   { label: 'Waiting for first event', color: '#b45309', bg: '#fffbeb', border: '#fde68a' },
+  disconnected: { label: 'Not connected', color: '#64748b', bg: '#f8fafc', border: '#e2e8f0' },
 }
 
-function CopyButton({ text, small }) {
+function CopyField({ value, mono = true }) {
   const [copied, setCopied] = useState(false)
-  const copy = () => {
-    navigator.clipboard.writeText(text).catch(() => {})
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
   return (
-    <button onClick={copy} title="Copy" style={{ background: 'none', border: 'none', cursor: 'pointer', color: copied ? '#16a34a' : '#aaa', padding: '0 2px', flexShrink: 0 }}>
-      {copied ? <CheckCircle size={small ? 12 : 14} /> : <Copy size={small ? 12 : 14} />}
-    </button>
-  )
-}
-
-function StatusChip({ status }) {
-  const map = {
-    connected:    { label: 'Connected',    bg: '#f0fdf4', border: '#bbf7d0', color: '#16a34a' },
-    configured:   { label: 'Configured',   bg: '#fffbeb', border: '#fde68a', color: '#d97706' },
-    disconnected: { label: 'Not Connected', bg: '#f9fafb', border: '#e5e7eb', color: '#6b7280' },
-    error:        { label: 'Error',        bg: '#fef2f2', border: '#fecaca', color: '#dc2626' },
-  }
-  const { label, bg, border, color } = map[status] || map.disconnected
-  return (
-    <span style={{ fontSize: 11, fontWeight: 700, color, background: bg, border: `1px solid ${border}`, borderRadius: 99, padding: '3px 10px' }}>
-      {label}
-    </span>
-  )
-}
-
-// ── Setup Panel (disconnected state) ─────────────────────────────────────────
-function SetupPanel({ connector, onSaved, webhookUrlFromServer }) {
-  const [secret, setSecret] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState(null)
-
-  const webhookUrl = webhookUrlFromServer || `http://localhost:8000/api/v1/connectors/${connector.id}`
-  const previewSecret = secret || '(auto-generated on save)'
-  const steps = connector.steps(webhookUrl, secret || '<your-secret>')
-
-  const save = async () => {
-    setSaving(true)
-    setError(null)
-    try {
-      const res = await api.post(`/connectors/${connector.id}/connect`, { webhook_secret: secret || '' })
-      onSaved(res.data)
-    } catch (e) {
-      setError(e.response?.data?.detail || 'Failed to save')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <div style={{ padding: '16px 18px', background: '#fafafa', borderTop: '1px solid #f0f0f0' }}>
-
-      {/* Webhook URL */}
-      <p style={{ fontSize: 10, fontWeight: 700, color: '#888', textTransform: 'uppercase', marginBottom: 8 }}>
-        BTI Webhook URL
-      </p>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', border: '1.5px solid #e0e7ff', borderRadius: 10, padding: '9px 12px', marginBottom: 14 }}>
-        <Link size={13} style={{ color: connector.color, flexShrink: 0 }} />
-        <code style={{ flex: 1, fontSize: 11, color: '#1e1b4b', wordBreak: 'break-all' }}>{webhookUrl}</code>
-        <CopyButton text={webhookUrl} />
-      </div>
-
-      {/* Secret field */}
-      <p style={{ fontSize: 10, fontWeight: 700, color: '#888', textTransform: 'uppercase', marginBottom: 6 }}>
-        {connector.secretLabel || (connector.secretHeader ? `Webhook Secret (sent as ${connector.secretHeader})` : 'Webhook Secret')}
-      </p>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 18, alignItems: 'center' }}>
-        <div style={{ position: 'relative', flex: 1 }}>
-          <Key size={12} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#aaa' }} />
-          <input
-            type="text"
-            placeholder="Leave blank to auto-generate"
-            value={secret}
-            onChange={e => setSecret(e.target.value)}
-            style={{ width: '100%', border: '1.5px solid #ebebeb', borderRadius: 8, padding: '8px 10px 8px 30px', fontSize: 12, outline: 'none', boxSizing: 'border-box' }}
-            onFocus={e => e.target.style.borderColor = connector.color}
-            onBlur={e => e.target.style.borderColor = '#ebebeb'}
-          />
-        </div>
-      </div>
-
-      {/* Step-by-step instructions */}
-      <p style={{ fontSize: 10, fontWeight: 700, color: '#888', textTransform: 'uppercase', marginBottom: 10 }}>
-        Setup Steps for {connector.label}
-      </p>
-
-      {/* VPN provider selector */}
-      {connector.showProviders && <VpnProviderTabs webhookUrl={webhookUrl} secret={secret || '<your-secret>'} />}
-
-      {!connector.showProviders && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
-          {steps.map((step, i) => (
-            <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', background: '#fff', border: '1px solid #f0f0f0', borderRadius: 10, padding: '10px 14px' }}>
-              <span style={{ width: 22, height: 22, borderRadius: '50%', background: connector.color, color: '#fff', fontSize: 11, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{i + 1}</span>
-              <div style={{ flex: 1 }}>
-                <p style={{ fontSize: 12, fontWeight: 600, color: '#111', marginBottom: step.detail ? 4 : 0 }}>{step.text}</p>
-                {step.detail && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <code style={{ flex: 1, fontSize: 11, color: '#555', background: '#f5f5f5', padding: '2px 8px', borderRadius: 6, wordBreak: 'break-all' }}>{step.detail}</code>
-                    {step.copy && <CopyButton text={step.detail} small />}
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {error && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#dc2626', marginBottom: 12, background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, padding: '8px 12px' }}>
-          <AlertCircle size={13} />{error}
-        </div>
-      )}
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <button onClick={save} disabled={saving} style={{
-          display: 'flex', alignItems: 'center', gap: 7,
-          background: saving ? '#e0e7ff' : connector.color,
-          color: saving ? '#a5b4fc' : '#fff',
-          border: 'none', borderRadius: 9, padding: '9px 20px',
-          fontSize: 12, fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer',
-        }}>
-          {saving
-            ? <span style={{ width: 12, height: 12, border: '2px solid #a5b4fc', borderTopColor: connector.color, borderRadius: '50%', display: 'inline-block', animation: 'spin 0.7s linear infinite' }} />
-            : <Shield size={12} />
-          }
-          {saving ? 'Saving…' : 'Save & Activate'}
-        </button>
-        {connector.docsUrl && (
-          <a href={connector.docsUrl} target="_blank" rel="noreferrer"
-            style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: connector.color, fontWeight: 600, textDecoration: 'none' }}>
-            <ExternalLink size={11} /> Docs
-          </a>
-        )}
-      </div>
+    <div className="flex items-center gap-2 rounded-lg px-2.5 py-1.5" style={{ background: '#fff', border: '1px solid #e2e8f0' }}>
+      <code className={`flex-1 text-[11px] break-all ${mono ? 'font-mono' : ''}`} style={{ color: '#334155' }}>{value}</code>
+      <button onClick={() => navigator.clipboard.writeText(value).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) })}
+        title="Copy" style={{ color: copied ? '#16a34a' : '#94a3b8' }}>
+        {copied ? <CheckCircle size={13} /> : <Copy size={13} />}
+      </button>
     </div>
   )
 }
 
-// ── VPN provider step tabs ────────────────────────────────────────────────────
-function VpnProviderTabs({ webhookUrl, secret }) {
-  const [provider, setProvider] = useState(VPN_PROVIDERS[0])
-
-  const steps = {
-    tailscale: [
-      { text: 'Open Tailscale Admin Console', detail: 'admin.tailscale.com → Settings → Webhooks' },
-      { text: 'Click "Add endpoint"', detail: null },
-      { text: 'Paste Webhook URL', detail: `${webhookUrl}?provider=tailscale`, copy: true },
-      { text: 'Select events', detail: 'user.login.success, user.login.failure, nodeConnected, nodeDisconnected' },
-      { text: 'Save and click "Test"', detail: null },
-    ],
-    cloudflare: [
-      { text: 'Open Cloudflare Zero Trust Dashboard', detail: 'dash.cloudflare.com → Zero Trust → Logs → Logpush' },
-      { text: 'Create new Logpush job → Dataset: Gateway Network Activity', detail: null },
-      { text: 'Set destination: HTTP', detail: `${webhookUrl}?provider=cloudflare`, copy: true },
-      { text: 'Add header', detail: 'Content-Type: application/json' },
-      { text: 'Save and start the job', detail: null },
-    ],
-    perimeter81: [
-      { text: 'Open Perimeter81 Management Console', detail: 'app.perimeter81.com → Settings → Webhooks' },
-      { text: 'Click "New Webhook"', detail: null },
-      { text: 'Paste URL', detail: `${webhookUrl}?provider=perimeter81`, copy: true },
-      { text: 'Select events', detail: 'vpn.session.start and vpn.session.end' },
-      { text: 'Enable and Save', detail: null },
-    ],
-    nordlayer: [
-      { text: 'Open NordLayer Control Panel', detail: 'my.nordlayer.com → Organization → Activity Webhooks' },
-      { text: 'Add a new webhook endpoint', detail: null },
-      { text: 'Paste URL', detail: `${webhookUrl}?provider=nordlayer`, copy: true },
-      { text: 'Select USER_CONNECTED and USER_DISCONNECTED', detail: null },
-      { text: 'Save', detail: null },
-    ],
-    generic: [
-      { text: 'Configure your VPN tool to POST on connect/disconnect', detail: `${webhookUrl}?provider=generic`, copy: true },
-      { text: 'Add secret header', detail: `X-Webhook-Secret: ${secret}`, copy: true },
-      { text: 'Payload format', detail: '{"user_id":"john","action":"connect","client_ip":"1.2.3.4","gateway":"MyVPN"}' },
-    ],
-  }
-
-  const activeSteps = steps[provider.id] || []
-
+function Steps({ connector, url, secret }) {
   return (
-    <div style={{ marginBottom: 16 }}>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-        {VPN_PROVIDERS.map(p => (
-          <button key={p.id} onClick={() => setProvider(p)} style={{
-            padding: '5px 12px', borderRadius: 99, fontSize: 11, fontWeight: 700, cursor: 'pointer',
-            border: `2px solid ${provider.id === p.id ? p.color : '#e5e7eb'}`,
-            background: provider.id === p.id ? p.color : '#fff',
-            color: provider.id === p.id ? '#fff' : '#555',
-            transition: 'all .15s',
-          }}>{p.name}</button>
-        ))}
-        {provider.docsUrl && (
-          <a href={provider.docsUrl} target="_blank" rel="noreferrer"
-            style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: provider.color, fontWeight: 600, textDecoration: 'none', marginLeft: 'auto', alignSelf: 'center' }}>
-            <ExternalLink size={11} /> {provider.name} Docs
-          </a>
-        )}
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {activeSteps.map((step, i) => (
-          <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', background: '#fff', border: '1px solid #f0f0f0', borderRadius: 10, padding: '10px 14px' }}>
-            <span style={{ width: 22, height: 22, borderRadius: '50%', background: provider.color, color: '#fff', fontSize: 11, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{i + 1}</span>
-            <div style={{ flex: 1 }}>
-              <p style={{ fontSize: 12, fontWeight: 600, color: '#111', marginBottom: step.detail ? 4 : 0 }}>{step.text}</p>
-              {step.detail && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <code style={{ flex: 1, fontSize: 11, color: '#555', background: '#f5f5f5', padding: '2px 8px', borderRadius: 6, wordBreak: 'break-all' }}>{step.detail}</code>
-                  {step.copy && <CopyButton text={step.detail} small />}
-                </div>
-              )}
-            </div>
+    <div className="space-y-2">
+      {connector.steps(url, secret).map(([text, detail, copy], i) => (
+        <div key={i} className="flex gap-3 items-start rounded-xl px-3 py-2.5" style={{ background: '#fff', border: '1px solid #f1f5f9' }}>
+          <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold text-white shrink-0" style={{ background: connector.color }}>{i + 1}</span>
+          <div className="flex-1 min-w-0 space-y-1">
+            <p className="text-xs font-semibold" style={{ color: '#0f172a' }}>{text}</p>
+            {detail && (copy ? <CopyField value={detail} /> : <p className="text-[11px]" style={{ color: '#64748b' }}>{detail}</p>)}
           </div>
-        ))}
-      </div>
+        </div>
+      ))}
     </div>
   )
 }
 
-// ── Active Panel (configured / connected state) ───────────────────────────────
-function ActivePanel({ connector, config, onDisconnect, disconnecting }) {
-  const [copied, setCopied] = useState(null)
-  const [vpnProvider, setVpnProvider] = useState(VPN_PROVIDERS[0])
-
-  const copy = (text, key) => {
-    navigator.clipboard.writeText(text).catch(() => {})
-    setCopied(key)
-    setTimeout(() => setCopied(null), 2000)
-  }
-
-  const webhookUrl = config.webhook_url || ''
-  const secret = config.webhook_secret || ''
-  const displayUrl = connector.showProviders ? `${webhookUrl}?provider=${vpnProvider.id}` : webhookUrl
-
-  return (
-    <div style={{ padding: '16px 18px', background: '#fafafa', borderTop: '1px solid #f0f0f0' }}>
-
-      {/* Stats */}
-      <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
-        <div style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: 10, padding: '10px 14px', flex: 1, minWidth: 110 }}>
-          <p style={{ fontSize: 10, fontWeight: 700, color: '#aaa', textTransform: 'uppercase', marginBottom: 4 }}>Last Event</p>
-          <p style={{ fontSize: 13, fontWeight: 700, color: '#111' }}>{timeAgo(config.last_event_at)}</p>
-        </div>
-        <div style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: 10, padding: '10px 14px', flex: 1, minWidth: 110 }}>
-          <p style={{ fontSize: 10, fontWeight: 700, color: '#aaa', textTransform: 'uppercase', marginBottom: 4 }}>Events Today</p>
-          <p style={{ fontSize: 13, fontWeight: 700, color: '#111' }}>{config.events_today ?? 0}</p>
-        </div>
-        <div style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: 10, padding: '10px 14px', flex: 2, minWidth: 180 }}>
-          <p style={{ fontSize: 10, fontWeight: 700, color: '#aaa', textTransform: 'uppercase', marginBottom: 4 }}>Connected Since</p>
-          <p style={{ fontSize: 12, fontWeight: 600, color: '#555' }}>{config.connected_at ? new Date(config.connected_at).toLocaleDateString() : '—'}</p>
-        </div>
-      </div>
-
-      {/* VPN provider tabs */}
-      {connector.showProviders && (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-          {VPN_PROVIDERS.map(p => (
-            <button key={p.id} onClick={() => setVpnProvider(p)} style={{
-              padding: '4px 10px', borderRadius: 99, fontSize: 11, fontWeight: 700, cursor: 'pointer',
-              border: `2px solid ${vpnProvider.id === p.id ? p.color : '#e5e7eb'}`,
-              background: vpnProvider.id === p.id ? p.color : '#fff',
-              color: vpnProvider.id === p.id ? '#fff' : '#555',
-            }}>{p.name}</button>
-          ))}
-        </div>
-      )}
-
-      {/* Webhook URL */}
-      <p style={{ fontSize: 10, fontWeight: 700, color: '#888', textTransform: 'uppercase', marginBottom: 6 }}>Webhook URL</p>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', border: '1.5px solid #e0e7ff', borderRadius: 10, padding: '9px 12px', marginBottom: 10 }}>
-        <Link size={13} style={{ color: connector.color, flexShrink: 0 }} />
-        <code style={{ flex: 1, fontSize: 11, color: '#1e1b4b', wordBreak: 'break-all' }}>{displayUrl}</code>
-        <button onClick={() => copy(displayUrl, 'url')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: copied === 'url' ? '#16a34a' : connector.color, flexShrink: 0 }}>
-          {copied === 'url' ? <CheckCircle size={14} /> : <Copy size={14} />}
-        </button>
-      </div>
-
-      {/* Secret */}
-      {secret && (
-        <>
-          <p style={{ fontSize: 10, fontWeight: 700, color: '#888', textTransform: 'uppercase', marginBottom: 6 }}>
-            {connector.secretHeader ? `Secret Header: ${connector.secretHeader}` : 'Webhook Secret'}
-          </p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', border: '1.5px solid #fde68a', borderRadius: 10, padding: '9px 12px', marginBottom: 14 }}>
-            <Key size={13} style={{ color: '#d97706', flexShrink: 0 }} />
-            <code style={{ flex: 1, fontSize: 11, color: '#92400e', wordBreak: 'break-all' }}>{secret}</code>
-            <button onClick={() => copy(secret, 'secret')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: copied === 'secret' ? '#16a34a' : '#d97706', flexShrink: 0 }}>
-              {copied === 'secret' ? <CheckCircle size={14} /> : <Copy size={14} />}
-            </button>
-          </div>
-        </>
-      )}
-
-      {/* Actions */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <button onClick={onDisconnect} disabled={disconnecting} style={{
-          display: 'flex', alignItems: 'center', gap: 7,
-          background: '#fef2f2', color: '#dc2626',
-          border: '1px solid #fecaca', borderRadius: 9, padding: '8px 16px',
-          fontSize: 12, fontWeight: 700, cursor: disconnecting ? 'not-allowed' : 'pointer',
-        }}>
-          <Unplug size={12} />{disconnecting ? 'Disconnecting…' : 'Disconnect'}
-        </button>
-        {connector.docsUrl && (
-          <a href={connector.docsUrl} target="_blank" rel="noreferrer"
-            style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: connector.color, fontWeight: 600, textDecoration: 'none' }}>
-            <ExternalLink size={11} /> Docs
-          </a>
-        )}
-      </div>
-    </div>
-  )
-}
-
-// ── Connector Card ────────────────────────────────────────────────────────────
-function ConnectorCard({ connector, config, onRefresh }) {
-  const [expanded, setExpanded] = useState(false)
-  const [disconnecting, setDisconnecting] = useState(false)
-
+function ConnectorRow({ connector, config, onChanged, onError }) {
+  const [open, setOpen]       = useState(false)
+  const [secret, setSecret]   = useState('')
+  const [busy, setBusy]       = useState(false)
   const status = config?.status || 'disconnected'
-  const isActive = status === 'connected' || status === 'configured'
+  const active = status !== 'disconnected'
+  const s = STATUS[status] || STATUS.disconnected
+  const savedSecret = config?.webhook_secret || ''
+  const baseUrl = config?.webhook_url || ''
+  const url = connector.urlWithSecret && savedSecret ? `${baseUrl}?secret=${encodeURIComponent(savedSecret)}` : baseUrl
 
-  const handleSaved = () => onRefresh()
+  const connect = () => {
+    if (connector.requireSecret && !secret.trim()) { onError(`Paste the ${connector.label} signing secret first.`); return }
+    setBusy(true)
+    api.post(`/connectors/${connector.id}/connect`, { webhook_secret: secret.trim() })
+      .then(() => { setSecret(''); onChanged() })
+      .catch(e => onError(apiError(e, `Could not enable ${connector.label}.`)))
+      .finally(() => setBusy(false))
+  }
 
-  const handleDisconnect = async () => {
-    setDisconnecting(true)
-    try {
-      await api.delete(`/connectors/${connector.id}`)
-      onRefresh()
-    } finally {
-      setDisconnecting(false)
-    }
+  const disconnect = () => {
+    if (!window.confirm(`Disconnect ${connector.label}? Its secret is deleted and incoming webhooks will be rejected.`)) return
+    setBusy(true)
+    api.delete(`/connectors/${connector.id}`)
+      .then(onChanged)
+      .catch(e => onError(apiError(e, `Could not disconnect ${connector.label}.`)))
+      .finally(() => setBusy(false))
   }
 
   return (
-    <div style={{ border: `1px solid ${expanded ? connector.border : '#ebebeb'}`, borderRadius: 14, background: '#fff', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,.04)', transition: 'border-color .15s' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '16px 18px', cursor: 'pointer' }} onClick={() => setExpanded(e => !e)}>
-        <div style={{ width: 38, height: 38, borderRadius: 10, flexShrink: 0, background: connector.bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          {isActive ? <Wifi size={16} style={{ color: connector.color }} /> : <WifiOff size={16} style={{ color: '#d1d5db' }} />}
+    <div className="bg-white rounded-2xl overflow-hidden" style={{ boxShadow: CARD_SHADOW }}>
+      <button onClick={() => setOpen(o => !o)} className="w-full flex items-center gap-3 px-5 py-4 text-left">
+        <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: connector.bg }}>
+          {active ? <Wifi size={16} style={{ color: connector.color }} /> : <WifiOff size={16} style={{ color: '#cbd5e1' }} />}
+        </span>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-bold" style={{ color: '#0f172a' }}>{connector.label}</p>
+          <p className="text-[11px]" style={{ color: '#94a3b8' }}>{connector.description}</p>
         </div>
-        <div style={{ flex: 1 }}>
-          <p style={{ fontSize: 13, fontWeight: 700, color: '#111', marginBottom: 2 }}>{connector.label}</p>
-          <p style={{ fontSize: 11, color: '#888' }}>{connector.description}</p>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {isActive && config?.events_today > 0 && (
-            <span style={{ fontSize: 11, fontWeight: 700, color: connector.color, background: connector.bg, border: `1px solid ${connector.border}`, borderRadius: 99, padding: '2px 9px', display: 'flex', alignItems: 'center', gap: 4 }}>
-              <Activity size={9} />{config.events_today} today
-            </span>
-          )}
-          <StatusChip status={status} />
-          {expanded ? <ChevronUp size={14} style={{ color: '#aaa' }} /> : <ChevronDown size={14} style={{ color: '#aaa' }} />}
-        </div>
-      </div>
+        {active && config?.events_today > 0 && (
+          <span className="hidden sm:flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ background: connector.bg, color: connector.color }}>
+            <Activity size={10} />{config.events_today} today
+          </span>
+        )}
+        <span className="text-[11px] font-bold px-2.5 py-1 rounded-full" style={{ color: s.color, background: s.bg, border: `1px solid ${s.border}` }}>{s.label}</span>
+        {open ? <ChevronUp size={14} style={{ color: '#94a3b8' }} /> : <ChevronDown size={14} style={{ color: '#94a3b8' }} />}
+      </button>
 
-      {expanded && (
-        isActive
-          ? <ActivePanel connector={connector} config={config} onDisconnect={handleDisconnect} disconnecting={disconnecting} />
-          : <SetupPanel connector={connector} onSaved={handleSaved} webhookUrlFromServer={config?.webhook_url} />
+      {open && (
+        <div className="px-5 py-4 space-y-4" style={{ background: '#f8fafc', borderTop: '1px solid #f1f5f9' }}>
+          {active ? (
+            <>
+              <div className="grid grid-cols-3 gap-2">
+                {[['Last event', config.last_event_at ? formatDate(config.last_event_at) : 'None yet'],
+                  ['Events today', config.events_today ?? 0],
+                  ['Enabled', config.connected_at ? formatDate(config.connected_at) : '—']].map(([k, v]) => (
+                  <div key={k} className="rounded-xl px-3 py-2" style={{ background: '#fff', border: '1px solid #f1f5f9' }}>
+                    <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: '#94a3b8' }}>{k}</p>
+                    <p className="text-xs font-semibold" style={{ color: '#0f172a' }}>{v}</p>
+                  </div>
+                ))}
+              </div>
+              <div>
+                <p className="label flex items-center gap-1"><Key size={11} /> Webhook secret</p>
+                <CopyField value={savedSecret} />
+                <p className="text-[10px] mt-1" style={{ color: '#94a3b8' }}>{connector.secretHint}</p>
+              </div>
+              <Steps connector={connector} url={url} secret={savedSecret} />
+              <div className="flex items-center gap-3">
+                <button onClick={disconnect} disabled={busy} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border"
+                  style={{ background: '#fef2f2', color: '#dc2626', borderColor: '#fecaca' }}>
+                  <Unplug size={12} />{busy ? 'Disconnecting…' : 'Disconnect'}
+                </button>
+                {connector.docsUrl && <a href={connector.docsUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-[11px] font-semibold" style={{ color: connector.color }}><ExternalLink size={11} /> Docs</a>}
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <p className="label flex items-center gap-1"><Key size={11} /> {connector.requireSecret ? 'Signing secret (required)' : 'Webhook secret'}</p>
+                <input className="input text-xs" value={secret} onChange={e => setSecret(e.target.value)}
+                  placeholder={connector.requireSecret ? 'Paste the signing secret' : 'Leave blank to generate a strong secret'} />
+                <p className="text-[10px] mt-1" style={{ color: '#94a3b8' }}>{connector.secretHint} Webhooks are rejected until this connector is enabled.</p>
+              </div>
+              <div className="flex items-center gap-3">
+                <button onClick={connect} disabled={busy} className="btn-primary gap-1.5 text-xs"><Shield size={12} />{busy ? 'Enabling…' : 'Enable connector'}</button>
+                {connector.docsUrl && <a href={connector.docsUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-[11px] font-semibold" style={{ color: connector.color }}><ExternalLink size={11} /> Docs</a>}
+              </div>
+              <p className="text-[11px]" style={{ color: '#94a3b8' }}>Setup steps with your URL and secret appear here once the connector is enabled.</p>
+            </>
+          )}
+        </div>
       )}
     </div>
   )
 }
 
-// ── File Upload Card ──────────────────────────────────────────────────────────
-function FileUploadCard({ onUpload }) {
-  const [dragging, setDragging] = useState(false)
+function UploadCard({ onUploaded, onError }) {
+  const fileRef = useRef(null)
+  const [dragging, setDragging]   = useState(false)
   const [uploading, setUploading] = useState(false)
-  const [result, setResult] = useState(null)
-  const [source, setSource] = useState('')
-  const fileRef = { current: null }
+  const [result, setResult]       = useState('')
+  const [source, setSource]       = useState('')
 
-  const doUpload = async (file) => {
+  const upload = async (file) => {
     if (!file) return
-    if (!file.name.endsWith('.csv') && !file.name.endsWith('.json')) { setResult({ ok: false, msg: 'Only .csv or .json files accepted.' }); return }
-    setUploading(true); setResult(null)
+    if (!/\.(csv|json)$/i.test(file.name)) { onError('Only .csv or .json files are accepted.'); return }
+    setUploading(true)
+    setResult('')
     try {
       const form = new FormData()
       form.append('file', file)
       if (source) form.append('source', source)
-      const res = await api.post('/ingestion/upload', form, { headers: { 'Content-Type': 'multipart/form-data' } })
-      setResult({ ok: true, msg: `Imported ${res.data.accepted} events (${res.data.skipped} skipped)` })
-      onUpload?.()
+      const res = await api.post('/ingestion/upload', form)
+      setResult(`Imported ${res.data.accepted} events from ${file.name} (${res.data.skipped} rows skipped).`)
+      onUploaded()
     } catch (e) {
-      setResult({ ok: false, msg: e.response?.data?.detail || 'Upload failed.' })
-    } finally { setUploading(false) }
+      onError(apiError(e, 'Upload failed.'))
+    } finally {
+      setUploading(false)
+      if (fileRef.current) fileRef.current.value = ''
+    }
   }
 
   return (
-    <div style={{ border: '1px solid #ebebeb', borderRadius: 14, background: '#fff', padding: '18px', boxShadow: '0 1px 3px rgba(0,0,0,.04)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-        <div style={{ width: 38, height: 38, borderRadius: 10, background: '#f0fdf4', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Upload size={16} style={{ color: '#16a34a' }} />
-        </div>
-        <div>
-          <p style={{ fontSize: 13, fontWeight: 700, color: '#111' }}>Bulk Log Upload</p>
-          <p style={{ fontSize: 11, color: '#888' }}>Upload CSV or JSON log file to ingest into the pipeline</p>
-        </div>
-      </div>
-      <div style={{ marginBottom: 12 }}>
-        <label style={{ fontSize: 10, fontWeight: 700, color: '#888', textTransform: 'uppercase', display: 'block', marginBottom: 4 }}>Source Tag (optional)</label>
-        <select value={source} onChange={e => setSource(e.target.value)} style={{ border: '1.5px solid #ebebeb', borderRadius: 8, padding: '7px 10px', fontSize: 12, background: '#fff', outline: 'none', width: 200 }}>
+    <Card icon={Upload} iconColor="#16a34a" title="Bulk Log Upload">
+      <div className="flex items-center gap-2 mb-3">
+        <label className="text-[11px] font-semibold" style={{ color: '#64748b' }}>Source</label>
+        <select className="input text-xs py-1.5 w-44" value={source} onChange={e => setSource(e.target.value)}>
           <option value="">Auto-detect</option>
-          <option value="vpn">VPN</option>
-          <option value="gitlab">GitLab</option>
-          <option value="gdrive">Google Drive</option>
-          <option value="jira">Jira</option>
-          <option value="slack">Slack</option>
-          <option value="cert">CERT Dataset</option>
+          {['vpn', 'gitlab', 'gdrive', 'jira', 'slack', 'cert'].map(s => <option key={s} value={s}>{s.toUpperCase()}</option>)}
         </select>
       </div>
       <div
         onDragOver={e => { e.preventDefault(); setDragging(true) }}
         onDragLeave={() => setDragging(false)}
-        onDrop={e => { e.preventDefault(); setDragging(false); doUpload(e.dataTransfer.files[0]) }}
+        onDrop={e => { e.preventDefault(); setDragging(false); upload(e.dataTransfer.files[0]) }}
         onClick={() => fileRef.current?.click()}
-        style={{ border: `2px dashed ${dragging ? '#4f46e5' : '#e0e7ff'}`, borderRadius: 12, padding: '32px 20px', textAlign: 'center', background: dragging ? '#eef2ff' : '#fafafe', cursor: 'pointer', transition: 'all .15s' }}
-      >
-        <Upload size={24} style={{ color: dragging ? '#4f46e5' : '#c7d2fe', margin: '0 auto 10px' }} />
-        <p style={{ fontSize: 13, fontWeight: 600, color: dragging ? '#4f46e5' : '#888' }}>{uploading ? 'Uploading…' : 'Drop CSV / JSON here or click to browse'}</p>
-        <p style={{ fontSize: 11, color: '#bbb', marginTop: 4 }}>Supports CERT v4.2 format and generic log exports</p>
-        <input ref={fileRef} type="file" accept=".csv,.json" style={{ display: 'none' }} onChange={e => doUpload(e.target.files[0])} />
+        className="rounded-xl py-8 text-center cursor-pointer transition-colors"
+        style={{ border: `2px dashed ${dragging ? '#0f172a' : '#cbd5e1'}`, background: dragging ? '#f1f5f9' : '#fafafa' }}>
+        <Upload size={22} className="mx-auto mb-2" style={{ color: dragging ? '#0f172a' : '#94a3b8' }} />
+        <p className="text-xs font-semibold" style={{ color: '#475569' }}>{uploading ? 'Uploading…' : 'Drop a CSV or JSON file here, or click to choose one'}</p>
+        <p className="text-[11px] mt-1" style={{ color: '#94a3b8' }}>CERT v4.2 format or generic exports with user, activity and date columns</p>
+        <input ref={fileRef} type="file" accept=".csv,.json" className="hidden" onChange={e => upload(e.target.files[0])} />
       </div>
-      {result && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 12, fontWeight: 600, color: result.ok ? '#16a34a' : '#dc2626' }}>
-          {result.ok ? <CheckCircle size={13} /> : <AlertCircle size={13} />}{result.msg}
-        </div>
-      )}
-    </div>
+      {result && <div className="mt-3"><Banner kind="success" onClose={() => setResult('')}>{result}</Banner></div>}
+    </Card>
   )
 }
 
-// ── Page ──────────────────────────────────────────────────────────────────────
 export default function Connectors() {
   const [configs, setConfigs] = useState([])
   const [status, setStatus]   = useState(null)
-  const [refreshing, setRefreshing] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [error, setError]     = useState('')
 
-  const fetchAll = useCallback(async () => {
-    setRefreshing(true)
-    try {
-      const [cfgRes, statRes] = await Promise.all([
-        api.get('/connectors/config'),
-        api.get('/ingestion/status'),
-      ])
-      setConfigs(cfgRes.data)
-      setStatus(statRes.data)
-    } catch { /* keep stale */ }
-    finally { setRefreshing(false) }
+  const load = useCallback(() => {
+    Promise.all([api.get('/connectors/config'), api.get('/ingestion/status')])
+      .then(([c, s]) => { setConfigs(c.data || []); setStatus(s.data); setError('') })
+      .catch(e => setError(apiError(e, 'Could not load connector status.')))
+      .finally(() => setLoading(false))
   }, [])
 
-  useEffect(() => { fetchAll() }, [fetchAll])
+  useEffect(() => { load() }, [load])
 
-  const getConfig = (id) => configs.find(c => c.connector_id === id) || null
-  const onlineCount = configs.filter(c => c.status === 'connected' || c.status === 'configured').length
+  const refresh = () => { setLoading(true); load() }
+  const configFor = (id) => configs.find(c => c.connector_id === id)
+  const enabled = configs.filter(c => c.status !== 'disconnected').length
+  const pipe = status?.pipeline
+  const pipeTile = pipe === 'running'
+    ? { value: 'On', sub: `${status.consumers} worker${status.consumers !== 1 ? 's' : ''} · ${status.queue_depth} queued`, color: '#16a34a', bg: '#f0fdf4' }
+    : pipe === 'stopped'
+      ? { value: 'Off', sub: `No worker attached · ${status.queue_depth} queued`, color: '#dc2626', bg: '#fef2f2' }
+      : { value: '?', sub: 'Message queue unreachable', color: '#b45309', bg: '#fffbeb' }
 
   return (
-    <AppLayout title="Data Connectors" subtitle="Configure webhooks to stream live events into the pipeline">
-      {/* Stats */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 12, marginBottom: 20 }}>
-        {[
-          { label: 'Connectors Active', value: `${onlineCount} / ${CONNECTORS.length}`, color: '#16a34a' },
-          { label: 'Events Today',      value: status?.events_processed_today ?? '—',    color: '#4f46e5' },
-          { label: 'Total Events',      value: status?.total_events ?? '—',               color: '#0891b2' },
-          { label: 'Pipeline',          value: status?.pipeline === 'running' ? 'Running' : 'Stopped', color: status?.pipeline === 'running' ? '#16a34a' : '#dc2626' },
-        ].map(s => (
-          <div key={s.label} style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: 12, padding: '14px 16px', boxShadow: '0 1px 3px rgba(0,0,0,.04)' }}>
-            <p style={{ fontSize: 10, fontWeight: 700, color: '#aaa', textTransform: 'uppercase', marginBottom: 4 }}>{s.label}</p>
-            <p style={{ fontSize: 20, fontWeight: 800, color: s.color }}>{s.value}</p>
-          </div>
-        ))}
-        <div onClick={fetchAll} style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: 12, padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 3px rgba(0,0,0,.04)', cursor: 'pointer' }}>
-          <div style={{ textAlign: 'center' }}>
-            <RefreshCw size={18} style={{ color: refreshing ? '#4f46e5' : '#aaa', margin: '0 auto 6px', animation: refreshing ? 'spin 0.7s linear infinite' : 'none' }} />
-            <p style={{ fontSize: 11, fontWeight: 600, color: '#888' }}>Refresh</p>
-          </div>
-        </div>
-      </div>
+    <AppLayout title="Data Connectors" subtitle="Webhooks and imports that feed the ML pipeline" onRefresh={refresh} loading={loading}>
+      <div className="space-y-4">
+        {error && <Banner onClose={() => setError('')}>{error}</Banner>}
+        {status && pipe !== 'running' && (
+          <Banner kind="warning">
+            The ML pipeline is not consuming events. Events are stored but will not be risk-scored until the worker
+            (bti_worker) is running again.
+          </Banner>
+        )}
 
-      {/* Cards */}
-      <div style={{ marginBottom: 16 }}>
-        <p style={{ fontSize: 11, fontWeight: 700, color: '#aaa', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10 }}>
-          <Plug size={11} style={{ display: 'inline', marginRight: 6 }} />
-          Live Connectors - click to set up or manage
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <StatTile label="Connectors enabled" value={`${enabled}/${CONNECTORS.length}`} loading={loading} />
+          <StatTile label="Events today" value={status?.events_processed_today ?? '—'} loading={loading} color="#0891b2" bg="#f0f9ff" />
+          <StatTile label="Events stored" value={status?.total_events ?? '—'} loading={loading} />
+          <StatTile label="ML pipeline" value={pipeTile.value} sub={pipeTile.sub} color={pipeTile.color} bg={pipeTile.bg} loading={loading} />
+        </div>
+
+        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider" style={{ color: '#94a3b8' }}>
+          <Plug size={12} /> Live connectors
+          <span className="normal-case font-medium tracking-normal">· every webhook must present the secret saved here</span>
+        </div>
+        <div className="space-y-2">
+          {CONNECTORS.map(c => <ConnectorRow key={c.id} connector={c} config={configFor(c.id)} onChanged={load} onError={setError} />)}
+        </div>
+
+        <UploadCard onUploaded={load} onError={setError} />
+
+        <p className="flex items-center gap-1.5 text-[11px]" style={{ color: '#94a3b8' }}>
+          <Server size={12} /><Link2 size={12} />
+          Webhook URLs come from BTI_PUBLIC_URL (or a running ngrok tunnel). External services cannot reach a localhost URL.
         </p>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {CONNECTORS.map(c => <ConnectorCard key={c.id} connector={c} config={getConfig(c.id)} onRefresh={fetchAll} />)}
-        </div>
       </div>
-
-      <FileUploadCard onUpload={fetchAll} />
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </AppLayout>
   )
 }

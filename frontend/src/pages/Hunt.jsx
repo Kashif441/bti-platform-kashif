@@ -1,550 +1,349 @@
 import { useState, useMemo } from 'react'
-import { Search, Clock, User, AlertTriangle, Activity, Shield, ChevronDown, ChevronUp, Tag, BarChart2, List } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import {
-  ScatterChart, Scatter, XAxis, YAxis, Tooltip, ResponsiveContainer,
-  CartesianGrid, Cell, ReferenceLine, Legend
-} from 'recharts'
+  Search, Clock, Crosshair, Tag, Users, ChevronRight, Info, FileText, Globe, Mail, Usb, LogIn, LogOut,
+  Shield, Bell, FolderOpen, Activity, Bug, GitCommit, MessageSquare, Ticket, BarChart2, List,
+} from 'lucide-react'
+import { ScatterChart, Scatter, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import AppLayout from '../components/layout/AppLayout'
+import { RiskBadge } from '../components/ui/Badge'
 import api from '../api/client'
 import { formatDate } from '../utils/format'
 
-const utcDate = (iso) => iso ? new Date((!iso.endsWith('Z') && !iso.match(/[+-]\d{2}:\d{2}$/) ? iso + 'Z' : iso)) : null
+const CARD_SHADOW = '0 2px 8px rgba(15,23,42,0.07), 0 12px 32px rgba(15,23,42,0.05)'
+
+const BAND = {
+  CRITICAL: { color: '#dc2626', bg: '#fef2f2' },
+  HIGH:     { color: '#ea580c', bg: '#fff7ed' },
+  MEDIUM:   { color: '#ca8a04', bg: '#fefce8' },
+  LOW:      { color: '#16a34a', bg: '#f0fdf4' },
+}
 
 const SUGGESTIONS = [
-  'Show all pipeline events today',
   'Show critical risk users',
+  'High risk users',
   'Find high risk events after hours',
-  'Show all alerts this week',
-  'Show incidents for user kashif',
-  'Show all events for user MOUEED',
+  'File copies involving salary',
+  'Uploads to mega.nz',
+  'USB activity',
+  'After hours logins',
+  'Show incidents',
 ]
 
-const BAND_META = {
-  CRITICAL: { color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
-  HIGH:     { color: '#ea580c', bg: '#fff7ed', border: '#fed7aa' },
-  MEDIUM:   { color: '#ca8a04', bg: '#fefce8', border: '#fde047' },
-  LOW:      { color: '#16a34a', bg: '#f0fdf4', border: '#bbf7d0' },
+const TYPE_META = {
+  file_access:             { label: 'File access',   icon: FileText },
+  file_copy:               { label: 'File copy',     icon: FileText },
+  usb_file_copy:           { label: 'USB file copy', icon: Usb },
+  usb_device:              { label: 'USB device',    icon: Usb },
+  http_activity:           { label: 'Web',           icon: Globe },
+  email_activity:          { label: 'Email',         icon: Mail },
+  vpn_connection:          { label: 'VPN',           icon: Shield },
+  user_logon:              { label: 'Logon',         icon: LogIn },
+  user_logoff:             { label: 'Logoff',        icon: LogOut },
+  malware_detected:        { label: 'Malware',       icon: Bug },
+  disguised_file_detected: { label: 'Disguised file', icon: Bug },
+  code_commit:             { label: 'Code commit',   icon: GitCommit },
+  ticket_activity:         { label: 'Ticket',        icon: Ticket },
+  message_activity:        { label: 'Message',       icon: MessageSquare },
+  system_activity:         { label: 'System',        icon: Activity },
+  alert:                   { label: 'Alert',         icon: Bell },
+  incident:                { label: 'Incident',      icon: FolderOpen },
+  risk_score:              { label: 'Risk score',    icon: Activity },
 }
+const typeMeta = (t) => TYPE_META[t] || { label: (t || 'event').replace(/_/g, ' '), icon: Activity }
+const SOURCE_LABEL = { events: 'events', alerts: 'alerts', incidents: 'incidents', users: 'users' }
 
-function RiskBadge({ band }) {
-  if (!band) return null
-  const b = band.toUpperCase()
-  const m = BAND_META[b]
-  if (!m) return null
-  return (
-    <span style={{
-      fontSize: 10, fontWeight: 700, color: m.color,
-      background: m.bg, border: `1px solid ${m.border}`,
-      borderRadius: 99, padding: '2px 8px', whiteSpace: 'nowrap',
-    }}>{b}</span>
-  )
-}
+const parseTs = (iso) => iso ? new Date(/[zZ]|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso}Z`) : null
+const fmtBytes = (b) => !b ? null : b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${(b / 1e3).toFixed(1)} KB`
 
-function RiskScorePill({ score }) {
-  if (!score) return null
-  const color = score >= 75 ? '#dc2626' : score >= 60 ? '#ea580c' : score >= 40 ? '#ca8a04' : '#16a34a'
+function Card({ icon: Icon, title, right, children, bodyClass = 'px-5 py-4' }) {
   return (
-    <span style={{
-      fontSize: 11, fontWeight: 800, color, fontFamily: 'monospace',
-      background: '#fafafa', border: '1px solid #ebebeb',
-      borderRadius: 8, padding: '2px 8px',
-    }}>{Math.round(score)}/100</span>
-  )
-}
-
-function CriteriaTag({ label, value }) {
-  return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 5,
-      background: '#eef2ff', border: '1px solid #c7d2fe',
-      borderRadius: 8, padding: '4px 10px',
-    }}>
-      <span style={{ fontSize: 10, color: '#818cf8', fontWeight: 700, textTransform: 'uppercase' }}>{label}</span>
-      <span style={{ fontSize: 11, color: '#4338ca', fontWeight: 600 }}>{value}</span>
+    <div className="bg-white rounded-2xl overflow-hidden" style={{ boxShadow: CARD_SHADOW }}>
+      {title && (
+        <div className="flex items-center gap-2 px-5 py-3.5 flex-wrap" style={{ borderBottom: '1px solid #f1f5f9' }}>
+          <Icon size={13} style={{ color: '#64748b' }} />
+          <span className="text-xs font-bold uppercase tracking-wider" style={{ color: '#64748b' }}>{title}</span>
+          {right && <div className="ml-auto flex items-center gap-2">{right}</div>}
+        </div>
+      )}
+      <div className={bodyClass}>{children}</div>
     </div>
   )
 }
 
-const BAND_COLORS_DOT = {
-  // Risk bands
-  CRITICAL:        '#dc2626',
-  HIGH:            '#ea580c',
-  MEDIUM:          '#ca8a04',
-  LOW:             '#16a34a',
-  // Sources / internal
-  AUDIT:           '#6366f1',
-  RISK_SCORE:      '#0891b2',
-  ALERT:           '#e11d48',
-  INCIDENT:        '#7c3aed',
-  // Event types — each gets a distinct color
-  FILE_ACCESS:     '#3b82f6',
-  FILE_COPY:       '#0ea5e9',
-  USER_LOGON:      '#10b981',
-  USER_LOGOFF:     '#6b7280',
-  HTTP_ACTIVITY:   '#8b5cf6',
-  EMAIL_ACTIVITY:  '#f59e0b',
-  VPN_CONNECTION:  '#06b6d4',
-  SYSTEM_ACTIVITY: '#64748b',
-  USB_DEVICE:      '#ef4444',
-  NETWORK:         '#0891b2',
-  PRINT:           '#d97706',
-  CLOUD_UPLOAD:    '#7c3aed',
-}
-
-const CustomDot = (props) => {
-  const { cx, cy, payload } = props
-  const color = BAND_COLORS_DOT[payload.band] || '#94a3b8'
-  return <circle cx={cx} cy={cy} r={6} fill={color} fillOpacity={0.8} stroke="#fff" strokeWidth={1.5} />
-}
-
-const CustomTooltip = ({ active, payload }) => {
-  if (!active || !payload?.length) return null
-  const d = payload[0].payload
+function Chip({ label, value }) {
   return (
-    <div style={{
-      background: '#fff', border: '1px solid #ebebeb', borderRadius: 10,
-      padding: '10px 14px', boxShadow: '0 4px 12px rgba(0,0,0,.08)', maxWidth: 240,
-    }}>
-      <p style={{ fontSize: 12, fontWeight: 700, color: '#111', marginBottom: 4 }}>{d.user}</p>
-      <p style={{ fontSize: 11, color: '#888', marginBottom: 2 }}>{d.action}</p>
-      {d.score != null && (
-        <p style={{ fontSize: 11, color: BAND_COLORS_DOT[d.band] || '#888', fontWeight: 700 }}>
-          Score: {Math.round(d.score)}/100
-        </p>
-      )}
-      {d.band && (
-        <p style={{ fontSize: 10, fontWeight: 600, color: BAND_COLORS_DOT[d.band] || '#aaa', textTransform: 'uppercase', marginTop: 2 }}>
-          {d.band}
-        </p>
-      )}
-      <p style={{ fontSize: 10, color: '#bbb', marginTop: 4 }}>{d.timeLabel}</p>
-    </div>
+    <span className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px]" style={{ background: '#f1f5f9' }}>
+      <span className="font-bold uppercase text-[9px] tracking-wider" style={{ color: '#64748b' }}>{label}</span>
+      <span className="font-semibold" style={{ color: '#0f172a' }}>{value}</span>
+    </span>
   )
 }
 
-function VisualCanvas({ timeline }) {
-  const points = useMemo(() => {
-    return timeline
-      .filter(r => r.timestamp)
-      .map((r, i) => {
-        const ts = utcDate(r.timestamp)
-        const band = (r.risk_band || r.event_type || 'AUDIT').toUpperCase()
-        return {
-          x: ts.getTime(),
-          y: r.risk_score != null ? r.risk_score : (band === 'CRITICAL' ? 85 : band === 'HIGH' ? 65 : band === 'MEDIUM' ? 45 : 20),
-          band,
-          user: r.user_id,
-          action: r.action,
-          score: r.risk_score,
-          source: r.source,
-          timeLabel: ts.toLocaleString(),
-          id: r.id || i,
-        }
-      })
-      .sort((a, b) => a.x - b.x)
-  }, [timeline])
-
-  const bandGroups = useMemo(() => {
-    const groups = {}
-    for (const p of points) {
-      if (!groups[p.band]) groups[p.band] = []
-      groups[p.band].push(p)
-    }
-    return groups
-  }, [points])
-
-  const xMin = points.length ? points[0].x : 0
-  const xMax = points.length ? points[points.length - 1].x : 1
-
-  const formatXAxis = (ts) => {
-    if (!ts) return ''
-    const d = new Date(ts)
-    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-  }
+function Timeline({ items }) {
+  const { points, lanes } = useMemo(() => {
+    const laneNames = [...new Set(items.map(i => typeMeta(i.event_type).label))]
+    const pts = items.filter(i => i.timestamp).map(i => {
+      const band = i.risk_band || i.user_band
+      return {
+        x: parseTs(i.timestamp).getTime(),
+        y: laneNames.indexOf(typeMeta(i.event_type).label),
+        color: BAND[band]?.color || '#94a3b8',
+        item: i,
+      }
+    })
+    return { points: pts, lanes: laneNames }
+  }, [items])
 
   if (!points.length) return null
-
-  const legendItems = Object.keys(bandGroups).map(band => ({
-    value: band,
-    type: 'circle',
-    color: BAND_COLORS_DOT[band] || '#94a3b8',
-  }))
+  const xs = points.map(p => p.x)
+  const pad = Math.max((Math.max(...xs) - Math.min(...xs)) * 0.03, 3600e3)
 
   return (
-    <div style={{
-      background: '#fff', border: '1px solid #ebebeb', borderRadius: 14,
-      padding: '18px 20px 10px', marginBottom: 14,
-      boxShadow: '0 1px 3px rgba(0,0,0,.04)',
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-        <BarChart2 size={14} style={{ color: '#4f46e5' }} />
-        <span style={{ fontSize: 12, fontWeight: 700, color: '#111' }}>Investigation Canvas</span>
-        <span style={{ fontSize: 11, color: '#bbb' }}>events plotted over time by risk score</span>
-      </div>
-
-      <ResponsiveContainer width="100%" height={220}>
-        <ScatterChart margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-          <XAxis
-            dataKey="x"
-            type="number"
-            domain={[xMin, xMax]}
-            tickFormatter={formatXAxis}
-            tick={{ fontSize: 10, fill: '#bbb' }}
-            tickLine={false}
-            axisLine={false}
-            scale="time"
-          />
-          <YAxis
-            dataKey="y"
-            type="number"
-            domain={[0, 100]}
-            tick={{ fontSize: 10, fill: '#bbb' }}
-            tickLine={false}
-            axisLine={false}
-            label={{ value: 'Risk', angle: -90, position: 'insideLeft', style: { fontSize: 10, fill: '#ccc' } }}
-          />
-          <Tooltip content={<CustomTooltip />} cursor={{ strokeDasharray: '3 3', stroke: '#e0e7ff' }} />
-          <ReferenceLine y={75} stroke="#dc2626" strokeDasharray="4 2" strokeOpacity={0.3}
-            label={{ value: 'CRITICAL', position: 'right', style: { fontSize: 9, fill: '#dc2626' } }} />
-          <ReferenceLine y={55} stroke="#ea580c" strokeDasharray="4 2" strokeOpacity={0.3}
-            label={{ value: 'HIGH', position: 'right', style: { fontSize: 9, fill: '#ea580c' } }} />
-          <ReferenceLine y={35} stroke="#ca8a04" strokeDasharray="4 2" strokeOpacity={0.3}
-            label={{ value: 'MEDIUM', position: 'right', style: { fontSize: 9, fill: '#ca8a04' } }} />
-
-          {Object.entries(bandGroups).map(([band, pts]) => (
-            <Scatter key={band} data={pts} shape={<CustomDot />} name={band} />
-          ))}
+    <Card icon={BarChart2} title="Timeline"
+      right={<span className="text-[10px]" style={{ color: '#94a3b8' }}>colour = item risk, or the user's current risk for raw events</span>}>
+      <ResponsiveContainer width="100%" height={Math.max(140, lanes.length * 34 + 50)} minWidth={0}>
+        <ScatterChart margin={{ top: 6, right: 16, bottom: 4, left: 8 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+          <XAxis dataKey="x" type="number" scale="time" domain={[Math.min(...xs) - pad, Math.max(...xs) + pad]}
+            tickFormatter={t => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' })}
+            tick={{ fontSize: 10, fill: '#94a3b8' }} tickLine={false} axisLine={{ stroke: '#e2e8f0' }} />
+          <YAxis dataKey="y" type="number" domain={[-0.5, lanes.length - 0.5]} ticks={lanes.map((_, i) => i)}
+            tickFormatter={i => lanes[i] || ''} tick={{ fontSize: 10, fill: '#64748b' }} width={96} tickLine={false} axisLine={false} reversed />
+          <Tooltip cursor={{ strokeDasharray: '3 3' }} content={({ active, payload }) => {
+            if (!active || !payload?.length) return null
+            const i = payload[0].payload.item
+            return (
+              <div className="bg-white rounded-xl px-3 py-2" style={{ boxShadow: '0 12px 32px rgba(0,0,0,0.12)', border: '1px solid #f1f5f9', maxWidth: 260 }}>
+                <p className="text-xs font-bold" style={{ color: '#0f172a' }}>{i.user_id}</p>
+                <p className="text-[11px]" style={{ color: '#475569' }}>{typeMeta(i.event_type).label} · {i.action}</p>
+                {i.resource && <p className="text-[10px] truncate" style={{ color: '#94a3b8' }}>{i.resource}</p>}
+                <p className="text-[10px] mt-1" style={{ color: '#94a3b8' }}>{formatDate(i.timestamp)}</p>
+              </div>
+            )
+          }} />
+          <Scatter data={points} shape={({ cx, cy, payload }) => (
+            <circle cx={cx} cy={cy} r={5} fill={payload.color} fillOpacity={0.8} stroke="#fff" strokeWidth={1.5} />
+          )} />
         </ScatterChart>
       </ResponsiveContainer>
-
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 8, paddingLeft: 4, paddingTop: 8, borderTop: '1px solid #f3f3f3' }}>
-        {legendItems.map(item => (
-          <div key={item.value} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <div style={{
-              width: 10, height: 10, borderRadius: '50%',
-              background: item.color,
-              border: `1.5px solid ${item.color}99`,
-              boxShadow: `0 0 4px ${item.color}55`,
-              flexShrink: 0,
-            }} />
-            <span style={{ fontSize: 10, color: '#555', fontWeight: 600 }}>{item.value.replace(/_/g, ' ')}</span>
-          </div>
-        ))}
-      </div>
-    </div>
+    </Card>
   )
 }
 
-function ResultCard({ r }) {
-  const [expanded, setExpanded] = useState(false)
-  const hasDetail = r.detail && Object.keys(r.detail).length > 0
-  const riskScore = r.risk_score || (r.detail?.display_score)
-  const riskBand  = r.risk_band  || (r.detail?.risk_band)
-
+function ResultRow({ r, onOpen }) {
+  const meta = typeMeta(r.event_type)
+  const Icon = meta.icon
+  const band = r.risk_band || r.user_band
+  const b = BAND[band]
+  const score = r.risk_score ?? null
   return (
-    <div style={{
-      border: '1px solid #f0f0f0',
-      borderLeft: riskBand ? `3px solid ${BAND_META[riskBand.toUpperCase()]?.color || '#ebebeb'}` : '1px solid #f0f0f0',
-      borderRadius: 10, background: '#fff', marginBottom: 6,
-      overflow: 'hidden',
-    }}>
-      <div
-        style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', cursor: hasDetail ? 'pointer' : 'default' }}
-        onClick={() => hasDetail && setExpanded(e => !e)}
-      >
-        {/* Avatar */}
-        <div style={{
-          width: 32, height: 32, borderRadius: 10, flexShrink: 0,
-          background: riskBand ? (BAND_META[riskBand.toUpperCase()]?.bg || '#f0f0f0') : '#eef2ff',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <User size={14} style={{ color: riskBand ? (BAND_META[riskBand.toUpperCase()]?.color || '#888') : '#4f46e5' }} />
+    <div className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-bg-800" style={{ borderBottom: '1px solid #f8fafc' }}>
+      <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: b?.bg || '#f1f5f9' }}>
+        <Icon size={14} style={{ color: b?.color || '#64748b' }} />
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button onClick={() => onOpen(`/users/${encodeURIComponent(r.user_id)}`)}
+            className="text-xs font-bold hover:underline" style={{ color: '#0f172a' }}>{r.user_id}</button>
+          <span className="text-[10px] font-semibold rounded-md px-1.5 py-0.5" style={{ background: '#f1f5f9', color: '#475569' }}>{meta.label}</span>
+          <span className="text-[11px]" style={{ color: '#64748b' }}>{r.action}</span>
+          {r.detail?.status && <span className="text-[10px] font-bold uppercase" style={{ color: '#94a3b8' }}>{r.detail.status}</span>}
         </div>
-
-        {/* Main info */}
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 3 }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: '#111' }}>{r.user_id}</span>
-            <span style={{ fontSize: 10, color: '#bbb' }}>·</span>
-            <span style={{
-              fontSize: 10, fontWeight: 600, color: '#666',
-              background: '#f5f5f5', border: '1px solid #ebebeb',
-              borderRadius: 6, padding: '1px 6px', fontFamily: 'monospace',
-            }}>{r.action}</span>
-            {r.event_type && r.event_type !== 'AUDIT' && (
-              <span style={{ fontSize: 10, color: '#0891b2', fontFamily: 'monospace' }}>{r.event_type}</span>
-            )}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            {r.resource && (
-              <span style={{ fontSize: 11, color: '#888', maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {r.resource}
-              </span>
-            )}
-            {r.bytes && (
-              <span style={{ fontSize: 11, color: '#aaa' }}>{(r.bytes / 1024).toFixed(1)} KB</span>
-            )}
-          </div>
-          {r.timestamp && (
-            <p style={{ fontSize: 10, color: '#bbb', marginTop: 3 }}>{formatDate(r.timestamp)}</p>
-          )}
-        </div>
-
-        {/* Right side */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-          {riskScore && <RiskScorePill score={riskScore} />}
-          {riskBand  && <RiskBadge band={riskBand} />}
-          <span style={{
-            fontSize: 9, color: '#ccc', background: '#fafafa',
-            border: '1px solid #f0f0f0', borderRadius: 6, padding: '1px 5px',
-          }}>{r.source || 'db'}</span>
-          {hasDetail && (
-            expanded ? <ChevronUp size={13} style={{ color: '#aaa' }} /> : <ChevronDown size={13} style={{ color: '#aaa' }} />
-          )}
+        <div className="flex items-center gap-2 text-[11px] mt-0.5 min-w-0" style={{ color: '#94a3b8' }}>
+          {r.resource && <span className="truncate" style={{ color: '#64748b', maxWidth: 420 }}>{r.resource}</span>}
+          {fmtBytes(r.bytes) && <span>{fmtBytes(r.bytes)}</span>}
+          <span className="shrink-0">{formatDate(r.timestamp)}</span>
         </div>
       </div>
-
-      {/* Expanded detail */}
-      {expanded && hasDetail && (
-        <div style={{ padding: '10px 16px 12px 60px', borderTop: '1px solid #f5f5f5', background: '#fafafa' }}>
-          {Object.entries(r.detail).map(([k, v]) => (
-            <div key={k} style={{ display: 'flex', gap: 10, marginBottom: 4 }}>
-              <span style={{ fontSize: 10, fontWeight: 700, color: '#bbb', textTransform: 'uppercase', minWidth: 100 }}>{k.replace(/_/g, ' ')}</span>
-              <span style={{ fontSize: 11, color: '#555' }}>{typeof v === 'object' ? JSON.stringify(v) : String(v)}</span>
-            </div>
-          ))}
-        </div>
+      {score !== null ? (
+        <span className="font-mono text-xs font-bold shrink-0" style={{ color: b?.color || '#0f172a' }}>{Math.round(score)}</span>
+      ) : r.user_score != null && (
+        <span className="text-[10px] shrink-0 text-right" style={{ color: '#94a3b8' }}>
+          user risk<br /><span className="font-mono font-bold text-xs" style={{ color: b?.color }}>{r.user_score}</span>
+        </span>
+      )}
+      {r.risk_band && <RiskBadge band={r.risk_band} />}
+      {r.link && (
+        <button onClick={() => onOpen(r.link)} className="p-1 rounded-md hover:bg-bg-800" title="Open">
+          <ChevronRight size={14} style={{ color: '#94a3b8' }} />
+        </button>
       )}
     </div>
   )
 }
 
 export default function Hunt() {
-  const [query, setQuery]     = useState('')
-  const [result, setResult]   = useState(null)
-  const [loading, setLoading] = useState(false)
-  const [history, setHistory] = useState([])
-  const [viewMode, setViewMode] = useState('both') // 'both' | 'canvas' | 'list'
+  const navigate = useNavigate()
+  const [query, setQuery]       = useState('')
+  const [result, setResult]     = useState(null)
+  const [loading, setLoading]   = useState(false)
+  const [error, setError]       = useState('')
+  const [history, setHistory]   = useState([])
+  const [viewMode, setViewMode] = useState('both')
 
   const hunt = (q = query) => {
     const trimmed = q.trim()
     if (!trimmed) return
+    setQuery(trimmed)
     setLoading(true)
+    setError('')
     setHistory(h => [trimmed, ...h.filter(x => x !== trimmed)].slice(0, 6))
     api.post('/hunt/query', { query: trimmed, limit: 100 })
       .then(r => setResult(r.data))
-      .catch(() => setResult({ timeline: [], matched_events_count: 0, extracted_criteria: {}, generated_sql_filter: '' }))
+      .catch(() => { setResult(null); setError('The hunt failed to run. Please try again.') })
       .finally(() => setLoading(false))
   }
 
-  const criteria  = result?.extracted_criteria || {}
-  const timeline  = result?.timeline || []
-  const keywords  = criteria.keywords || []
-
-  const uniqueUsers  = [...new Set(timeline.map(r => r.user_id).filter(Boolean))]
-  const criticalHits = timeline.filter(r => ['CRITICAL','HIGH'].includes((r.risk_band||'').toUpperCase())).length
+  const c        = result?.extracted_criteria || {}
+  const timeline = result?.timeline || []
+  const counts   = result?.counts || {}
+  const total    = result?.matched_events_count || 0
+  const latest   = result?.latest_event_at
 
   return (
-    <AppLayout title="Threat Hunt" subtitle="Natural language behavioral event search">
+    <AppLayout title="Threat Hunt" subtitle="Search behavioral events, alerts, incidents and risk in plain English">
+      <div className="space-y-4">
 
-      {/* Search box */}
-      <div style={{
-        background: '#fff', border: '1px solid #ebebeb', borderRadius: 14,
-        padding: '20px', marginBottom: 16, boxShadow: '0 1px 3px rgba(0,0,0,.04)',
-      }}>
-        <p style={{ fontSize: 12, fontWeight: 600, color: '#888', marginBottom: 12 }}>
-          Describe the threat behaviour you're hunting for in plain English
-        </p>
-
-        <div style={{ display: 'flex', gap: 10 }}>
-          <div style={{ position: 'relative', flex: 1 }}>
-            <Search size={14} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#bbb', pointerEvents: 'none' }} />
-            <input
-              style={{
-                width: '100%', border: '1.5px solid #ebebeb', borderRadius: 10,
-                padding: '10px 14px 10px 36px', fontSize: 13, outline: 'none',
-                fontFamily: 'Inter, sans-serif', boxSizing: 'border-box',
-                transition: 'border .15s',
-              }}
-              placeholder="e.g. show critical risk users today, find events after hours for user kashif..."
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && hunt()}
-              onFocus={e => e.target.style.border = '1.5px solid #4f46e5'}
-              onBlur={e => e.target.style.border = '1.5px solid #ebebeb'}
-            />
-          </div>
-          <button
-            onClick={() => hunt()}
-            disabled={loading || !query.trim()}
-            style={{
-              background: loading || !query.trim() ? '#e0e7ff' : '#4f46e5',
-              color: loading || !query.trim() ? '#a5b4fc' : '#fff',
-              border: 'none', borderRadius: 10, padding: '10px 20px',
-              fontSize: 13, fontWeight: 600, cursor: loading || !query.trim() ? 'not-allowed' : 'pointer',
-              display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0,
-              transition: 'all .15s',
-            }}
-          >
-            {loading
-              ? <span style={{ width: 14, height: 14, border: '2px solid #a5b4fc', borderTopColor: '#4f46e5', borderRadius: '50%', display: 'inline-block', animation: 'spin 0.7s linear infinite' }} />
-              : <Search size={14} />
-            }
-            Hunt
-          </button>
-        </div>
-
-        {/* Suggestions */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
-          {SUGGESTIONS.map(s => (
-            <button
-              key={s}
-              onClick={() => { setQuery(s); hunt(s) }}
-              style={{
-                fontSize: 11, color: '#666', background: '#fafafa',
-                border: '1px solid #ebebeb', borderRadius: 99, padding: '4px 10px',
-                cursor: 'pointer', transition: 'all .12s',
-              }}
-              onMouseOver={e => { e.target.style.background = '#eef2ff'; e.target.style.color = '#4f46e5'; e.target.style.borderColor = '#c7d2fe' }}
-              onMouseOut={e => { e.target.style.background = '#fafafa'; e.target.style.color = '#666'; e.target.style.borderColor = '#ebebeb' }}
-            >
-              {s}
+        {/* Search */}
+        <Card>
+          <div className="flex gap-2.5 flex-wrap">
+            <div className="relative flex-1" style={{ minWidth: 220 }}>
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: '#94a3b8' }} />
+              <input className="input pl-9" placeholder="e.g. file copies by leo_mason after hours"
+                value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => e.key === 'Enter' && hunt()} />
+            </div>
+            <button onClick={() => hunt()} disabled={loading || !query.trim()} className="btn-primary shrink-0 px-5">
+              {loading ? <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Crosshair size={14} />}
+              Hunt
             </button>
-          ))}
-        </div>
-
-        {/* History */}
-        {history.length > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-            <Clock size={11} style={{ color: '#ccc' }} />
-            <span style={{ fontSize: 10, color: '#bbb', fontWeight: 600 }}>Recent:</span>
-            {history.map(h => (
-              <button
-                key={h}
-                onClick={() => { setQuery(h); hunt(h) }}
-                style={{ fontSize: 11, color: '#4f46e5', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
-              >
-                {h.length > 45 ? h.slice(0, 45) + '…' : h}
-              </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5 mt-3">
+            {SUGGESTIONS.map(s => (
+              <button key={s} onClick={() => hunt(s)}
+                className="text-[11px] font-medium rounded-full px-2.5 py-1 transition-colors hover:bg-bg-800"
+                style={{ background: '#f8fafc', border: '1px solid #e2e8f0', color: '#475569' }}>{s}</button>
             ))}
           </div>
-        )}
-      </div>
-
-      {/* Loading */}
-      {loading && (
-        <div style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: 14, padding: 20 }}>
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="shimmer" style={{ height: 52, borderRadius: 10, marginBottom: 8 }} />
-          ))}
-        </div>
-      )}
-
-      {/* Results */}
-      {!loading && result && (
-        <>
-          {/* Parsed criteria + stats */}
-          <div style={{
-            background: '#fff', border: '1px solid #ebebeb', borderRadius: 12,
-            padding: '14px 16px', marginBottom: 14,
-            display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center',
-            boxShadow: '0 1px 3px rgba(0,0,0,.04)',
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Activity size={13} style={{ color: '#4f46e5' }} />
-              <span style={{ fontSize: 12, fontWeight: 700, color: '#111' }}>
-                {timeline.length} result{timeline.length !== 1 ? 's' : ''}
-              </span>
-            </div>
-
-            {uniqueUsers.length > 0 && (
-              <span style={{ fontSize: 11, color: '#888' }}>{uniqueUsers.length} unique user{uniqueUsers.length !== 1 ? 's' : ''}</span>
-            )}
-            {criticalHits > 0 && (
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#dc2626' }}>{criticalHits} high/critical hits</span>
-            )}
-
-            <div style={{ width: 1, height: 16, background: '#ebebeb' }} />
-
-            {/* Parsed tags */}
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', flex: 1 }}>
-              <Tag size={11} style={{ color: '#aaa' }} />
-              {criteria.user_id     && <CriteriaTag label="user"     value={criteria.user_id} />}
-              {criteria.time_filter && <CriteriaTag label="time"     value={criteria.time_filter} />}
-              {criteria.hour_filter && <CriteriaTag label="hours"    value={criteria.hour_filter} />}
-              {criteria.risk_band   && <CriteriaTag label="band"     value={criteria.risk_band} />}
-              {keywords.map(k => <CriteriaTag key={k} label="keyword" value={k} />)}
-              {!criteria.user_id && !criteria.time_filter && !criteria.hour_filter && keywords.length === 0 && (
-                <span style={{ fontSize: 11, color: '#bbb', fontStyle: 'italic' }}>No specific criteria detected, showing all records</span>
-              )}
-            </div>
-
-            {/* View toggle */}
-            <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-              {[
-                { key: 'both',   icon: <><BarChart2 size={11} /><List size={11} /></>, label: 'Both' },
-                { key: 'canvas', icon: <BarChart2 size={11} />, label: 'Canvas' },
-                { key: 'list',   icon: <List size={11} />,       label: 'List'   },
-              ].map(({ key, icon, label }) => (
-                <button
-                  key={key}
-                  onClick={() => setViewMode(key)}
-                  title={label}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 4,
-                    fontSize: 11, fontWeight: 600,
-                    color: viewMode === key ? '#4f46e5' : '#aaa',
-                    background: viewMode === key ? '#eef2ff' : 'transparent',
-                    border: viewMode === key ? '1px solid #c7d2fe' : '1px solid transparent',
-                    borderRadius: 7, padding: '4px 8px', cursor: 'pointer',
-                  }}
-                >
-                  {icon}
-                  <span>{label}</span>
+          {history.length > 0 && (
+            <div className="flex items-center gap-2 mt-3 flex-wrap">
+              <Clock size={11} style={{ color: '#94a3b8' }} />
+              <span className="text-[10px] font-semibold" style={{ color: '#94a3b8' }}>Recent:</span>
+              {history.map(h => (
+                <button key={h} onClick={() => hunt(h)} className="text-[11px] underline underline-offset-2" style={{ color: '#0f172a' }}>
+                  {h.length > 45 ? `${h.slice(0, 45)}…` : h}
                 </button>
               ))}
             </div>
-          </div>
-
-          {/* Investigation Canvas */}
-          {timeline.length > 0 && viewMode !== 'list' && (
-            <VisualCanvas timeline={timeline} />
           )}
-
-          {/* Result list */}
-          {timeline.length === 0 ? (
-            <div style={{
-              background: '#fff', border: '1px solid #ebebeb', borderRadius: 14,
-              padding: '48px 24px', textAlign: 'center',
-              boxShadow: '0 1px 3px rgba(0,0,0,.04)',
-            }}>
-              <Shield size={28} style={{ color: '#ccc', margin: '0 auto 12px' }} />
-              <p style={{ fontSize: 13, fontWeight: 600, color: '#888', marginBottom: 4 }}>No matching events found</p>
-              <p style={{ fontSize: 12, color: '#bbb' }}>Try a broader query or run the simulation to generate pipeline events.</p>
-            </div>
-          ) : viewMode !== 'canvas' ? (
-            <div style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: 14, padding: '14px', boxShadow: '0 1px 3px rgba(0,0,0,.04)' }}>
-              {timeline.map((r, i) => <ResultCard key={r.id || i} r={r} />)}
-            </div>
-          ) : null}
-        </>
-      )}
-
-      {/* Empty state before search */}
-      {!loading && !result && (
-        <div style={{
-          background: '#fff', border: '1px solid #ebebeb', borderRadius: 14,
-          padding: '56px 24px', textAlign: 'center',
-          boxShadow: '0 1px 3px rgba(0,0,0,.04)',
-        }}>
-          <Search size={32} style={{ color: '#e0e7ff', margin: '0 auto 16px' }} />
-          <p style={{ fontSize: 14, fontWeight: 600, color: '#888', marginBottom: 6 }}>Start a hunt</p>
-          <p style={{ fontSize: 12, color: '#bbb', maxWidth: 380, margin: '0 auto' }}>
-            Type a natural language query above or click a suggestion to search across all monitored behavioral events.
+          <p className="text-[10px] mt-3" style={{ color: '#94a3b8' }}>
+            Understands users (e.g. leo_mason), risk levels (critical, high…), time (today, last 7 days, after hours, weekend),
+            activity (file, copy, usb, web, upload, email, vpn, login, malware), "large", and any other word as a search term.
           </p>
-        </div>
-      )}
+        </Card>
+
+        {error && (
+          <div className="flex items-center gap-2 px-4 py-3 rounded-xl text-xs font-semibold" style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca' }}>
+            <Info size={14} /> {error}
+          </div>
+        )}
+
+        {loading && <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-14 shimmer rounded-2xl" />)}</div>}
+
+        {!loading && result && (
+          <>
+            {/* Criteria + counts */}
+            <Card bodyClass="px-5 py-3">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm font-bold" style={{ color: '#0f172a' }}>{total} match{total !== 1 ? 'es' : ''}</span>
+                {Object.entries(counts).filter(([, n]) => n > 0).map(([k, n]) => (
+                  <span key={k} className="text-[11px]" style={{ color: '#64748b' }}>· {n} {SOURCE_LABEL[k] || k}</span>
+                ))}
+                {total > timeline.length && <span className="text-[11px]" style={{ color: '#94a3b8' }}>(showing newest {timeline.length})</span>}
+                <div className="w-px h-4 mx-1" style={{ background: '#e2e8f0' }} />
+                <Tag size={11} style={{ color: '#94a3b8' }} />
+                {c.users?.map(u => <Chip key={u} label="user" value={u} />)}
+                {c.risk_band && <Chip label="risk" value={c.risk_band} />}
+                {c.time_filter && <Chip label="time" value={c.time_filter} />}
+                {c.hour_filter && <Chip label="hours" value={c.hour_filter} />}
+                {c.event_types?.length > 0 && <Chip label="activity" value={[...new Set(c.event_types.map(t => typeMeta(t).label))].join(', ')} />}
+                {c.large_transfers && <Chip label="size" value="over 5 MB" />}
+                {c.keywords?.map(k => <Chip key={k} label="contains" value={k} />)}
+                {c.sources?.length > 0 && <Chip label="searching" value={c.sources.map(s => s === 'risk_scores' ? 'user risk' : s).join(', ')} />}
+                <div className="ml-auto flex gap-1">
+                  {[['both', 'Both'], ['canvas', 'Timeline'], ['list', 'List']].map(([k, label]) => (
+                    <button key={k} onClick={() => setViewMode(k)}
+                      className="flex items-center gap-1 text-[11px] font-semibold rounded-lg px-2 py-1"
+                      style={viewMode === k ? { background: '#f1f5f9', color: '#0f172a' } : { color: '#94a3b8' }}>
+                      {k === 'list' ? <List size={11} /> : <BarChart2 size={11} />}{label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {result.note && <p className="text-xs mt-2 font-semibold" style={{ color: '#b45309' }}>{result.note}</p>}
+              {total === 0 && !result.note && c.time_filter && latest && (
+                <p className="text-xs mt-2" style={{ color: '#b45309' }}>
+                  Nothing in that time window. The most recent recorded event is from {formatDate(latest)}; try a wider window such as "last 30 days".
+                </p>
+              )}
+            </Card>
+
+            {total === 0 ? (
+              <Card>
+                <div className="py-10 text-center">
+                  <Search size={26} className="mx-auto mb-2" style={{ color: '#cbd5e1' }} />
+                  <p className="text-sm font-semibold" style={{ color: '#334155' }}>No matches</p>
+                  <p className="text-xs mt-1" style={{ color: '#94a3b8' }}>Every criterion above must match. Try removing one.</p>
+                </div>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 xl:grid-cols-4 gap-4">
+                <div className="xl:col-span-3 space-y-4 min-w-0">
+                  {viewMode !== 'list' && <Timeline items={timeline} />}
+                  {viewMode !== 'canvas' && (
+                    <Card icon={List} title="Results" bodyClass="">
+                      {timeline.map(r => <ResultRow key={`${r.source}-${r.id}`} r={r} onOpen={navigate} />)}
+                    </Card>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <Card icon={Users} title="Users in results" bodyClass="px-2 py-2">
+                    {result.user_summary.map(u => {
+                      const b = BAND[u.risk_band]
+                      return (
+                        <button key={u.user_id} onClick={() => navigate(`/users/${encodeURIComponent(u.user_id)}`)}
+                          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition-colors hover:bg-bg-800">
+                          <span className="w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-bold text-white shrink-0"
+                            style={{ background: b?.color || '#cbd5e1' }}>{u.user_id[0]?.toUpperCase()}</span>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-semibold truncate" style={{ color: '#0f172a' }}>{u.user_id}</p>
+                            <p className="text-[10px]" style={{ color: '#94a3b8' }}>{u.hits} result{u.hits !== 1 ? 's' : ''}</p>
+                          </div>
+                          <span className="font-mono text-xs font-bold" style={{ color: b?.color || '#94a3b8' }}>{u.score ?? 'n/a'}</span>
+                        </button>
+                      )
+                    })}
+                  </Card>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {!loading && !result && !error && (
+          <Card>
+            <div className="py-12 text-center">
+              <div className="w-12 h-12 rounded-2xl mx-auto mb-3 flex items-center justify-center" style={{ background: '#f1f5f9' }}>
+                <Crosshair size={22} style={{ color: '#94a3b8' }} />
+              </div>
+              <p className="text-sm font-semibold" style={{ color: '#0f172a' }}>Start a hunt</p>
+              <p className="text-xs mt-1 max-w-sm mx-auto" style={{ color: '#94a3b8' }}>
+                Type a question or pick a suggestion to search events, alerts, incidents and user risk together.
+              </p>
+            </div>
+          </Card>
+        )}
+      </div>
     </AppLayout>
   )
 }

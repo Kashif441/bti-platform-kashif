@@ -16,6 +16,14 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.models.connector import ConnectorConfig
 from app.models.event import NormalizedEvent
+from app.models.user import User
+from app.api.v1.endpoints.auth import get_current_user
+from app.services.access import require_roles, MANAGER_ROLES
+
+
+def _require_manager(current_user: User = Depends(get_current_user)) -> User:
+    require_roles(current_user, MANAGER_ROLES)
+    return current_user
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Connector Management"])
@@ -91,7 +99,7 @@ def _last_event_time(db: Session, event_type: str):
 # ── GET /connectors/config ────────────────────────────────────────────────────
 
 @router.get("/config")
-def get_all_configs(db: Session = Depends(get_db)):
+def get_all_configs(db: Session = Depends(get_db), current_user: User = Depends(_require_manager)):
     base = _get_public_url()
     configs = {c.connector_id: c for c in db.query(ConnectorConfig).all()}
     result = []
@@ -115,7 +123,7 @@ def get_all_configs(db: Session = Depends(get_db)):
 # ── POST /connectors/{id}/connect ─────────────────────────────────────────────
 
 @router.post("/{connector_id}/connect")
-def connect_connector(connector_id: str, body: dict, db: Session = Depends(get_db)):
+def connect_connector(connector_id: str, body: dict, db: Session = Depends(get_db), current_user: User = Depends(_require_manager)):
     """
     Save a webhook secret for this connector and mark it as configured.
     User then pastes the webhook URL + secret into their external service.
@@ -123,7 +131,9 @@ def connect_connector(connector_id: str, body: dict, db: Session = Depends(get_d
     if connector_id not in CONNECTOR_WEBHOOK_PATHS:
         raise HTTPException(status_code=404, detail=f"Unknown connector '{connector_id}'")
 
-    secret = body.get("webhook_secret") or secrets.token_hex(20)
+    secret = (body.get("webhook_secret") or "").strip() or secrets.token_hex(20)
+    if len(secret) < 12:
+        raise HTTPException(status_code=422, detail="Use a secret of at least 12 characters, or leave it blank to generate one.")
     base = _get_public_url()
 
     cfg = _get_or_create(db, connector_id)
@@ -145,7 +155,7 @@ def connect_connector(connector_id: str, body: dict, db: Session = Depends(get_d
 # ── DELETE /connectors/{id} ───────────────────────────────────────────────────
 
 @router.delete("/{connector_id}")
-def disconnect_connector(connector_id: str, db: Session = Depends(get_db)):
+def disconnect_connector(connector_id: str, db: Session = Depends(get_db), current_user: User = Depends(_require_manager)):
     cfg = db.query(ConnectorConfig).filter(ConnectorConfig.connector_id == connector_id).first()
     if not cfg:
         return {"status": "already_disconnected"}

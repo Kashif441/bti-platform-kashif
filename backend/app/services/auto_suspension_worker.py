@@ -15,7 +15,7 @@ from app.core.config import settings
 from app.core.database import SessionLocal
 from app.models.incident import IncidentCase
 from app.models.user import User, UserRole, AccountStatus
-from app.models.audit import AuditLog
+from app.services.audit_service import write_audit
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +85,8 @@ def _auto_suspend(db, user: User, inc: IncidentCase):
     user.suspended_at = datetime.now(timezone.utc)
     user.account_status = AccountStatus.suspended
 
-    db.add(AuditLog(
+    write_audit(
+        db,
         actor="SYSTEM_AUTO_SUSPEND",
         action="USER_AUTO_SUSPENDED_ALERT",
         entity_type="USER",
@@ -96,7 +97,9 @@ def _auto_suspend(db, user: User, inc: IncidentCase):
             "severity": inc.severity,
             "reason": f"{inc.severity} incident unacknowledged after {settings.AUTO_SUSPEND_MINUTES} min",
         },
-    ))
+        before={"account_status": "active"},
+        after={"account_status": "suspended"},
+    )
     inc.summary = (inc.summary or "") + \
         f" [AUTO-SUSPENDED at {datetime.utcnow()} after {settings.AUTO_SUSPEND_MINUTES}-min SLA breach]"
     logger.warning("AUTO-SUSPENDED user %s for incident %s", user.id, getattr(inc, "case_number", inc.id))
@@ -116,11 +119,12 @@ def _notify_it_head(db, user: User, inc: IncidentCase, window_minutes: int):
             reason=f"Severity: {inc.severity} — {getattr(inc, 'case_number', inc.id)}",
             minutes=window_minutes,
         )
-    db.add(AuditLog(
+    write_audit(
+        db,
         actor="SYSTEM_AUTO_SUSPEND",
         action="SUSPENSION_ALERT_SENT",
         entity_type="USER",
         entity_id=user.id,
         detail={"incident_id": inc.id, "window_minutes": window_minutes},
-    ))
+    )
     logger.info("Suspension alert sent to IT Head for user %s (incident %s)", user.id, inc.id)

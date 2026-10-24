@@ -11,8 +11,11 @@ import hashlib
 import json
 from datetime import datetime, timezone
 from typing import Optional, Any, Dict
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.models.audit import AuditLog
+
+_CHAIN_LOCK_KEY = 7_420_001
 
 # Actions performed by real users (not the ML pipeline or background workers)
 _HUMAN_ACTIONS = {
@@ -96,10 +99,11 @@ def write_audit(
         The created AuditLog record
     """
     detail = detail or {}
-    now_iso = datetime.now(timezone.utc).isoformat()
     category = "human" if action in _HUMAN_ACTIONS else "system"
 
-    # Get previous record's hash for chaining
+    # Serialise chain writers so two records can never claim the same predecessor.
+    db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _CHAIN_LOCK_KEY})
+    now_iso = datetime.now(timezone.utc).isoformat()
     last = db.query(AuditLog.hash).order_by(AuditLog.id.desc()).first()
     prev_hash = last[0] if last and last[0] else "GENESIS"
 
@@ -121,3 +125,27 @@ def write_audit(
     db.commit()
     db.refresh(entry)
     return entry
+
+
+def verify_audit_chain(db: Session) -> Dict[str, Any]:
+    """Re-walk the whole table with the writer's rule: each record chains from the hash of the
+    record immediately before it (GENESIS when that record has no hash).
+    Records without a hash were written outside the chain; they are counted, not treated as breaks."""
+    prev_hash = None
+    checked = unhashed = 0
+    for row in db.query(AuditLog).order_by(AuditLog.id.asc()).yield_per(500):
+        if not row.hash:
+            unhashed += 1
+            prev_hash = None
+            continue
+        ts = row.hash_ts or (row.created_at.isoformat() if row.created_at else "")
+        expected = _compute_hash(prev_hash or "GENESIS", row.actor, row.action, row.entity_type,
+                                 row.entity_id, ts, row.detail or {})
+        checked += 1
+        if row.hash != expected:
+            return {"valid": False, "checked": checked, "unhashed": unhashed, "first_broken_id": row.id,
+                    "message": f"Record #{row.id} does not match its stored hash. It or an earlier record was altered."}
+        prev_hash = row.hash
+    return {"valid": True, "checked": checked, "unhashed": unhashed, "first_broken_id": None,
+            "message": f"All {checked} hashed records verified."
+                       + (f" {unhashed} older records were written without a hash." if unhashed else "")}

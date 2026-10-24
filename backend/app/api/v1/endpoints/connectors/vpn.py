@@ -27,12 +27,14 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.rabbitmq import publish_event
 from app.models.event import NormalizedEvent
-from app.services.connector_utils import touch_connector
+from app.models.user import User
+from app.api.v1.endpoints.auth import get_current_user
+from app.services.connector_utils import touch_connector, require_connector_secret
+from app.services.access import require_activity_viewer, agent_identity
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Connector — VPN"])
 
-VPN_WEBHOOK_SECRET = os.getenv("VPN_WEBHOOK_SECRET", "")
 
 # Known internal IP ranges — connections from outside these are flagged
 _INTERNAL_PREFIXES = ("10.", "192.168.", "172.16.", "172.17.", "172.18.",
@@ -51,8 +53,10 @@ def _is_external(ip: str) -> bool:
 
 
 @router.get("/vpn/activity/{user_id}")
-async def get_vpn_activity(user_id: str, limit: int = 20, db: Session = Depends(get_db)):
+async def get_vpn_activity(user_id: str, limit: int = 20, db: Session = Depends(get_db),
+                           current_user: User = Depends(get_current_user)):
     """Return recent VPN connect/disconnect events for a user."""
+    require_activity_viewer(current_user, user_id)
     events = (
         db.query(NormalizedEvent)
         .filter(NormalizedEvent.user_id == user_id, NormalizedEvent.event_type == "vpn_connection")
@@ -75,7 +79,9 @@ async def get_vpn_activity(user_id: str, limit: int = 20, db: Session = Depends(
 
 
 @router.post("/vpn", status_code=202)
-async def vpn_event(payload: dict, db: Session = Depends(get_db)):
+async def vpn_event(payload: dict, db: Session = Depends(get_db),
+                    x_agent_token: Optional[str] = Header(None),
+                    x_webhook_secret: Optional[str] = Header(None)):
     """
     Accept VPN connect/disconnect events.
     Expected payload:
@@ -91,7 +97,12 @@ async def vpn_event(payload: dict, db: Session = Depends(get_db)):
         "location": "PK"             # ISO country code (optional)
     }
     """
-    user_id = str(payload.get("user_id") or payload.get("username") or "unknown")
+    if x_webhook_secret:
+        require_connector_secret(db, "vpn", x_webhook_secret)
+        owner = None
+    else:
+        owner = agent_identity(db, x_agent_token)
+    user_id = owner or str(payload.get("user_id") or payload.get("username") or "unknown")
     action = (payload.get("action") or "connect").upper()
     client_ip = str(payload.get("client_ip") or payload.get("remote_ip") or "")
     gateway = str(payload.get("vpn_gateway") or payload.get("server", ""))
@@ -335,10 +346,7 @@ async def vpn_webhook(
            https://<ngrok-or-domain>/api/v1/connectors/vpn/webhook?provider=<name>
       2. Set X-Webhook-Secret to the same value as VPN_WEBHOOK_SECRET in .env
     """
-    # Optional secret verification
-    if VPN_WEBHOOK_SECRET and x_webhook_secret != VPN_WEBHOOK_SECRET:
-        raise HTTPException(status_code=403, detail="Invalid webhook secret")
-
+    require_connector_secret(db, "vpn", x_webhook_secret)
     payload = await request.json()
 
     # Detect provider

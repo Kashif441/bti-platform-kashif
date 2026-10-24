@@ -16,6 +16,28 @@ from app.api.v1.endpoints.auth import get_current_user
 logger = logging.getLogger("bti.alerts")
 router = APIRouter(tags=["Alerts — M6"])
 
+@router.get("/stats", status_code=200)
+def alert_stats(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Return per-band counts for all unacknowledged alerts."""
+    from sqlalchemy import func
+    rows = (
+        db.query(Alert.risk_band, func.count(Alert.id).label("n"))
+        .filter(Alert.resolved_at == None)  # noqa: E711
+        .group_by(Alert.risk_band)
+        .all()
+    )
+    counts = {r.risk_band: r.n for r in rows}
+    return {
+        "total":    sum(counts.values()),
+        "CRITICAL": counts.get("CRITICAL", 0),
+        "HIGH":     counts.get("HIGH", 0),
+        "MEDIUM":   counts.get("MEDIUM", 0),
+        "LOW":      counts.get("LOW", 0),
+    }
+
 @router.get("", status_code=200)
 def list_alerts(
     user_id: Optional[str] = None,

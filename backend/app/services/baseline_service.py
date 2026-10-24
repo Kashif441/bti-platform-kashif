@@ -108,3 +108,63 @@ class BaselineService:
             signal_b *= 0.5
 
         return round(float(np.clip(signal_b, 0.0, 1.0)), 4)
+
+
+BASELINE_WINDOW_DAYS = 14
+
+
+def department_for(db, user_id: str) -> Optional[str]:
+    """Resolve department via the users table (event user ids look like 'alice_chen' -> alice.chen@...)."""
+    from sqlalchemy import or_, func
+    from app.models.user import User, Department
+    local = user_id.replace("_", ".").lower()
+    user = (db.query(User)
+            .filter(or_(func.lower(User.email).like(f"{local}@%"), func.lower(User.email) == user_id.lower()))
+            .first())
+    if not user or not user.department_id:
+        return None
+    dept = db.query(Department).filter(Department.id == user.department_id).first()
+    return dept.name if dept else None
+
+
+def recompute_baseline(db, user_id: str):
+    """Rebuild a user's 14-day baseline from their recorded events and persist it.
+    'current' holds the most recent day so the UI can compare today against normal."""
+    from app.models.event import NormalizedEvent
+    from app.models.baseline import UserBaseline
+    from app.services.user_explainer import build_daily_features
+
+    events = db.query(NormalizedEvent).filter(NormalizedEvent.user_id == user_id).all()
+    daily = build_daily_features(events)
+    if not daily:
+        return None
+
+    days = sorted(daily)[-BASELINE_WINDOW_DAYS:]
+    history, latest = days[:-1] or days, daily[days[-1]]
+    stats = BaselineService().compute_baseline_stats([daily[d] for d in history])
+    dims = {m: {**s, "current": latest.get(m, 0)} for m, s in stats["dimensions"].items()}
+
+    rec = db.query(UserBaseline).filter(UserBaseline.user_id == user_id).first()
+    if not rec:
+        rec = UserBaseline(user_id=user_id)
+        db.add(rec)
+    rec.department = department_for(db, user_id)
+    rec.history_days = stats["history_days"]
+    rec.baseline_dimensions = dims
+    rec.updated_at = datetime.utcnow()
+    db.commit()
+    return rec
+
+
+def compute_deviation(user_id: str, features: Dict[str, float]) -> float:
+    """Signal B for live events: deviation of today's features from the stored baseline."""
+    from app.core.database import SessionLocal
+    from app.models.baseline import UserBaseline
+    db = SessionLocal()
+    try:
+        rec = db.query(UserBaseline).filter(UserBaseline.user_id == user_id).first()
+        if not rec or not rec.history_days:
+            return 0.0
+        return BaselineService().compute_deviation(features, {"history_days": rec.history_days, "dimensions": rec.baseline_dimensions})
+    finally:
+        db.close()

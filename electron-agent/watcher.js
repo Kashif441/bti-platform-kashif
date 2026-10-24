@@ -1,132 +1,162 @@
 const chokidar = require('chokidar');
-const path = require('path');
-const os = require('os');
-const fs = require('fs');
-const axios = require('axios');
-const { uploadBackupFile } = require('./uploader');
+const path     = require('path');
+const os       = require('os');
+const fs       = require('fs');
+const axios    = require('axios');
+const { uploadBackupFile }  = require('./uploader');
+const { agentHeaders }      = require('./auth-headers');
+const { scanFile }          = require('./file-scanner');
 const { collectFeatures, getContextIndicators, USERNAME: REAL_USER, USER_EMAIL: REAL_EMAIL } = require('./feature-collector');
 
 const BTI_API_BASE = process.env.BTI_API_URL || 'http://127.0.0.1:8000/api/v1';
 
-// Watch Downloads + Desktop + Documents for full file_ops_count coverage
-const WATCH_DIRS = [
-  path.join(os.homedir(), 'Downloads'),
-  path.join(os.homedir(), 'Desktop'),
-  path.join(os.homedir(), 'Documents'),
-].filter(d => { try { return fs.existsSync(d); } catch { return false; } });
+const USERNAME         = REAL_USER  || os.userInfo().username || 'AGENT_USER';
+const USER_EMAIL       = REAL_EMAIL || USERNAME;
 
-const USERNAME = REAL_USER || os.userInfo().username || 'AGENT_USER';
-// USER_EMAIL is used as user_id in storage backups so files appear under
-// the correct BTI account. Set BTI_USER_EMAIL env var to the user's login email.
-const USER_EMAIL = REAL_EMAIL || USERNAME;
-const AGENT_START_TIME = Date.now();
-let isSurveillanceArmed = false;
-
-// In-memory file ops counter — incremented on every new file event, read by feature-collector
-let sessionFileOpsCount = 0;
-function getSessionFileOps() { return sessionFileOpsCount; }
-
-console.log(`[AGENT WATCHER] 👁️  Initializing surveillance on: ${WATCH_DIRS.join(', ')}`);
-console.log(`[AGENT WATCHER] 👤 User Context: ${USERNAME}`);
-console.log(`[AGENT WATCHER] ⏳ Scanning existing files to ignore...`);
-
-// Ignore dotfiles, temp files, partial browser downloads, MS Office locks, and Windows junction points
 const IGNORE_PATTERNS = [
-  /(^|[\/\\])\../,                      // Hidden dotfiles
-  /\.crdownload$/i,                     // Chrome / Edge partial download
-  /\.tmp$/i,                            // Temp files
-  /\.part$/i,                           // Firefox partial download
-  /^~\$/,                               // MS Office lock files
-  /My (Music|Videos|Pictures)/i,        // Windows junction points inside Documents
-  /desktop\.ini$/i,                     // Windows desktop config
+    /(^|[\/\\])\../,
+    /\.crdownload$/i,
+    /\.tmp$/i,
+    /\.part$/i,
+    /^~\$/,
+    /My (Music|Videos|Pictures)/i,
+    /desktop\.ini$/i,
 ];
 
-const watcher = chokidar.watch(WATCH_DIRS, {
-  ignored: IGNORE_PATTERNS,
-  ignoreInitial: true,     // Do not emit 'add' for existing files
-  persistent: true,
-  awaitWriteFinish: {
-    stabilityThreshold: 1500,
-    pollInterval: 200
-  }
-});
+let sessionFileOpsCount = 0;
 
-// Armed only when initial directory scan completes
-watcher.on('ready', () => {
-  isSurveillanceArmed = true;
-  console.log(`[AGENT WATCHER] 🟢 SURVEILLANCE ARMED & READY!`);
-  console.log(`[AGENT WATCHER] 🛡️  Pre-existing files ignored. Only NEW files created after ${new Date(AGENT_START_TIME).toLocaleTimeString()} will be backed up.`);
-});
+/**
+ * Start file monitoring with user-chosen folders.
+ *
+ * scanDirs   — watched for new files; each file is scanned for threats and
+ *              reported to the BTI backend (also backed up to MinIO).
+ * backupDirs — folders that are backed up silently to MinIO without a virus
+ *              scan. Folders already in scanDirs are automatically deduped.
+ */
+function startWatcher(scanDirs, backupDirs) {
+    const AGENT_START_TIME = Date.now();
 
-watcher.on('add', async (filePath) => {
-  // Guard 1: Ignore any event triggered before watcher finishes initial scan
-  if (!isSurveillanceArmed) {
-    return;
-  }
+    const normScan   = scanDirs.map(d => path.normalize(d)).filter(d => { try { return fs.existsSync(d); } catch { return false; } });
+    const scanSet    = new Set(normScan);
+    const normBackup = backupDirs.map(d => path.normalize(d)).filter(d => !scanSet.has(path.normalize(d)) && fs.existsSync(d));
 
-  // Guard 2: Timestamp check — ignore files modified or created before agent launch
-  try {
-    const stats = fs.statSync(filePath);
-    const fileTime = Math.max(stats.birthtimeMs || 0, stats.ctimeMs || 0, stats.mtimeMs || 0);
-    if (fileTime < (AGENT_START_TIME - 1000)) {
-      return; // Pre-existing file, skip completely
+    console.log(`[WATCHER] Scan dirs:        ${normScan.join(', ') || '(none)'}`);
+    console.log(`[WATCHER] Backup-only dirs: ${normBackup.join(', ') || '(none)'}`);
+    console.log(`[WATCHER] User: ${USERNAME}`);
+
+    // ── Scan watcher ──────────────────────────────────────────────────────────
+    if (normScan.length > 0) {
+        const scanWatcher = chokidar.watch(normScan, {
+            ignored:          IGNORE_PATTERNS,
+            ignoreInitial:    true,
+            persistent:       true,
+            awaitWriteFinish: { stabilityThreshold: 1500, pollInterval: 200 },
+        });
+
+        scanWatcher.on('ready', () => console.log('[WATCHER] Scan watcher ARMED.'));
+        scanWatcher.on('error', err => console.error(`[WATCHER] Scan error: ${err.message}`));
+
+        scanWatcher.on('add', async (filePath) => {
+            try {
+                const stats    = fs.statSync(filePath);
+                const fileTime = Math.max(stats.birthtimeMs || 0, stats.ctimeMs || 0, stats.mtimeMs || 0);
+                if (fileTime < (AGENT_START_TIME - 1000)) return;
+            } catch { /* proceed */ }
+
+            sessionFileOpsCount++;
+            const filename = path.basename(filePath);
+            console.log(`\n[WATCHER] NEW FILE (scan): ${filename}`);
+
+            let scanResult = null;
+            try { scanResult = await scanFile(filePath); } catch (err) { console.error(`[WATCHER] Scanner error: ${err.message}`); }
+
+            // Fallback scan result so the event is never filtered out on the frontend
+            if (!scanResult) {
+                const { getExtRisk } = require('./file-scanner');
+                const ext = path.extname(filename).toLowerCase();
+                const extRisk = getExtRisk(ext);
+                scanResult = {
+                    filename,
+                    extension:        ext,
+                    ext_risk_tier:    extRisk.tier,
+                    final_risk_tier:  extRisk.tier,
+                    final_risk_score: extRisk.score,
+                    is_malicious:     false,
+                    is_disguised:     false,
+                    vt_checked:       false,
+                    scan_error:       true,
+                    scanned_at:       new Date().toISOString(),
+                };
+            }
+
+            const isCritical  = scanResult?.final_risk_tier === 'CRITICAL';
+            const isMalicious = scanResult?.is_malicious    || false;
+            const isDisguised = scanResult?.is_disguised    || false;
+
+            let features = {};
+            try {
+                const raw     = await collectFeatures();
+                const fileOps = Math.max(raw.file_ops_count, sessionFileOpsCount);
+                const exeCnt  = isCritical ? Math.max(raw.exe_file_count, 1) : raw.exe_file_count;
+                features = { ...raw, file_ops_count: fileOps, exe_file_count: exeCnt };
+            } catch (err) { console.error(`[WATCHER] Feature error: ${err.message}`); }
+
+            try {
+                await axios.post(`${BTI_API_BASE}/ingestion/events`, {
+                    user_id:            USERNAME,
+                    event_type:         isMalicious ? 'malware_detected' : isDisguised ? 'disguised_file_detected' : 'file_access',
+                    action:             'FILE_DOWNLOAD',
+                    resource:           filename,
+                    timestamp:          new Date().toISOString(),
+                    asset_tier:         isCritical ? 'TIER1' : 'TIER2',
+                    context_indicators: getContextIndicators({ exfil: isCritical }),
+                    features,
+                    scan_result:        scanResult,
+                    metadata: {
+                        source_path: filePath, host: os.hostname(), agent: 'electron-watcher',
+                        risk_tier: scanResult?.final_risk_tier || 'UNKNOWN',
+                        vt_malicious: scanResult?.vt_malicious || 0,
+                        vt_threat_name: scanResult?.vt_threat_name || null,
+                        is_disguised: isDisguised,
+                        real_extension: scanResult?.real_extension || null,
+                    },
+                }, { headers: agentHeaders({ 'Content-Type': 'application/json' }), timeout: 8000 });
+                console.log(`[WATCHER] Event sent — tier=${scanResult?.final_risk_tier} malicious=${isMalicious}`);
+            } catch (err) { console.error(`[WATCHER] BTI dispatch failed: ${err.message}`); }
+
+            try {
+                const reason = isMalicious
+                    ? `MALICIOUS FILE — ${scanResult?.vt_threat_name || 'unknown threat'}`
+                    : isDisguised
+                    ? `DISGUISED FILE — claims ${scanResult?.extension} is actually ${scanResult?.real_extension}`
+                    : 'Real-time endpoint file scan';
+                const result = await uploadBackupFile(filePath, USER_EMAIL, reason);
+                console.log(`[WATCHER] Backed up: s3://${result.bucket}/${result.s3_key}`);
+            } catch (err) { console.error(`[WATCHER] MinIO backup failed: ${err.message}`); }
+        });
     }
-  } catch (e) {
-    // Proceed if stats temporarily busy
-  }
 
-  // Increment session file ops counter on every new file
-  sessionFileOpsCount++;
+    // ── Backup-only watcher (no scan) ─────────────────────────────────────────
+    if (normBackup.length > 0) {
+        const backupWatcher = chokidar.watch(normBackup, {
+            ignored:          IGNORE_PATTERNS,
+            ignoreInitial:    true,
+            persistent:       true,
+            awaitWriteFinish: { stabilityThreshold: 1500, pollInterval: 200 },
+        });
 
-  const filename = path.basename(filePath);
-  const ext = path.extname(filename).toLowerCase();
-  console.log(`\n[AGENT WATCHER] 🚨 NEW FILE DETECTED: ${filename}`);
+        backupWatcher.on('ready', () => console.log('[WATCHER] Backup watcher ARMED.'));
+        backupWatcher.on('error', err => console.error(`[WATCHER] Backup error: ${err.message}`));
 
-  // Ship a BTI risk event with real features
-  try {
-    const features = await collectFeatures();
-    // Use session counter so file_ops_count reflects real activity even without audit policy
-    const fileOps = Math.max(features.file_ops_count, sessionFileOpsCount);
-    // Executables are higher risk
-    const isExe = ['.exe', '.bat', '.cmd', '.ps1', '.vbs', '.msi'].includes(ext);
-    const exeCount = isExe ? Math.max(features.exe_file_count, 1) : features.exe_file_count;
+        backupWatcher.on('add', async (filePath) => {
+            const filename = path.basename(filePath);
+            console.log(`\n[WATCHER] NEW FILE (backup only): ${filename}`);
+            try {
+                const result = await uploadBackupFile(filePath, USER_EMAIL, 'Scheduled backup — no scan');
+                console.log(`[WATCHER] Backed up: s3://${result.bucket}/${result.s3_key}`);
+            } catch (err) { console.error(`[WATCHER] Backup failed: ${err.message}`); }
+        });
+    }
+}
 
-    const btiPayload = {
-      user_id: USERNAME,
-      event_type: 'file_access',
-      action: 'FILE_DOWNLOAD',
-      resource: filename,
-      timestamp: new Date().toISOString(),
-      asset_tier: isExe ? 'TIER1' : 'TIER2',
-      context_indicators: getContextIndicators({ exfil: isExe }),
-      features: {
-        ...features,
-        file_ops_count: fileOps,
-        exe_file_count: exeCount
-      },
-      metadata: { source_path: filePath, host: os.hostname(), agent: 'electron-watcher' }
-    };
-
-    await axios.post(`${BTI_API_BASE}/ingestion/events`, btiPayload, {
-      headers: { 'Content-Type': 'application/json', 'X-User-Role': 'admin' },
-      timeout: 8000
-    });
-    console.log(`[AGENT WATCHER] 📡 BTI event dispatched for: ${filename}`);
-  } catch (err) {
-    console.error(`[AGENT WATCHER] ⚠️  BTI dispatch failed (non-fatal): ${err.message}`);
-  }
-
-  // Also back up the file to MinIO for forensic storage
-  try {
-    const result = await uploadBackupFile(filePath, USER_EMAIL, 'Real-time endpoint new file download detection');
-    console.log(`[AGENT WATCHER] ✅ Backed up to MinIO: s3://${result.bucket}/${result.s3_key}`);
-  } catch (err) {
-    console.error(`[AGENT WATCHER] ❌ MinIO upload failed: ${err.message}`);
-  }
-});
-
-watcher.on('error', (error) => {
-  console.error(`[AGENT WATCHER] Watcher error: ${error.message}`);
-});
-
-module.exports = { watcher, getSessionFileOps: () => sessionFileOpsCount };
+module.exports = { startWatcher, getSessionFileOps: () => sessionFileOpsCount };
