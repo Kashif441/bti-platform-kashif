@@ -1,0 +1,2 @@
+backend/agent_bundle/bti-agent.exe filter=lfs diff=lfs merge=lfs -text
+backend/agent_bundle/bti-agent-bundle.zip filter=lfs diff=lfs merge=lfs -text
