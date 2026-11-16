@@ -6,12 +6,10 @@ from app.core.database import Base
 
 
 class UserRole(str, enum.Enum):
-    employee   = "employee"
-    analyst    = "analyst"
-    manager    = "manager"
-    team_lead  = "team_lead"
-    it_head    = "it_head"
-    admin      = "admin"
+    employee  = "employee"
+    analyst   = "analyst"
+    it_head   = "it_head"
+    admin     = "admin"
 
 
 class AccountStatus(str, enum.Enum):

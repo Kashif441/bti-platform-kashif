@@ -27,7 +27,7 @@ def check_heartbeats():
 
     try:
         # Only check active employees/analysts — roles that have the Electron agent
-        monitored_roles = [UserRole.employee, UserRole.analyst, UserRole.team_lead]
+        monitored_roles = [UserRole.employee, UserRole.analyst]
         users = (
             db.query(User)
             .filter(

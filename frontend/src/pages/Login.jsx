@@ -11,7 +11,6 @@ import { getApiError } from '../utils/format'
 const DEMO_USERS = [
   ['admin@bti.local',    'Admin',    '#0f172a'],
   ['ithead@bti.local',   'IT Head',  '#334155'],
-  ['manager@bti.local',  'Manager',  '#0891b2'],
   ['analyst@bti.local',  'Analyst',  '#16a34a'],
   ['employee@bti.local', 'Employee', '#f59e0b'],
 ]

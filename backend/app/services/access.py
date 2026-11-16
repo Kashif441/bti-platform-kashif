@@ -12,8 +12,8 @@ from app.models.user import User
 
 logger = logging.getLogger("bti.access")
 
-STAFF_ROLES = ("admin", "it_head", "manager", "team_lead", "analyst")
-MANAGER_ROLES = ("admin", "it_head", "manager")
+STAFF_ROLES = ("admin", "it_head", "analyst")
+MANAGER_ROLES = ("admin", "it_head")
 
 
 def require_roles(user: User, roles: Iterable[str]) -> None:

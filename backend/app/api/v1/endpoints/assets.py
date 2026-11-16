@@ -20,7 +20,7 @@ from app.services.risk_engine import asset_tier_to_signal_d
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["M1.1 - Assets"])
 
-_ASSET_ROLES = (UserRole.admin, UserRole.it_head, UserRole.manager)
+_ASSET_ROLES = (UserRole.admin, UserRole.it_head)
 
 
 def _require_asset_role(current_user: User = Depends(get_current_user)) -> User:

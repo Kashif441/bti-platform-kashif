@@ -35,8 +35,8 @@ class UserOut(BaseModel):
         from_attributes = True
 
 
-_VALID_ROLES = {"analyst", "team_lead", "manager", "it_head", "admin", "employee"}
-_ROLE_RANK = {"employee": 0, "analyst": 1, "team_lead": 2, "manager": 3, "it_head": 4, "admin": 5}
+_VALID_ROLES = {"analyst", "it_head", "admin", "employee"}
+_ROLE_RANK = {"employee": 0, "analyst": 1, "it_head": 2, "admin": 3}
 
 
 def _rank(user: User) -> int:
@@ -81,7 +81,7 @@ def list_users(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    if current_user.role not in (UserRole.admin, UserRole.it_head, UserRole.manager):
+    if current_user.role not in (UserRole.admin, UserRole.it_head):
         raise HTTPException(status_code=403, detail="Access to the user directory is restricted.")
     from app.models.user import Department
     depts = {d.id: d.name for d in db.query(Department).all()}
@@ -270,7 +270,7 @@ def suspend_user(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    if current_user.role not in (UserRole.admin, UserRole.it_head, UserRole.manager):
+    if current_user.role not in (UserRole.admin, UserRole.it_head):
         raise HTTPException(status_code=403, detail="Insufficient permissions to suspend users.")
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
@@ -296,7 +296,7 @@ def reinstate_user(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    if current_user.role not in (UserRole.admin, UserRole.it_head, UserRole.manager):
+    if current_user.role not in (UserRole.admin, UserRole.it_head):
         raise HTTPException(status_code=403, detail="Insufficient permissions to reinstate users.")
     user = db.query(User).filter(User.id == user_id).first()
     if not user:

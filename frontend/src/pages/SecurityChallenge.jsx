@@ -1,10 +1,9 @@
 ﻿import { useState, useEffect, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import api from '../api/client'
-import { setAuth } from '../utils/auth'
 import { getApiError } from '../utils/format'
 
-const STEPS = { QUESTIONS: 1, TOTP: 2, CONSENT: 3, DONE: 4 }
+const STEPS = { QUESTIONS: 1, TOTP: 2, CONSENT: 3, DONE: 4, COOLDOWN: 5 }
 
 export default function SecurityChallenge() {
   const navigate = useNavigate()
@@ -19,6 +18,7 @@ export default function SecurityChallenge() {
   const [totpCode, setTotpCode] = useState('')
   const [loading, setLoading] = useState(!!emailParam)
   const [error, setError] = useState('')
+  const [cooldownMessage, setCooldownMessage] = useState('')
 
   const fetchQuestions = useCallback((e) =>
     api.get(`/auth/security-questions?email=${encodeURIComponent(e)}`)
@@ -85,24 +85,37 @@ export default function SecurityChallenge() {
         challenge_token: challengeToken,
         consent: true,
       })
-      let profile = {}
-      try {
-        profile = (await api.get('/auth/me', { headers: { Authorization: `Bearer ${res.data.access_token}` } })).data || {}
-      } catch (e) { void e }
-      setAuth(res.data.access_token, {
-        email: profile.username || profile.email,
-        full_name: profile.full_name || '',
-        user_id: res.data.user_id,
-        role: res.data.role,
-        totp_enabled: res.data.totp_enabled,
-        security_questions_set: res.data.security_questions_set,
-      })
-      setStep(STEPS.DONE)
+      if (res.data.cooldown) {
+        setCooldownMessage(res.data.message || 'Your account has been reactivated. Please wait 15 minutes before logging in.')
+        setStep(STEPS.COOLDOWN)
+      } else {
+        // Fallback: should not happen with current backend, but handle gracefully
+        setStep(STEPS.DONE)
+      }
     } catch (err) {
       setError(getApiError(err, 'Something went wrong. Please try again.'))
     } finally {
       setLoading(false)
     }
+  }
+
+  // ── Step 5: Cooldown ─────────────────────────────────────────────────────────
+  if (step === STEPS.COOLDOWN) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-bg-primary">
+        <div className="card p-8 w-full max-w-md text-center">
+          <div className="text-4xl mb-4">⏳</div>
+          <h2 className="text-xl font-semibold text-text-primary mb-2">Account Reactivated</h2>
+          <p className="text-text-secondary text-sm mb-6">{cooldownMessage}</p>
+          <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800 mb-6">
+            You can close this screen and return to log in after 15 minutes.
+          </div>
+          <button onClick={() => navigate('/login')} className="btn-primary w-full">
+            Go to Login
+          </button>
+        </div>
+      </div>
+    )
   }
 
   // ── Step 4: Done ─────────────────────────────────────────────────────────────

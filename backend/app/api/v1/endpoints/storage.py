@@ -91,7 +91,7 @@ def require_jwt_role(allowed_roles: List[str]):
     return checker
 
 
-_MANAGER_ROLES = ["admin", "manager", "it_head", "team_lead"]
+_MANAGER_ROLES = ["admin", "it_head"]
 
 
 def _uploader_identity(form_user_id: str, x_agent_token: Optional[str], authorization: Optional[str], db: Session) -> str:
@@ -227,7 +227,7 @@ def _log_vault_access(db: Session, user: User, action: str, detail: dict):
 @router.get("/browse")
 def browse_backups(
     prefix: Optional[str] = Query(None, description="Optional folder prefix to filter objects"),
-    current_user: User = Depends(require_jwt_role(["admin", "team_lead", "manager", "it_head"]))
+    current_user: User = Depends(require_jwt_role(["admin", "it_head"]))
 ):
     """
     GET /api/v1/storage/browse
@@ -382,7 +382,7 @@ def my_files(
 def download_backup(
     file_path: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_jwt_role(["admin", "team_lead", "manager", "it_head", "employee"])),
+    current_user: User = Depends(require_jwt_role(["admin", "it_head", "analyst", "employee"])),
 ):
     """
     GET /api/v1/storage/download/{file_path}
@@ -479,7 +479,7 @@ def submit_recovery_request(
 def list_recovery_requests(
     status_filter: Optional[str] = Query(None, alias="status"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_jwt_role(["admin", "manager", "it_head", "team_lead"]))
+    current_user: User = Depends(require_jwt_role(["admin", "it_head"]))
 ):
     """
     GET /api/v1/storage/recovery/requests
@@ -549,7 +549,7 @@ def approve_recovery_request(
     request_id: int,
     payload: dict,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_jwt_role(["admin", "manager", "it_head", "team_lead"]))
+    current_user: User = Depends(require_jwt_role(["admin", "it_head"]))
 ):
     """
     POST /api/v1/storage/recovery/{request_id}/approve
@@ -629,7 +629,7 @@ def reject_recovery_request(
     request_id: int,
     payload: dict,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_jwt_role(["admin", "manager", "it_head", "team_lead"]))
+    current_user: User = Depends(require_jwt_role(["admin", "it_head"]))
 ):
     """
     POST /api/v1/storage/recovery/{request_id}/reject

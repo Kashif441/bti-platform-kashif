@@ -101,7 +101,7 @@ function RequestModal({ file, onClose, onSuccess }) {
   }
 
   return (
-    <Modal title="Request file recovery" subtitle="A manager must approve this before you can download the file." onClose={onClose}>
+    <Modal title="Request file recovery" subtitle="An IT Head must approve this before you can download the file." onClose={onClose}>
       <div className="rounded-xl px-3 py-2.5 mb-3" style={{ background: '#f8fafc', border: '1px solid #f1f5f9' }}>
         <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: '#94a3b8' }}>File</p>
         <p className="text-xs font-mono break-all" style={{ color: '#334155' }}>{file.file_name || file.key}</p>
@@ -215,7 +215,7 @@ const rowStyle = { borderBottom: '1px solid #f8fafc' }
 
 export default function Storage() {
   const user       = getUser()
-  const isManager  = hasRole(['admin', 'it_head', 'manager', 'team_lead'])
+  const isManager  = hasRole(['admin', 'it_head'])
   const isEmployee = user?.role === 'employee'
 
   const [unlocked, setUnlocked] = useState(!isEmployee)
@@ -303,7 +303,7 @@ export default function Storage() {
         {/* Page header */}
         <div>
           <h1 className="text-xl font-bold text-text-primary">Storage Vault</h1>
-          <p className="text-sm text-text-secondary mt-0.5">Secure file backup and manager-gated recovery</p>
+          <p className="text-sm text-text-secondary mt-0.5">Secure file backup and IT Head-gated recovery</p>
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

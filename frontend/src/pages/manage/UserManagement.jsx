@@ -7,7 +7,7 @@ import { getRoleLabel, getUser } from '../../utils/auth'
 import api from '../../api/client'
 import { formatDate } from '../../utils/format'
 
-const ROLES = ['employee', 'analyst', 'team_lead', 'manager', 'it_head', 'admin']
+const ROLES = ['employee', 'analyst', 'it_head', 'admin']
 const RANK = Object.fromEntries(ROLES.map((r, i) => [r, i]))
 
 const STATUS = {

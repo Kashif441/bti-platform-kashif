@@ -44,27 +44,27 @@ export default function App() {
         <Route path="/"                   element={<DefaultRedirect />} />
 
         {/* First-login onboarding — authenticated, all roles */}
-        <Route path="/setup-totp"              element={<PrivateRoute roles={['admin','it_head','manager','team_lead','analyst','employee']}><TotpSetup /></PrivateRoute>} />
-        <Route path="/setup-security-questions" element={<PrivateRoute roles={['admin','it_head','manager','team_lead','analyst','employee']}><SetSecurityQuestions /></PrivateRoute>} />
+        <Route path="/setup-totp"              element={<PrivateRoute roles={['admin','it_head','analyst','employee']}><TotpSetup /></PrivateRoute>} />
+        <Route path="/setup-security-questions" element={<PrivateRoute roles={['admin','it_head','analyst','employee']}><SetSecurityQuestions /></PrivateRoute>} />
 
         {/* Protected routes */}
-        <Route path="/dashboard"  element={<PrivateRoute roles={['admin','it_head','manager','team_lead','analyst']}><Dashboard /></PrivateRoute>} />
-        <Route path="/alerts"     element={<PrivateRoute roles={['admin','it_head','manager','team_lead','analyst']}><Alerts /></PrivateRoute>} />
-        <Route path="/incidents"  element={<PrivateRoute roles={['admin','it_head','manager','team_lead','analyst']}><Incidents /></PrivateRoute>} />
-        <Route path="/incidents/:incidentId" element={<PrivateRoute roles={['admin','it_head','manager','team_lead','analyst']}><IncidentDetail /></PrivateRoute>} />
-        <Route path="/users"      element={<PrivateRoute roles={['admin','it_head','manager','team_lead','analyst']}><UserProfile /></PrivateRoute>} />
-        <Route path="/users/:userId" element={<PrivateRoute roles={['admin','it_head','manager','team_lead','analyst']}><UserProfile /></PrivateRoute>} />
-        <Route path="/heatmap"    element={<PrivateRoute roles={['admin','it_head','manager','team_lead']}><Heatmap /></PrivateRoute>} />
-        <Route path="/assets"     element={<PrivateRoute roles={['admin','it_head','manager']}><Assets /></PrivateRoute>} />
-        <Route path="/hunt"       element={<PrivateRoute roles={['admin','analyst','team_lead']}><Hunt /></PrivateRoute>} />
-        <Route path="/connectors" element={<PrivateRoute roles={['admin','it_head','manager']}><Connectors /></PrivateRoute>} />
-        <Route path="/audit"      element={<PrivateRoute roles={['admin','it_head','manager']}><Audit /></PrivateRoute>} />
-        <Route path="/storage"    element={<PrivateRoute roles={['admin','it_head','manager','team_lead','employee']}><Storage /></PrivateRoute>} />
+        <Route path="/dashboard"  element={<PrivateRoute roles={['admin','it_head','analyst']}><Dashboard /></PrivateRoute>} />
+        <Route path="/alerts"     element={<PrivateRoute roles={['admin','it_head','analyst']}><Alerts /></PrivateRoute>} />
+        <Route path="/incidents"  element={<PrivateRoute roles={['admin','it_head','analyst']}><Incidents /></PrivateRoute>} />
+        <Route path="/incidents/:incidentId" element={<PrivateRoute roles={['admin','it_head','analyst']}><IncidentDetail /></PrivateRoute>} />
+        <Route path="/users"      element={<PrivateRoute roles={['admin','it_head','analyst']}><UserProfile /></PrivateRoute>} />
+        <Route path="/users/:userId" element={<PrivateRoute roles={['admin','it_head','analyst']}><UserProfile /></PrivateRoute>} />
+        <Route path="/heatmap"    element={<PrivateRoute roles={['admin','it_head']}><Heatmap /></PrivateRoute>} />
+        <Route path="/assets"     element={<PrivateRoute roles={['admin','it_head']}><Assets /></PrivateRoute>} />
+        <Route path="/hunt"       element={<PrivateRoute roles={['admin','it_head','analyst']}><Hunt /></PrivateRoute>} />
+        <Route path="/connectors" element={<PrivateRoute roles={['admin','it_head']}><Connectors /></PrivateRoute>} />
+        <Route path="/audit"      element={<PrivateRoute roles={['admin','it_head']}><Audit /></PrivateRoute>} />
+        <Route path="/storage"    element={<PrivateRoute roles={['admin','it_head','analyst','employee']}><Storage /></PrivateRoute>} />
         <Route path="/settings"   element={<PrivateRoute roles={['admin','it_head']}><Settings /></PrivateRoute>} />
         <Route path="/manage/users" element={<PrivateRoute roles={['admin','it_head']}><UserManagement /></PrivateRoute>} />
-        <Route path="/reports"       element={<PrivateRoute roles={['admin','it_head','manager']}><Reports /></PrivateRoute>} />
-        <Route path="/agent-download" element={<PrivateRoute roles={['admin','it_head','manager','team_lead','analyst','employee']}><AgentDownload /></PrivateRoute>} />
-        <Route path="/file-scans"     element={<PrivateRoute roles={['admin','it_head','manager','team_lead','analyst','employee']}><FileScanHistory /></PrivateRoute>} />
+        <Route path="/reports"       element={<PrivateRoute roles={['admin','it_head']}><Reports /></PrivateRoute>} />
+        <Route path="/agent-download" element={<PrivateRoute roles={['admin','it_head','analyst','employee']}><AgentDownload /></PrivateRoute>} />
+        <Route path="/file-scans"     element={<PrivateRoute roles={['admin','it_head','analyst','employee']}><FileScanHistory /></PrivateRoute>} />
 
         <Route path="*" element={<DefaultRedirect />} />
       </Routes>

@@ -181,6 +181,17 @@ def login(
             detail=f"SECURITY_CHALLENGE:{user.account_status.value}",
         )
 
+    # Cooldown gate — block login for 15 min after self-service reactivation
+    import redis as redis_lib
+    _r = redis_lib.from_url(settings.REDIS_URL)
+    _ttl = _r.ttl(f"reactivation_cooldown:{user.id}")
+    if _ttl > 0:
+        mins = (_ttl // 60) + 1
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"REACTIVATION_COOLDOWN:{_ttl}",
+        )
+
     if user.account_status == AccountStatus.pending_invite:
         db.commit()
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
@@ -649,18 +660,21 @@ def challenge_complete(req: ChallengeConsentRequest, db: Session = Depends(get_d
 
     db.commit()
 
-    # Clean up Redis token
+    # Clean up Redis challenge token
     r.delete(f"challenge:{req.challenge_token}")
 
-    # Issue JWT so user is auto-logged in
-    token = create_access_token({"sub": str(user.id), "role": user.role.value})
-    return TokenResponse(
-        access_token=token,
-        role=user.role.value,
-        user_id=user.id,
-        totp_enabled=user.totp_enabled,
-        security_questions_set=user.security_questions_set,
-    )
+    # Enforce 15-minute cooldown before login is permitted
+    COOLDOWN_SECONDS = 900
+    r.setex(f"reactivation_cooldown:{user.id}", COOLDOWN_SECONDS, "cooling")
+
+    return {
+        "cooldown": True,
+        "cooldown_seconds": COOLDOWN_SECONDS,
+        "message": (
+            "Your identity has been verified and your account has been reactivated. "
+            "For security reasons, please wait 15 minutes before logging in."
+        ),
+    }
 
 
 # ── TOTP reset via security questions ─────────────────────────────────────────

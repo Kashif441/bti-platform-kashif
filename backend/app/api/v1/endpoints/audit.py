@@ -24,7 +24,7 @@ from app.services.audit_service import verify_audit_chain
 logger = logging.getLogger("bti.audit")
 router = APIRouter(tags=["Audit — M7"])
 
-_AUDIT_ROLES = (UserRole.admin, UserRole.it_head, UserRole.manager)
+_AUDIT_ROLES = (UserRole.admin, UserRole.it_head)
 
 
 def _require_auditor(current_user: User = Depends(get_current_user)) -> User:

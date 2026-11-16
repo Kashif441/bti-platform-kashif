@@ -40,15 +40,13 @@ def _seed_default_users():
 
             # Default users: email / password / role / department
             seed_users = [
-                ("analyst@bti.local",   "password",   UserRole.analyst,   "Engineering"),
-                ("manager@bti.local",   "password",   UserRole.manager,   "Engineering"),
-                ("teamlead@bti.local",  "password",   UserRole.team_lead, "IT Operations"),
-                ("ithead@bti.local",    "password",   UserRole.it_head,   "Finance & Research"),
-                ("admin@bti.local",     "password",   UserRole.admin,     "Executive & Admin"),
+                ("analyst@bti.local",   "password",   UserRole.analyst,  "Engineering"),
+                ("ithead@bti.local",    "password",   UserRole.it_head,  "Finance & Research"),
+                ("admin@bti.local",     "password",   UserRole.admin,    "Executive & Admin"),
                 # Zara — Finance demo persona (high-risk user referenced in scenarios)
-                ("zara.ali@bti.local",  "password",   UserRole.analyst,   "Finance & Research"),
+                ("zara.ali@bti.local",  "password",   UserRole.analyst,  "Finance & Research"),
                 # Employee — lowest role, can only submit recovery requests
-                ("employee@bti.local",  "password",   UserRole.employee,  "Engineering"),
+                ("employee@bti.local",  "password",   UserRole.employee, "Engineering"),
             ]
             for email, pwd, role, dept_name in seed_users:
                 full_name = email.split("@")[0].replace(".", " ").title()
@@ -62,7 +60,7 @@ def _seed_default_users():
                 db.add(u)
 
             db.commit()
-            logger.info("✅ Default SOC users seeded (analyst/manager/teamlead/it_head/admin @bti.local — password: 'password')")
+            logger.info("✅ Default SOC users seeded (analyst/ithead/admin/employee @bti.local — password: 'password')")
         finally:
             db.close()
     except Exception as e:

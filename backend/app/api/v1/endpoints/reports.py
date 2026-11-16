@@ -24,13 +24,13 @@ from app.services.risk_engine import sigmoid_transform, to_display_score, classi
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Reports"])
 
-_MANAGER_ROLES = (UserRole.admin, UserRole.it_head, UserRole.manager)
+_MANAGER_ROLES = (UserRole.admin, UserRole.it_head)
 _FORMAT = Query("pdf", pattern="^(pdf|csv)$")
 
 
 def _require_manager(current_user: User = Depends(get_current_user)) -> User:
     if current_user.role not in _MANAGER_ROLES:
-        raise HTTPException(status_code=403, detail="Manager, IT Head, or Admin access required.")
+        raise HTTPException(status_code=403, detail="IT Head or Admin access required.")
     return current_user
 
 
