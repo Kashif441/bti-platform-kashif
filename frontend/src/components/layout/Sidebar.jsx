@@ -5,7 +5,7 @@ import api from '../../api/client'
 import {
   LayoutDashboard, ShieldAlert, Siren, Users, Map,
   HardDrive, FileText, Search, Database, Settings,
-  LogOut, Shield, X, Plug, BarChart2, Monitor, ScanLine,
+  LogOut, Shield, X, Plug, BarChart2, Monitor, ScanLine, UserCog,
 } from 'lucide-react'
 
 const NAV_ITEMS = [
@@ -22,7 +22,7 @@ const NAV_ITEMS = [
   { to: '/storage',       icon: Database,        label: 'Storage',    roles: ['admin','it_head','analyst','employee'] },
   { to: '/agent-download',icon: Monitor,         label: 'Agent',      roles: ['admin','it_head','analyst','employee'] },
   { to: '/file-scans',    icon: ScanLine,        label: 'Scans',      roles: ['admin','it_head','analyst','employee'] },
-  { to: '/manage/users',  icon: Users,           label: 'Users',      roles: ['admin','it_head'] },
+  { to: '/manage/users',  icon: UserCog,         label: 'Users',      roles: ['admin','it_head'] },
   { to: '/settings',      icon: Settings,        label: 'Settings',   roles: ['admin','it_head'] },
 ]
 
@@ -61,7 +61,7 @@ function NavItem({ to, icon: Icon, label, badge, alertCount, onClose }) {
             )}
           </div>
           <span
-            className="text-[9px] font-semibold leading-none tracking-wide transition-colors"
+            className="text-[10px] font-semibold leading-none tracking-wide transition-colors"
             style={{ color: isActive ? '#0f172a' : '#94a3b8' }}
           >
             {label}
@@ -104,7 +104,7 @@ export default function Sidebar({ isOpen, onClose }) {
 
   const sidebarContent = (
     <aside
-      className="flex flex-col h-full"
+      className="relative flex flex-col h-full"
       style={{
         width: 80,
         background: '#f1f5f9',
@@ -166,7 +166,7 @@ export default function Sidebar({ isOpen, onClose }) {
           >
             {initials}
           </div>
-          <LogOut size={10} className="text-slate-300 group-hover:text-red-400 transition-colors" />
+          <LogOut size={12} className="text-slate-300 group-hover:text-red-400 transition-colors" />
         </button>
       </div>
     </aside>

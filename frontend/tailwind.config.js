@@ -6,6 +6,7 @@ export default {
       colors: {
         /* Content area — lavender SaaS palette */
         bg: {
+          primary: '#f8fafc', /* alias for the main page background */
           950: '#f1f5f9',
           900: '#f8fafc',   /* main background — light gray */
           800: '#f1f5f9',

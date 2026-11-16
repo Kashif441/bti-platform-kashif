@@ -7,7 +7,7 @@ export function Card({ icon: Icon, iconColor = '#64748b', title, right, children
       {title && (
         <div className="flex items-center gap-2 px-5 py-3.5 flex-wrap" style={{ borderBottom: '1px solid #f1f5f9' }}>
           {Icon && <Icon size={13} style={{ color: iconColor }} />}
-          <span className="text-xs font-bold uppercase tracking-wider" style={{ color: '#64748b' }}>{title}</span>
+          <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#475569' }}>{title}</span>
           {right && <div className="ml-auto flex items-center gap-2 flex-wrap">{right}</div>}
         </div>
       )}

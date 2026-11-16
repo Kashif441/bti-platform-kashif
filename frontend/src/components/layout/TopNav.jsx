@@ -28,9 +28,9 @@ export default function TopNav({ title, subtitle, onRefresh, loading, onMenuOpen
         </div>
 
         <div className="min-w-0">
-          <h1 className="text-[13px] font-semibold text-text-primary leading-none truncate">{title}</h1>
+          <h1 className="text-sm font-semibold text-text-primary leading-none truncate">{title}</h1>
           {subtitle && (
-            <p className="text-[11px] text-text-muted mt-0.5 hidden sm:block truncate">{subtitle}</p>
+            <p className="text-[11px] text-text-muted mt-0.5 truncate">{subtitle}</p>
           )}
         </div>
       </div>

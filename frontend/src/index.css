@@ -1,4 +1,4 @@
-﻿@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+﻿@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Sora:wght@600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -83,11 +83,14 @@
   /* ── Inputs ─────────────────────────────────── */
   .input {
     @apply w-full bg-white border border-border rounded-lg px-3 py-2 text-sm text-text-primary placeholder-text-muted transition-all;
+    min-height: 36px;
+    line-height: 1.4;
     box-shadow: 0 1px 2px rgba(15,23,42,0.04) inset;
   }
+  textarea.input { min-height: 80px; }
   .input:focus {
     @apply outline-none border-accent-blue;
-    box-shadow: 0 0 0 3px rgba(15,23,42,0.12), 0 1px 2px rgba(15,23,42,0.04) inset;
+    box-shadow: 0 0 0 3px rgba(15,23,42,0.18), 0 1px 2px rgba(15,23,42,0.04) inset;
   }
   .label {
     @apply block text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1.5;
@@ -147,6 +150,7 @@
   }
   .tab-pill-active {
     @apply px-3 py-1.5 rounded-md text-xs font-medium text-white shadow-sm;
+    background: #0f172a;
   }
 
   /* ── Colorful card accent variant ───────────── */
@@ -161,4 +165,22 @@
   .risk-high       { color: #ea580c; }
   .risk-medium     { color: #ca8a04; }
   .risk-low        { color: #16a34a; }
+}
+
+/* ── Landing page responsive helpers ───────── */
+/* Hero grid: 2-col on lg+, single-col on smaller screens */
+.bti-hero-grid {
+  grid-template-columns: 1fr 420px !important;
+}
+@media (max-width: 1023px) {
+  .bti-hero-grid {
+    grid-template-columns: 1fr !important;
+    gap: 32px !important;
+  }
+}
+/* Nav links: hide on mobile */
+@media (max-width: 767px) {
+  .bti-nav-links {
+    display: none !important;
+  }
 }
