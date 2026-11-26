@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "BTI Proxy Monitor",
+  "version": "1.0.0",
+  "description": "Monitors Chrome proxy configuration for BTI endpoint protection. Install this alongside the BTI Endpoint Agent.",
+  "permissions": [
+    "proxy",
+    "nativeMessaging"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "BTI Proxy Monitor",
+    "default_popup": "popup.html"
+  }
+}

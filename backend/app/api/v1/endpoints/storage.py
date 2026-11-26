@@ -9,6 +9,7 @@ Routes:
 """
 import os
 import logging
+import uuid
 from app.services.audit_service import write_audit as _write_audit
 from datetime import datetime, timezone
 from typing import Optional, List
@@ -18,7 +19,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, UploadFi
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.rabbitmq import publish_event
+from app.core.rabbitmq import publish_event, commit_with_outbox
 from app.models.user import User
 from app.api.v1.endpoints.auth import get_current_user
 
@@ -37,17 +38,28 @@ logger = logging.getLogger("bti.storage")
 router = APIRouter(tags=["M9 - Storage"])
 
 S3_BUCKET = os.getenv("MINIO_BUCKET", "bti-backups")
+# Internal endpoint: used by the backend to upload files to MinIO (Docker hostname is fine here).
 MINIO_ENDPOINT   = os.getenv("MINIO_ENDPOINT", "http://localhost:9000")
+# Public endpoint: used to generate presigned download URLs that browsers must resolve.
+# In Docker Compose set MINIO_PUBLIC_ENDPOINT to the host-mapped address
+# (e.g. http://localhost:9000 when port 9000 is forwarded to the host).
+# Defaults to MINIO_ENDPOINT only as a local-dev convenience; always set it explicitly
+# in multi-host or production deployments.
+MINIO_PUBLIC_ENDPOINT = os.getenv("MINIO_PUBLIC_ENDPOINT", MINIO_ENDPOINT)
 MINIO_ACCESS_KEY = os.getenv("MINIO_ACCESS_KEY", "minioadmin")
 MINIO_SECRET_KEY = os.getenv("MINIO_SECRET_KEY", "minioadminpassword")
 
 
-
 def get_s3_client_public():
-    """S3 client using localhost:9000 — for presigned URLs that browsers can access."""
+    """S3 client using the browser-reachable MinIO endpoint for presigned download URLs.
+
+    Uses MINIO_PUBLIC_ENDPOINT (defaults to MINIO_ENDPOINT).  Set MINIO_PUBLIC_ENDPOINT
+    to the host:port that browsers can reach (e.g. http://localhost:9000 when running
+    Docker Compose with port 9000 mapped to the host).
+    """
     return boto3.client(
         "s3",
-        endpoint_url="http://localhost:9000",
+        endpoint_url=MINIO_PUBLIC_ENDPOINT,
         aws_access_key_id=MINIO_ACCESS_KEY,
         aws_secret_access_key=MINIO_SECRET_KEY,
         config=Config(signature_version="s3v4"),
@@ -56,7 +68,7 @@ def get_s3_client_public():
 
 
 def get_s3_client():
-    """Returns a configured boto3 S3 client pointing to MinIO with Signature Version 4."""
+    """Returns a configured boto3 S3 client using the internal MinIO endpoint."""
     return boto3.client(
         "s3",
         endpoint_url=MINIO_ENDPOINT,
@@ -106,8 +118,7 @@ def _uploader_identity(form_user_id: str, x_agent_token: Optional[str], authoriz
     if authorization and authorization.startswith("Bearer "):
         user = get_current_user(token=authorization.split(" ", 1)[1], db=db)
         return form_user_id if user.role.value in _MANAGER_ROLES and form_user_id else user.email
-    logger.warning("[STORAGE] Unauthenticated backup upload for user_id=%s", form_user_id)
-    return form_user_id
+    raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Agent token or valid session required for backup upload")
 
 
 def _owns(entry_user_id: str, user: User) -> bool:
@@ -176,9 +187,12 @@ async def upload_backup(
         logger.warning(f"Could not record audit log for storage upload: {audit_err}")
         db.rollback()
 
-    # Publish to ML pipeline so file backup events appear as risk-scored activity
-    publish_event({
+    # Publish to ML pipeline so file backup events appear as risk-scored activity.
+    # No NormalizedEvent row on this path — normalized_event_id=None in the outbox row.
+    _backup_event_id = str(uuid.uuid4())
+    _backup_payload = {
         "user_id": user_id,
+        "event_id": _backup_event_id,
         "event_type": "file_backup",
         "action_type": "FILE_UPLOAD",
         "resource_accessed": s3_key,
@@ -190,7 +204,8 @@ async def upload_backup(
         "context_indicators": {
             "data_exfil_alert": reason.lower() not in ("endpoint automated backup", "real-time endpoint new file download detection"),
         },
-    })
+    }
+    commit_with_outbox(db, _backup_payload, "storage", str(user_id), _backup_event_id)
 
     return {
         "status": "success",

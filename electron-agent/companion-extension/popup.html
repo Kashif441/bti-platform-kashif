@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { font-family: sans-serif; min-width: 220px; padding: 12px; font-size: 13px; }
+  h3 { margin: 0 0 8px; color: #0ea5e9; }
+  .row { margin: 4px 0; }
+  .label { color: #666; }
+  .val { font-weight: bold; }
+  .ok { color: #22c55e; }
+  .warn { color: #f59e0b; }
+  .info { color: #3b82f6; }
+</style>
+</head>
+<body>
+<h3>BTI Proxy Monitor</h3>
+<div class="row"><span class="label">Status: </span><span id="status" class="val">checking…</span></div>
+<div class="row"><span class="label">Mode: </span><span id="mode" class="val">—</span></div>
+<div class="row"><span class="label">Controller: </span><span id="level" class="val">—</span></div>
+<script>
+chrome.proxy.settings.get({ incognito: false }, (cfg) => {
+    const mode = cfg.value?.mode || 'direct';
+    const level = cfg.levelOfControl || '?';
+    document.getElementById('mode').textContent = mode;
+    document.getElementById('level').textContent = level;
+
+    const statusEl = document.getElementById('status');
+    if (level === 'controlled_by_extension') {
+        statusEl.textContent = 'VPN/Proxy Active';
+        statusEl.className = 'val warn';
+    } else if (mode === 'direct' || mode === 'system') {
+        statusEl.textContent = 'No Proxy';
+        statusEl.className = 'val ok';
+    } else {
+        statusEl.textContent = 'Proxy Configured';
+        statusEl.className = 'val info';
+    }
+});
+</script>
+</body>
+</html>

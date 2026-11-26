@@ -85,7 +85,7 @@ export default function TotpSetup() {
           </div>
         ) : null}
 
-        <div className="bg-bg-secondary rounded-lg p-4 mb-6 text-xs text-text-secondary space-y-1">
+        <div className="bg-bg-800 rounded-lg p-4 mb-6 text-xs text-text-secondary space-y-1">
           <p className="font-semibold text-text-primary">Steps:</p>
           <p>1. Open <strong>Google Authenticator</strong> on your phone</p>
           <p>2. Tap <strong>+</strong> → <strong>Scan QR code</strong></p>

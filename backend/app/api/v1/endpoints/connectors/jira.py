@@ -6,6 +6,7 @@ URL: http://<host>/api/v1/connectors/jira
 Events: Issue created, Issue updated, Issue deleted, Comment created
 """
 import logging
+import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -14,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.services.connector_utils import touch_connector, require_connector_secret
-from app.core.rabbitmq import publish_event
+from app.core.rabbitmq import publish_event, commit_with_outbox
 from app.models.event import NormalizedEvent
 
 logger = logging.getLogger(__name__)
@@ -101,7 +102,10 @@ async def jira_webhook(
     else:
         return {"status": "ignored", "reason": f"unhandled event: {webhook_event}"}
 
+    _event_id = str(uuid.uuid4())
     event = NormalizedEvent(
+        source="jira",
+        event_id=_event_id,
         user_id=user_id,
         event_type="ticket_activity",
         action_type=action,
@@ -114,16 +118,16 @@ async def jira_webhook(
         },
     )
     db.add(event)
-    db.commit()
-    db.refresh(event)
-
-    publish_event({
-        "user_id": user_id,
+    db.flush()
+    commit_with_outbox(db, {
+        "user_id":  user_id,
+        "event_id": _event_id,
         "features": features,
         "context_indicators": {"is_after_hours_access": after_hrs},
         "event_type": "ticket_activity",
         "asset_tier": "TIER3",
-    })
+    }, "jira", user_id, _event_id, event.id)
+    db.refresh(event)
 
     touch_connector(db, "jira")
     logger.info(f"Jira [{webhook_event}] user={user_id} issue={issue_key} event_id={event.id}")

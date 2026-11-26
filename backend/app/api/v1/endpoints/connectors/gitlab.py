@@ -9,13 +9,14 @@ import hashlib
 import hmac
 import logging
 import os
+import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Header, HTTPException, Depends
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.rabbitmq import publish_event
+from app.core.rabbitmq import publish_event, commit_with_outbox
 from app.models.event import NormalizedEvent
 from app.services.connector_utils import touch_connector, require_connector_secret
 
@@ -98,7 +99,10 @@ async def gitlab_webhook(
     else:
         return {"status": "ignored", "reason": f"unhandled event kind: {kind}"}
 
+    _event_id = str(uuid.uuid4())
     event = NormalizedEvent(
+        source="gitlab",
+        event_id=_event_id,
         user_id=user_id,
         event_type="code_commit",
         action_type=action,
@@ -106,16 +110,16 @@ async def gitlab_webhook(
         detail={"kind": kind, "host": payload.get("repository", {}).get("homepage", "")},
     )
     db.add(event)
-    db.commit()
-    db.refresh(event)
-
-    publish_event({
-        "user_id": user_id,
+    db.flush()
+    commit_with_outbox(db, {
+        "user_id":  user_id,
+        "event_id": _event_id,
         "features": features,
         "context_indicators": {"is_after_hours_access": after_hrs},
         "event_type": "code_commit",
         "asset_tier": "TIER2",
-    })
+    }, "gitlab", user_id, _event_id, event.id)
+    db.refresh(event)
 
     touch_connector(db, "gitlab")
     logger.info(f"GitLab [{kind}] user={user_id} event_id={event.id}")

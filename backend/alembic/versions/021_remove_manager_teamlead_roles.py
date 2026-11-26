@@ -14,9 +14,11 @@ depends_on = None
 
 
 def upgrade():
-    # Reassign any existing users with removed roles before altering the enum
-    op.execute(sa.text("UPDATE users SET role = 'it_head' WHERE role = 'manager'"))
-    op.execute(sa.text("UPDATE users SET role = 'analyst'  WHERE role = 'team_lead'"))
+    # Reassign any existing users with removed roles before altering the enum.
+    # Cast to text so the WHERE predicate is safe even on databases where these
+    # enum values were already removed by an earlier migration in the chain.
+    op.execute(sa.text("UPDATE users SET role = 'it_head' WHERE role::text = 'manager'"))
+    op.execute(sa.text("UPDATE users SET role = 'analyst'  WHERE role::text = 'team_lead'"))
 
     # PostgreSQL cannot DROP enum values directly.
     # Strategy: create new enum without the removed values, migrate column, drop old, rename new.

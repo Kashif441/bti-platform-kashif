@@ -144,9 +144,9 @@ export default function Landing() {
 
           <div className="bti-nav-links" style={{ display: 'flex', gap: 24, marginLeft: 'auto' }}>
             {[['#features','Features'],['#pipeline','ML Pipeline'],['#risk','Threat Levels']].map(([href,label]) => (
-              <a key={href} href={href} style={{ fontSize: 13, fontWeight: 500, color: 'rgba(255,255,255,.55)', textDecoration: 'none' }}
+              <a key={href} href={href} style={{ fontSize: 13, fontWeight: 500, color: 'rgba(255,255,255,.65)', textDecoration: 'none' }}
                 onMouseEnter={e => e.target.style.color='#fff'}
-                onMouseLeave={e => e.target.style.color='rgba(255,255,255,.55)'}
+                onMouseLeave={e => e.target.style.color='rgba(255,255,255,.65)'}
               >{label}</a>
             ))}
           </div>
@@ -177,10 +177,10 @@ export default function Landing() {
 
             <h1 style={{ fontFamily: "'Sora',system-ui,sans-serif", fontSize: 'clamp(32px,4.5vw,52px)', fontWeight: 800, lineHeight: 1.1, letterSpacing: '-.03em', color: '#fff', textWrap: 'balance', marginBottom: 20 }}>
               Catch threats<br />
-              <span style={{ color: 'rgba(255,255,255,.4)' }}>before they become incidents.</span>
+              <span style={{ color: 'rgba(255,255,255,.47)' }}>before they become incidents.</span>
             </h1>
 
-            <p style={{ fontSize: 15, lineHeight: 1.7, color: 'rgba(255,255,255,.65)', maxWidth: '48ch', marginBottom: 32 }}>
+            <p style={{ fontSize: 15, lineHeight: 1.7, color: 'rgba(255,255,255,.72)', maxWidth: '48ch', marginBottom: 32 }}>
               Three ML models trained on CERT Insider Threat Dataset v4.2. XGBoost, LSTM, and Isolation Forest fused into a single composite risk score with MITRE ATT&amp;CK mapping and SOC-grade case management, all self-hosted on your infrastructure.
             </p>
 
@@ -250,7 +250,7 @@ export default function Landing() {
       </section>
 
       {/* ── STATS STRIP ─────────────────────────────────────────── */}
-      <section style={{ background: 'linear-gradient(145deg,#f1f5f9 0%,#e8edf5 50%,#e2e8f0 100%)', padding: '52px 0', borderTop: '1px solid #e2e8f0', borderBottom: '1px solid #e2e8f0' }}>
+      <section style={{ background: '#ffffff', padding: '52px 0', borderTop: '1px solid #e2e8f0', borderBottom: '1px solid #e2e8f0' }}>
         <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 clamp(16px,4vw,48px)' }}>
           <div className="bti-stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 1, background: '#e2e8f0', border: '1px solid #e2e8f0', borderRadius: 16, overflow: 'hidden' }}>
             {[
@@ -259,7 +259,7 @@ export default function Landing() {
               ['13','signals','Behavioral Features','Login, file, USB, email, browser'],
               ['4','bands','Risk Classification','LOW, MEDIUM, HIGH, CRITICAL'],
             ].map(([v,unit,label,sub]) => (
-              <div key={label} style={{ background: 'rgba(255,255,255,.75)', padding: '28px 24px' }}>
+              <div key={label} style={{ background: 'rgba(255,255,255,.97)', padding: '28px 24px' }}>
                 <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 34, fontWeight: 500, color: '#0f172a', lineHeight: 1 }}>
                   {v}<span style={{ fontSize: 22, color: '#94a3b8' }}>&nbsp;{unit}</span>
                 </div>
@@ -277,11 +277,11 @@ export default function Landing() {
           <SectionLabel>Platform Capabilities</SectionLabel>
           <h2 style={{ fontFamily: "'Sora',system-ui,sans-serif", fontSize: 'clamp(26px,3.5vw,38px)', fontWeight: 800, letterSpacing: '-.02em', color: '#0f172a', textWrap: 'balance', marginBottom: 48 }}>
             Everything a SOC team needs.<br />
-            <span style={{ color: '#94a3b8' }}>Nothing it does not.</span>
+            <span style={{ color: '#64748b' }}>Nothing it does not.</span>
           </h2>
           <div className="bti-features-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
             {FEATURES.map(f => (
-              <div key={f.title} style={{ background: 'rgba(255,255,255,.85)', border: '1px solid #e2e8f0', borderRadius: 16, padding: 24 }}>
+              <div key={f.title} style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 16, padding: 24, boxShadow: '0 1px 4px rgba(15,23,42,.05),0 4px 16px rgba(15,23,42,.04)' }}>
                 <div style={{ width: 36, height: 36, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', background: f.iconBg, border: `1px solid ${f.iconBorder}`, marginBottom: 14 }}>
                   <f.icon size={16} color={f.color} />
                 </div>
@@ -368,7 +368,7 @@ export default function Landing() {
         <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 clamp(16px,4vw,48px)' }}>
           <SectionLabel>Risk Classification</SectionLabel>
           <h2 style={{ fontFamily: "'Sora',system-ui,sans-serif", fontSize: 'clamp(26px,3.5vw,38px)', fontWeight: 800, letterSpacing: '-.02em', color: '#0f172a', textWrap: 'balance', marginBottom: 44 }}>
-            Four bands. <span style={{ color: '#94a3b8' }}>Clear thresholds.</span>
+            Four bands. <span style={{ color: '#64748b' }}>Clear thresholds.</span>
           </h2>
           <div className="bti-risk-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 14 }}>
             {RISK_BANDS.map(r => (
@@ -388,7 +388,7 @@ export default function Landing() {
         <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', backgroundImage: 'radial-gradient(rgba(255,255,255,.055) 1px,transparent 1px)', backgroundSize: '28px 28px', opacity: .6 }} />
         <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 clamp(16px,4vw,48px)', position: 'relative', zIndex: 2 }}>
           <h2 style={{ fontFamily: "'Sora',system-ui,sans-serif", fontSize: 'clamp(28px,4vw,44px)', fontWeight: 800, letterSpacing: '-.03em', color: '#fff', textWrap: 'balance', marginBottom: 16 }}>
-            Stop threats <span style={{ color: 'rgba(255,255,255,.35)' }}>before they become breaches.</span>
+            Stop threats <span style={{ color: 'rgba(255,255,255,.45)' }}>before they become breaches.</span>
           </h2>
           <p style={{ fontSize: 15, color: 'rgba(255,255,255,.45)', maxWidth: '50ch', margin: '0 auto 36px', lineHeight: 1.7 }}>
             BTI Platform runs entirely on your infrastructure. No cloud dependency, no third-party data exposure. Deploy with Docker Compose in under an hour.
@@ -401,7 +401,7 @@ export default function Landing() {
               <Shield size={14} />
               Sign In to Platform
             </button>
-            <a href="#features" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '12px 20px', borderRadius: 9, border: '1px solid rgba(255,255,255,.1)', color: 'rgba(255,255,255,.6)', fontSize: 14, fontWeight: 500, textDecoration: 'none' }}>
+            <a href="#features" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '12px 20px', borderRadius: 9, border: '1px solid rgba(255,255,255,.22)', color: 'rgba(255,255,255,.75)', fontSize: 14, fontWeight: 500, textDecoration: 'none' }}>
               View Features
             </a>
           </div>
@@ -422,7 +422,7 @@ export default function Landing() {
               <a key={href} href={href} style={{ fontSize: 12, color: 'rgba(255,255,255,.25)', textDecoration: 'none' }}>{label}</a>
             ))}
           </div>
-          <div style={{ fontSize: 11, color: 'rgba(255,255,255,.2)' }}>Internal Use Only · CERT Insider Threat Dataset v4.2</div>
+          <div style={{ fontSize: 11, color: 'rgba(255,255,255,.38)' }}>Internal Use Only · CERT Insider Threat Dataset v4.2</div>
         </div>
       </footer>
 

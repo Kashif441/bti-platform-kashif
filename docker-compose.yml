@@ -78,6 +78,10 @@ services:
       - REDIS_PORT=6379
       - REDIS_URL=redis://redis:6379/0
       - MINIO_ENDPOINT=http://minio:9000
+      # MINIO_PUBLIC_ENDPOINT must be reachable by the user's browser.
+      # For local Docker Compose (default): http://localhost:9000
+      # For a remote server: http://<server-ip>:9000
+      - MINIO_PUBLIC_ENDPOINT=http://localhost:9000
       - MINIO_ACCESS_KEY=minioadmin
       - MINIO_SECRET_KEY=minioadminpassword
       - MINIO_BUCKET=bti-backups
@@ -144,6 +148,21 @@ services:
       backend:
         condition: service_started
     command: python -m app.workers.alert_escalation_worker
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Must match the backend's externally-accessible URL.
+        # For local Docker Compose this is always http://localhost:8000/api/v1.
+        VITE_API_URL: http://localhost:8000/api/v1
+    container_name: bti_frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
 
 volumes:
   postgres_data:

@@ -63,11 +63,16 @@ async function detectRealType(filePath) {
 }
 
 // ── Layer 3: VirusTotal SHA256 hash lookup ────────────────────────────────────
-function computeSHA256(filePath) {
+async function computeSHA256(filePath) {
     try {
-        const buf = fs.readFileSync(filePath);
-        return crypto.createHash('sha256').update(buf).digest('hex');
-    } catch {
+        const hash   = crypto.createHash('sha256');
+        const stream = fs.createReadStream(filePath, { highWaterMark: 64 * 1024 });
+        for await (const chunk of stream) {
+            hash.update(chunk);
+        }
+        return hash.digest('hex');
+    } catch (err) {
+        console.warn(`[SCANNER] SHA256 error: ${err.message}`);
         return null;
     }
 }
@@ -139,7 +144,7 @@ async function scanFile(filePath) {
     }
 
     // Layer 3 — VirusTotal
-    const sha256   = computeSHA256(filePath);
+    const sha256   = await computeSHA256(filePath);
     const vtResult = await checkVirusTotal(sha256);
 
     // Final verdict

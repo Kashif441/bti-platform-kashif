@@ -169,11 +169,11 @@ function UsbActivityPanel({ userId }) {
                 {session.files.map((f, fi) => (
                   <div key={fi} className="flex items-start gap-2 text-xs py-0.5">
                     {f.direction === 'OUT'
-                      ? <FileUp   size={11} style={{ color: '#ea580c' }} className="shrink-0 mt-0.5" />
-                      : <FileDown size={11} style={{ color: '#0891b2' }} className="shrink-0 mt-0.5" />}
+                      ? <FileDown size={11} style={{ color: '#ea580c' }} className="shrink-0 mt-0.5" />
+                      : <FileUp   size={11} style={{ color: '#0891b2' }} className="shrink-0 mt-0.5" />}
                     <div className="flex-1 min-w-0">
                       <span className="font-semibold" style={{ color: f.direction === 'OUT' ? '#ea580c' : '#0891b2' }}>
-                        {f.direction === 'OUT' ? '↑ TO USB' : '↓ FROM USB'}:&nbsp;
+                        {f.direction === 'OUT' ? '↓ TO USB' : '↑ FROM USB'}:&nbsp;
                       </span>
                       <span className="text-text-primary break-all">{f.file_name}</span>
                       {f.file_size_bytes > 0 && <span className="text-text-muted ml-1">({formatBytes(f.file_size_bytes)})</span>}

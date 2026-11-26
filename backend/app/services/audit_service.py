@@ -127,6 +127,50 @@ def write_audit(
     return entry
 
 
+def write_audit_no_commit(
+    db: Session,
+    actor: str,
+    action: str,
+    entity_type: str,
+    entity_id: Optional[int] = None,
+    detail: Optional[Dict[str, Any]] = None,
+    before: Optional[Dict[str, Any]] = None,
+    after: Optional[Dict[str, Any]] = None,
+) -> AuditLog:
+    """
+    Insert a tamper-evident audit record into the chain WITHOUT committing.
+
+    The caller owns the transaction and must call db.commit() after.
+    Acquires pg_advisory_xact_lock(_CHAIN_LOCK_KEY) — caller MUST already hold
+    the EPR row lock (SELECT FOR UPDATE) before calling this to maintain the
+    global lock order: EPR row lock → advisory lock.
+    """
+    detail = detail or {}
+    category = "human" if action in _HUMAN_ACTIONS else "system"
+
+    db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _CHAIN_LOCK_KEY})
+    now_iso = datetime.now(timezone.utc).isoformat()
+    last = db.query(AuditLog.hash).order_by(AuditLog.id.desc()).first()
+    prev_hash = last[0] if last and last[0] else "GENESIS"
+
+    record_hash = _compute_hash(prev_hash, actor, action, entity_type, entity_id, now_iso, detail)
+
+    entry = AuditLog(
+        actor=actor,
+        action=action,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        detail=detail,
+        hash=record_hash,
+        hash_ts=now_iso,
+        before_value=before,
+        after_value=after,
+        category=category,
+    )
+    db.add(entry)
+    return entry
+
+
 def verify_audit_chain(db: Session) -> Dict[str, Any]:
     """Re-walk the whole table with the writer's rule: each record chains from the hash of the
     record immediately before it (GENESIS when that record has no hash).

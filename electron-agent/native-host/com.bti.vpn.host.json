@@ -1,0 +1,9 @@
+{
+  "name": "com.bti.vpn.host",
+  "description": "BTI VPN Proxy Monitor Native Host",
+  "path": "bti-vpn-host-win.exe",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://REPLACE_WITH_EXTENSION_ID/"
+  ]
+}

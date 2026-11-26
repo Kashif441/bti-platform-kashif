@@ -434,13 +434,13 @@ def export_incident_pdf(incident_id: int, db: Session = Depends(get_db), current
     elements.append(meta_tbl)
     elements.append(Spacer(1, 18))
 
-    # ── Fetch explanation data (DB first, synthetic fallback if empty) ────────
+    # ── Fetch explanation data (DB only — no synthetic fallback) ─────────────
     exec_summary = None
     top_features = []
     mitre_ttps   = []
     try:
         from app.models.explain import EventExplanation
-        from app.api.v1.endpoints.explain import _synthetic_fallback, _record_to_dict
+        from app.api.v1.endpoints.explain import _record_to_dict
         from app.models.risk import RiskScore
 
         exp_row = (
@@ -455,12 +455,10 @@ def export_incident_pdf(incident_id: int, db: Session = Depends(get_db), current
             disp  = int(rs.probability_p * 100) if rs else int(r_score)
             band  = r_sev
             exp_dict = _record_to_dict(exp_row, display_score=disp, risk_band=band)
-        else:
-            exp_dict = _synthetic_fallback(r_user, display_score=int(r_score), risk_band=r_sev)
-
-        exec_summary = exp_dict.get("executive_summary", "")
-        top_features = exp_dict.get("top_features", [])
-        mitre_ttps   = exp_dict.get("mitre_ttps", [])
+            exec_summary = exp_dict.get("executive_summary", "")
+            top_features = exp_dict.get("top_features", [])
+            mitre_ttps   = exp_dict.get("mitre_ttps", [])
+        # If no explanation row exists the PDF generates without the explanation sections.
     except Exception:
         pass
 

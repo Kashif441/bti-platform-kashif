@@ -33,6 +33,11 @@ try {
 let mainWindow;
 let tray = null;
 
+let _watcherStarted = false;
+let _scanWatcher    = null;
+let _backupWatcher  = null;
+let _quitting       = false;
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 500,
@@ -96,6 +101,10 @@ ipcMain.handle('pick-folder', async () => {
 });
 
 ipcMain.on('user-consented', (_event, { scanDirs, backupDirs } = {}) => {
+  if (_watcherStarted) {
+    console.warn('[AGENT] Duplicate user-consented event — monitoring already running, ignoring');
+    return;
+  }
   const os = require('os');
   const defaultDirs = [
     require('path').join(os.homedir(), 'Downloads'),
@@ -108,11 +117,25 @@ ipcMain.on('user-consented', (_event, { scanDirs, backupDirs } = {}) => {
   console.log('[AGENT] Scan dirs:',   finalScanDirs);
   console.log('[AGENT] Backup dirs:', finalBackupDirs);
 
-  const { startWatcher } = require('./watcher');
-  startWatcher(finalScanDirs, finalBackupDirs);
+  let refs;
+  try {
+    const { startWatcher } = require('./watcher');
+    refs = startWatcher(finalScanDirs, finalBackupDirs);
+  } catch (err) {
+    console.error('[AGENT] Failed to start monitoring:', err.message);
+    // startWatcher() throws only if initQueue() fails (Chokidar.watch does not throw
+    // synchronously), so there are no partially-created watchers to close here.
+    // _watcherStarted stays false — subsequent consent events are allowed through.
+    // Note: if initQueue() partially initialized its singleton before throwing,
+    // a retry will fail with "already initialized"; agent restart is required.
+    return;
+  }
+  _scanWatcher    = refs.scanWatcher   || null;
+  _backupWatcher  = refs.backupWatcher || null;
+  _watcherStarted = true;
 
   const { startUsbMonitor } = require('./usb-monitor');
-  startUsbMonitor();
+  startUsbMonitor().catch(err => console.error('[USB MONITOR] Startup error:', err.message));
 
   const { startVpnMonitor } = require('./vpn-monitor');
   startVpnMonitor();
@@ -136,7 +159,7 @@ ipcMain.on('user-consented', (_event, { scanDirs, backupDirs } = {}) => {
 function startHeartbeat() {
   const axios = require('axios');
   const os = require('os');
-  const { collectFeatures, getContextIndicators, USERNAME } = require('./feature-collector');
+  const { collectFeatures, getContextIndicators, USERNAME, USER_EMAIL } = require('./feature-collector');
 
   const BTI_API_BASE = process.env.BTI_API_URL || 'http://127.0.0.1:8000/api/v1';
 
@@ -144,7 +167,7 @@ function startHeartbeat() {
     try {
       const features = await collectFeatures();
       const payload = {
-        user_id: USERNAME || os.userInfo().username,
+        user_id: USER_EMAIL,
         event_type: 'system_activity',
         action: 'DAILY_AGGREGATE',
         timestamp: new Date().toISOString(),
@@ -229,12 +252,12 @@ function startGmailPoller() {
 function sendShutdownEvent() {
   const { execFileSync } = require('child_process');
   const os = require('os');
-  const { USERNAME } = require('./feature-collector');
+  const { USERNAME, USER_EMAIL } = require('./feature-collector');
   const BTI_API_BASE = process.env.BTI_API_URL || 'http://127.0.0.1:8000/api/v1';
 
   const h = new Date().getHours();
   const payload = JSON.stringify({
-    user_id:    USERNAME || os.userInfo().username,
+    user_id:    USER_EMAIL,
     event_type: 'AGENT_SHUTDOWN',
     action:     'GRACEFUL_SHUTDOWN',
     timestamp:  new Date().toISOString(),
@@ -261,8 +284,46 @@ function sendShutdownEvent() {
   }
 }
 
-// Tray quit / programmatic quit
-app.on('before-quit', sendShutdownEvent);
+// Tray quit / programmatic quit — async drain before exit
+app.on('before-quit', (event) => {
+  // Re-entrant guard: the final app.quit() call fires before-quit a second time.
+  // On that second pass _quitting is already true, so we return without calling
+  // preventDefault() and Electron proceeds to quit normally.
+  if (_quitting) return;
+  _quitting = true;
+  event.preventDefault();
 
-// Windows shutdown button / restart / logoff
+  (async () => {
+    // 1. Stop accepting new files from the file system watchers
+    try { if (_scanWatcher)   await _scanWatcher.close();   } catch (_) {}
+    try { if (_backupWatcher) await _backupWatcher.close(); } catch (_) {}
+
+    // 2. Drain queue with a 5-second ceiling.  If the timeout fires first,
+    //    any in-progress or memory-pending jobs are left on disk and will be
+    //    retried on the next process start (at-least-once guarantee).
+    if (_watcherStarted) {
+      const { closeQueue } = require('./scan-queue');
+      try {
+        await Promise.race([
+          closeQueue(),
+          new Promise(r => setTimeout(r, 5000)),
+        ]);
+      } catch (_) {}
+    }
+
+    // 3. Send the shutdown telemetry event (synchronous curl, 3 s max)
+    sendShutdownEvent();
+
+    // 4. Allow the window close handler to proceed, then quit
+    app.isQuitting = true;
+    app.quit();
+  })().catch(err => {
+    console.error('[AGENT] Shutdown error:', err.message);
+    app.isQuitting = true;
+    app.quit();
+  });
+});
+
+// Windows shutdown button / restart / logoff — synchronous path only
+// (session-end gives too little time for async operations)
 app.on('session-end', sendShutdownEvent);

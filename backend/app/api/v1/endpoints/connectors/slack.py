@@ -9,13 +9,14 @@ import hashlib
 import hmac
 import logging
 import time
+import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Header, Request, HTTPException, Depends
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.rabbitmq import publish_event
+from app.core.rabbitmq import publish_event, commit_with_outbox
 from app.models.event import NormalizedEvent
 from app.services.connector_utils import touch_connector, connector_secret
 
@@ -107,7 +108,10 @@ async def slack_webhook(request: Request, db: Session = Depends(get_db)):
     else:
         return {"status": "ignored", "reason": f"unhandled event type: {event_type}"}
 
+    _event_id = str(uuid.uuid4())
     db_event = NormalizedEvent(
+        source="slack",
+        event_id=_event_id,
         user_id=user_id,
         event_type="message_activity",
         action_type=action,
@@ -115,16 +119,16 @@ async def slack_webhook(request: Request, db: Session = Depends(get_db)):
         detail={"team_id": team_id, "channel": channel, "slack_event_type": event_type},
     )
     db.add(db_event)
-    db.commit()
-    db.refresh(db_event)
-
-    publish_event({
-        "user_id": user_id,
+    db.flush()
+    commit_with_outbox(db, {
+        "user_id":  user_id,
+        "event_id": _event_id,
         "features": features,
         "context_indicators": {"is_after_hours_access": after_hrs},
         "event_type": "message_activity",
         "asset_tier": "TIER3",
-    })
+    }, "slack", user_id, _event_id, db_event.id)
+    db.refresh(db_event)
 
     touch_connector(db, "slack")
     logger.info(f"Slack [{event_type}] user={user_id} event_id={db_event.id}")

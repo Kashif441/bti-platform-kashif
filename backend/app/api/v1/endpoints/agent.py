@@ -15,6 +15,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.token_utils import hash_token
 from app.models.agent_token import AgentToken
 from app.models.user import User
 from app.api.v1.endpoints.auth import get_current_user
@@ -22,7 +23,7 @@ from app.api.v1.endpoints.auth import get_current_user
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Agent Provisioning"])
 
-SERVER_URL = "http://localhost:8000/api/v1"
+SERVER_URL = os.getenv("BTI_SERVER_URL", "http://localhost:8000/api/v1").rstrip("/")
 TOKEN_VALIDITY_DAYS = 365
 
 
@@ -36,13 +37,14 @@ def provision_agent(
     Returns a config JSON the agent reads on startup.
     Each call creates a new token — old ones remain valid until revoked.
     """
-    token = secrets.token_hex(32)  # 64-char hex string
+    token = secrets.token_hex(32)  # 64-char hex — returned once; never re-stored as plaintext
+    token_digest = hash_token(token)
     now = datetime.utcnow()
     expires = now + timedelta(days=TOKEN_VALIDITY_DAYS)
 
     record = AgentToken(
         user_id=current_user.email,
-        token=token,
+        token=token_digest,          # store digest, never plaintext
         issued_at=now,
         expires_at=expires,
         label=f"Agent for {current_user.email}",
@@ -225,13 +227,14 @@ def download_agent(
     User extracts both files to the same folder and double-clicks bti-agent.exe.
     No Node.js, npm, or any other software required.
     """
-    token = secrets.token_hex(32)
+    token = secrets.token_hex(32)  # returned once in ZIP; digest stored in DB
+    token_digest = hash_token(token)
     now = datetime.utcnow()
     expires = now + timedelta(days=TOKEN_VALIDITY_DAYS)
 
     record = AgentToken(
         user_id=current_user.email,
-        token=token,
+        token=token_digest,          # store digest, never plaintext
         issued_at=now,
         expires_at=expires,
         label=f"Agent for {current_user.email}",
@@ -241,7 +244,7 @@ def download_agent(
 
     config = {
         "user_id":     current_user.email,
-        "agent_token": token,
+        "agent_token": token,        # plaintext — appears only in this download ZIP
         "server_url":  SERVER_URL,
         "issued_at":   now.isoformat(),
         "expires_at":  expires.isoformat(),
@@ -289,11 +292,18 @@ def download_agent(
 
 
 def validate_agent_token(token: str, db: Session) -> str | None:
+    """Validate a plaintext agent token against stored HMAC digests.
+
+    Hashes the incoming plaintext with HMAC-SHA256, then queries the database
+    for a matching digest (agent_tokens.token == digest). Comparison is performed
+    by the database equality check, not by hmac.compare_digest.
+
+    Returns the token's registered user_id, or None if invalid/expired/revoked.
+    Raises RuntimeError if DB_HMAC_SECRET is not configured.
     """
-    Validate an agent token string.
-    Returns the user_id it belongs to, or None if invalid/expired/revoked.
-    """
-    record = db.query(AgentToken).filter(AgentToken.token == token).first()
+    from app.core.token_utils import hash_token
+    digest = hash_token(token)
+    record = db.query(AgentToken).filter(AgentToken.token == digest).first()
     if not record:
         return None
     if record.is_revoked:

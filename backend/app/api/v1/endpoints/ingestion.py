@@ -5,17 +5,20 @@ M1 Ingestion Pipeline — event submission, connector webhooks, CERT v4.2 bulk i
 import csv
 import io
 import logging
+import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Header, status
 from pydantic import BaseModel
 from sqlalchemy import func, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.rabbitmq import publish_event
+from app.core.rabbitmq import publish_event, commit_with_outbox
 from app.models.event import NormalizedEvent
+from app.models.outbox import RawEventsOutbox
 from app.models.user import User
 from app.api.v1.endpoints.auth import get_current_user
 from app.api.v1.endpoints.usb import notify_usb_event
@@ -128,8 +131,8 @@ async def ingest_event(
     if not token_str and authorization and authorization.startswith("Bearer "):
         token_str = authorization.split(" ", 1)[1]
 
-    # A valid token's owner is the user — never the payload value
-    user_id = agent_identity(db, token_str) or str(payload.get("user_id", "UNKNOWN"))
+    # Raises 401 if token is missing or invalid; owner is always the token's registered user
+    user_id = agent_identity(db, token_str)
 
     # Merge detail + metadata + scan_result into the detail JSONB column for later querying
     detail_data = {}
@@ -149,7 +152,12 @@ async def ingest_event(
         detail_data["emails_after_hours"] = features.get("emails_after_hours", 0)
         detail_data["avg_attachments"]    = features.get("avg_attachments", 0.0)
 
+    _source    = "agent"
+    _event_id  = str(payload.get("event_id") or uuid.uuid4())
+
     event = NormalizedEvent(
+        source=_source,
+        event_id=_event_id,
         user_id=user_id,
         event_type=payload.get("event_type", "unknown"),
         action_type=payload.get("action_type") or payload.get("action"),
@@ -159,17 +167,27 @@ async def ingest_event(
         detail=detail_data if detail_data else None,
     )
     db.add(event)
-    db.commit()
-    db.refresh(event)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        existing = db.query(NormalizedEvent).filter_by(
+            source=_source, user_id=user_id, event_id=_event_id
+        ).first()
+        logger.info(f"Duplicate event_id={_event_id} user={user_id}; returning existing id={existing.id if existing else None}")
+        return {"status": "accepted", "event_id": existing.id if existing else None}
 
-    publish_event({
+    _amqp_payload = {
         "user_id":            user_id,
+        "event_id":           _event_id,
         "features":           payload.get("features", {}),
         "context_indicators": payload.get("context_indicators", {}),
         "event_type":         payload.get("event_type", "unknown"),
         "asset_tier":         payload.get("asset_tier", "TIER2"),
         "sequence":           payload.get("sequence"),
-    })
+    }
+    commit_with_outbox(db, _amqp_payload, _source, user_id, _event_id, event.id)
+    db.refresh(event)
 
     # Push instant SSE notification for USB events
     if event.event_type in ("usb_device", "usb_file_copy"):
@@ -229,7 +247,11 @@ def ingest_connector_log(source: str, payload: dict, db: Session = Depends(get_d
     elif source == "slack":
         features.setdefault("message_count",     int(payload.get("messages", 1)))
 
+    _event_id = str(payload.get("event_id") or uuid.uuid4())
+
     event = NormalizedEvent(
+        source=source,
+        event_id=_event_id,
         user_id=user_id,
         event_type=event_type,
         action_type=source.upper(),
@@ -238,17 +260,26 @@ def ingest_connector_log(source: str, payload: dict, db: Session = Depends(get_d
         bytes_transferred=bytes_tx,
     )
     db.add(event)
-    db.commit()
-    db.refresh(event)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        existing = db.query(NormalizedEvent).filter_by(
+            source=source, user_id=user_id, event_id=_event_id
+        ).first()
+        return {"status": "accepted", "source": source, "event_id": existing.id if existing else None}
 
-    publish_event({
+    _amqp_payload = {
         "user_id":            user_id,
+        "event_id":           _event_id,
         "features":           features,
         "context_indicators": payload.get("context_indicators", {}),
         "event_type":         event_type,
         "asset_tier":         payload.get("asset_tier", "TIER3"),
         "sequence":           payload.get("sequence"),
-    })
+    }
+    commit_with_outbox(db, _amqp_payload, source, user_id, _event_id, event.id)
+    db.refresh(event)
 
     logger.info(f"Connector [{source}] event id={event.id} user={user_id}")
     return {"status": "accepted", "source": source, "event_id": event.id}
@@ -281,10 +312,14 @@ async def upload_log_file(
             raise HTTPException(status_code=400, detail=f"Invalid JSON: {e}")
 
         accepted, errors = 0, 0
+        pending_json: list = []  # (event, amqp_payload, user_id, event_id)
         for row in records:
             try:
-                user_id = str(row.get("user_id") or row.get("user") or "upload_unknown")
+                user_id   = str(row.get("user_id") or row.get("user") or "upload_unknown")
+                _event_id = str(row.get("event_id") or uuid.uuid4())
                 event = NormalizedEvent(
+                    source="upload",
+                    event_id=_event_id,
                     user_id=user_id,
                     timestamp=_parse_ts(row.get("timestamp") or row.get("date")) or datetime.utcnow(),
                     event_type=row.get("event_type", "upload_event"),
@@ -294,16 +329,46 @@ async def upload_log_file(
                     bytes_transferred=int(row.get("bytes", 0)),
                 )
                 db.add(event)
-                publish_event({
-                    "user_id": user_id,
-                    "features": row.get("features", {}),
+                pending_json.append((event, {
+                    "user_id":    user_id,
+                    "event_id":   _event_id,
+                    "features":   row.get("features", {}),
                     "event_type": event.event_type,
                     "asset_tier": row.get("asset_tier", "TIER3"),
-                })
+                }, user_id, _event_id))
                 accepted += 1
             except Exception:
                 errors += 1
+
+        # Flush all events to get DB-assigned IDs, then commit events + outbox atomically.
+        outbox_json: list = []
+        if pending_json:
+            db.flush()
+            for ev, amqp_payload, uid, eid in pending_json:
+                ob = RawEventsOutbox(
+                    normalized_event_id=ev.id,
+                    source="upload",
+                    user_id=uid,
+                    event_id=eid,
+                    payload=amqp_payload,
+                    state="pending",
+                )
+                db.add(ob)
+                outbox_json.append(ob)
         db.commit()
+
+        # Best-effort immediate publish; scheduler retries any pending rows.
+        for ob in outbox_json:
+            if publish_event(ob.payload):
+                ob.state = "published"
+            else:
+                ob.attempt_count = 1
+                ob.last_attempt_at = datetime.utcnow()
+        try:
+            db.commit()
+        except Exception:
+            pass
+
         return {"status": "imported", "accepted": accepted, "skipped": errors, "format": "json"}
 
     # CSV path — reuse the CERT import logic
@@ -319,7 +384,10 @@ async def upload_log_file(
         try:
             user_id    = row.get("user_id") or row.get("user") or "upload_unknown"
             event_type = _ACTIVITY_MAP.get((row.get("activity") or "").lower(), row.get("event_type", "upload_event"))
+            _event_id  = str(row.get("event_id") or uuid.uuid4())
             event = NormalizedEvent(
+                source="upload",
+                event_id=_event_id,
                 user_id=user_id,
                 timestamp=_parse_ts(row.get("timestamp") or row.get("date")) or datetime.utcnow(),
                 event_type=event_type,
@@ -333,9 +401,24 @@ async def upload_log_file(
             if len(batch) >= 500:
                 for ev, _ in batch:
                     db.add(ev)
-                db.commit()
+                db.flush()
+                _ob_batch = []
                 for ev, uid in batch:
-                    publish_event({"user_id": uid, "features": {}, "event_type": ev.event_type, "asset_tier": "TIER3"})
+                    _amqp = {"user_id": uid, "event_id": ev.event_id, "features": {}, "event_type": ev.event_type, "asset_tier": "TIER3"}
+                    _ob = RawEventsOutbox(normalized_event_id=ev.id, source="upload", user_id=uid, event_id=ev.event_id, payload=_amqp, state="pending")
+                    db.add(_ob)
+                    _ob_batch.append(_ob)
+                db.commit()
+                for _ob in _ob_batch:
+                    if publish_event(_ob.payload):
+                        _ob.state = "published"
+                    else:
+                        _ob.attempt_count = 1
+                        _ob.last_attempt_at = datetime.utcnow()
+                try:
+                    db.commit()
+                except Exception:
+                    pass
                 batch.clear()
         except Exception:
             errors += 1
@@ -343,9 +426,24 @@ async def upload_log_file(
     if batch:
         for ev, _ in batch:
             db.add(ev)
-        db.commit()
+        db.flush()
+        _ob_final_csv = []
         for ev, uid in batch:
-            publish_event({"user_id": uid, "features": {}, "event_type": ev.event_type, "asset_tier": "TIER3"})
+            _amqp = {"user_id": uid, "event_id": ev.event_id, "features": {}, "event_type": ev.event_type, "asset_tier": "TIER3"}
+            _ob = RawEventsOutbox(normalized_event_id=ev.id, source="upload", user_id=uid, event_id=ev.event_id, payload=_amqp, state="pending")
+            db.add(_ob)
+            _ob_final_csv.append(_ob)
+        db.commit()
+        for _ob in _ob_final_csv:
+            if publish_event(_ob.payload):
+                _ob.state = "published"
+            else:
+                _ob.attempt_count = 1
+                _ob.last_attempt_at = datetime.utcnow()
+        try:
+            db.commit()
+        except Exception:
+            pass
 
     return {"status": "imported", "accepted": accepted, "skipped": errors, "format": "csv"}
 
@@ -420,7 +518,11 @@ async def import_cert_dataset(
                 "email_recipients":   1 if "email" in activity else 0,
             }
 
+            # Use the row's id column as a stable event_id when available.
+            _event_id = str(row.get("id") or uuid.uuid4())
             event = NormalizedEvent(
+                source="cert",
+                event_id=_event_id,
                 user_id=user_id,
                 event_type=event_type,
                 action_type=activity.upper()[:50],
@@ -438,14 +540,24 @@ async def import_cert_dataset(
             if len(batch) >= 500:
                 for ev, _, _ in batch:
                     db.add(ev)
-                db.commit()
+                db.flush()
+                _ob_cert_batch = []
                 for ev, feat, uid in batch:
-                    publish_event({
-                        "user_id":  uid,
-                        "features": feat,
-                        "event_type": ev.event_type,
-                        "asset_tier": "TIER3",
-                    })
+                    _amqp = {"user_id": uid, "event_id": ev.event_id, "features": feat, "event_type": ev.event_type, "asset_tier": "TIER3"}
+                    _ob = RawEventsOutbox(normalized_event_id=ev.id, source="cert", user_id=uid, event_id=ev.event_id, payload=_amqp, state="pending")
+                    db.add(_ob)
+                    _ob_cert_batch.append(_ob)
+                db.commit()
+                for _ob in _ob_cert_batch:
+                    if publish_event(_ob.payload):
+                        _ob.state = "published"
+                    else:
+                        _ob.attempt_count = 1
+                        _ob.last_attempt_at = datetime.utcnow()
+                try:
+                    db.commit()
+                except Exception:
+                    pass
                 batch.clear()
 
         except Exception as row_err:
@@ -456,14 +568,24 @@ async def import_cert_dataset(
     if batch:
         for ev, _, _ in batch:
             db.add(ev)
-        db.commit()
+        db.flush()
+        _ob_cert_final = []
         for ev, feat, uid in batch:
-            publish_event({
-                "user_id":  uid,
-                "features": feat,
-                "event_type": ev.event_type,
-                "asset_tier": "TIER3",
-            })
+            _amqp = {"user_id": uid, "event_id": ev.event_id, "features": feat, "event_type": ev.event_type, "asset_tier": "TIER3"}
+            _ob = RawEventsOutbox(normalized_event_id=ev.id, source="cert", user_id=uid, event_id=ev.event_id, payload=_amqp, state="pending")
+            db.add(_ob)
+            _ob_cert_final.append(_ob)
+        db.commit()
+        for _ob in _ob_cert_final:
+            if publish_event(_ob.payload):
+                _ob.state = "published"
+            else:
+                _ob.attempt_count = 1
+                _ob.last_attempt_at = datetime.utcnow()
+        try:
+            db.commit()
+        except Exception:
+            pass
 
     logger.info(f"CERT dataset import complete: {accepted} accepted, {errors} skipped")
     return {

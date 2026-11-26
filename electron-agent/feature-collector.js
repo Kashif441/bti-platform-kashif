@@ -14,7 +14,7 @@
  *   auditpol /set /subcategory:"Removable Storage" /success:enable
  */
 
-const { execSync } = require('child_process');
+const { execFile } = require('child_process');
 const os = require('os');
 const { collectBrowserHistory } = require('./browser-history');
 
@@ -30,40 +30,53 @@ let _cache = null;
 let _cacheTime = 0;
 const CACHE_TTL_MS = 60 * 1000; // 1 minute
 
+// In-flight deduplication: simultaneous collectFeatures() calls share one
+// PowerShell execution instead of spawning multiple processes.
+let _inFlight = null;
+
 /**
- * Runs a PowerShell script and returns trimmed stdout.
- * Returns '' on any error (permission denied, timeout, etc.)
+ * Runs a PowerShell command string and returns a Promise resolving to trimmed stdout.
+ * Uses execFile (non-blocking) with windowsHide:true so no console window appears.
+ * Resolves to '' on any error (permission denied, timeout, non-zero exit, etc.).
+ * Timed-out processes are automatically killed by execFile's timeout option.
  */
 function runPS(script) {
-    try {
-        return execSync(
-            `powershell -NoProfile -NonInteractive -Command "${script.replace(/"/g, '\\"')}"`,
-            { timeout: 10000, encoding: 'utf8' }
-        ).trim();
-    } catch {
-        return '';
-    }
+    return new Promise((resolve) => {
+        execFile(
+            'powershell',
+            ['-NoProfile', '-NonInteractive', '-Command', script],
+            { timeout: 10000, encoding: 'utf8', windowsHide: true, maxBuffer: 512 * 1024 },
+            (err, stdout) => resolve(err ? '' : stdout.trim())
+        );
+    });
 }
 
 /**
- * Runs a multi-line PowerShell script via a temp here-string approach.
+ * Runs a multi-line PowerShell script via a temp file.
  * More reliable for complex queries with special characters.
+ * Returns a Promise resolving to trimmed stdout, or '' on any error.
+ * Timed-out processes are automatically killed by execFile's timeout option.
  */
 function runPSScript(lines) {
-    try {
+    return new Promise((resolve) => {
         const script = lines.join('\n');
-        // Write to a temp file and execute to avoid escaping issues
-        const tmpPath = require('os').tmpdir() + '\\bti_feat.ps1';
-        require('fs').writeFileSync(tmpPath, script, 'utf8');
-        const out = execSync(
-            `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${tmpPath}"`,
-            { timeout: 15000, encoding: 'utf8' }
-        ).trim();
-        try { require('fs').unlinkSync(tmpPath); } catch {}
-        return out;
-    } catch {
-        return '';
-    }
+        const tmpPath = os.tmpdir() + '\\bti_feat.ps1';
+        try {
+            require('fs').writeFileSync(tmpPath, script, 'utf8');
+        } catch {
+            resolve('');
+            return;
+        }
+        execFile(
+            'powershell',
+            ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpPath],
+            { timeout: 15000, encoding: 'utf8', windowsHide: true, maxBuffer: 512 * 1024 },
+            (err, stdout) => {
+                try { require('fs').unlinkSync(tmpPath); } catch {}
+                resolve(err ? '' : stdout.trim());
+            }
+        );
+    });
 }
 
 /**
@@ -78,12 +91,12 @@ function parseNum(s) {
  * Non-admin fallback: collects partial features without Security Event Log access.
  * Uses process list, uptime, and driver log (all readable by standard users).
  */
-function collectFallbackFeatures() {
+async function collectFallbackFeatures() {
     const fallback = {};
 
     try {
         // Count running EXE processes for this user — readable by all users
-        const procOut = runPS(
+        const procOut = await runPS(
             `(Get-Process | Where-Object {$_.SessionId -eq (Get-Process -PID $PID).SessionId}).Count`
         );
         const procCount = parseNum(procOut);
@@ -102,13 +115,13 @@ function collectFallbackFeatures() {
         fallback.after_hrs_ratio    = afterHours ? 1.0 : 0.0;
 
         // Device events from DriverFrameworks log — readable without admin
-        const devOut = runPS(
+        const devOut = await runPS(
             `try { @(Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-DriverFrameworks-UserMode/Operational'; StartTime=(Get-Date).Date} -ErrorAction SilentlyContinue).Count } catch { 0 }`
         );
         fallback.device_events = parseNum(devOut);
 
         // logoff_count: Event 1534 (profile unloaded) + 1530 (unload started) — no admin needed
-        const logoffOut = runPSScript([
+        const logoffOut = await runPSScript([
             `$today = (Get-Date).Date`,
             `$count = 0`,
             `try {`,
@@ -130,6 +143,10 @@ function collectFallbackFeatures() {
 /**
  * Collect real Windows behavioral features for today.
  * Returns a Promise resolving to an object with all 13 CERT features.
+ *
+ * Concurrent callers share one in-flight PowerShell execution:
+ * if a collection is already running, subsequent calls return the same Promise
+ * rather than spawning additional PowerShell processes.
  */
 async function collectFeatures() {
     const now = Date.now();
@@ -137,122 +154,133 @@ async function collectFeatures() {
         return _cache;
     }
 
-    console.log('[FEATURES] Collecting real Windows behavioral features...');
+    // Return the existing Promise if a collection is already in progress.
+    if (_inFlight) return _inFlight;
 
-    // Single PS script — all queries in one call to reduce overhead
-    const raw = runPSScript([
-        `$user = '${USERNAME}'`,
-        `$today = (Get-Date).Date`,
-        `$tomorrow = $today.AddDays(1)`,
-        `$afterHoursStart = 18`,
-        `$afterHoursEnd   = 8`,
-        ``,
-        `# Security log queries — may return 0 if audit policy not enabled`,
-        `$secEvents = @()`,
-        `try {`,
-        `    $secEvents = Get-WinEvent -FilterHashtable @{`,
-        `        LogName='Security'; StartTime=$today; EndTime=$tomorrow`,
-        `    } -ErrorAction SilentlyContinue`,
-        `} catch {}`,
-        ``,
-        `# Event ID 4624 = Logon`,
-        `$logons = @($secEvents | Where-Object {`,
-        `    $_.Id -eq 4624 -and $_.Properties[5].Value -like "*$user*"`,
-        `})`,
-        `$loginCount = $logons.Count`,
-        ``,
-        `# After-hours logons (before 08:00 or after 18:00)`,
-        `$afterHrsLogins = @($logons | Where-Object {`,
-        `    $_.TimeCreated.Hour -lt $afterHoursEnd -or $_.TimeCreated.Hour -ge $afterHoursStart`,
-        `}).Count`,
-        ``,
-        `# Event ID 4634 = Logoff`,
-        `$logoffCount = @($secEvents | Where-Object {`,
-        `    $_.Id -eq 4634 -and $_.Properties[1].Value -like "*$user*"`,
-        `}).Count`,
-        ``,
-        `# Event ID 4663 = File System Object Access (needs audit policy)`,
-        `$fileOpsCount = @($secEvents | Where-Object {`,
-        `    $_.Id -eq 4663`,
-        `}).Count`,
-        ``,
-        `# Event ID 4688 = Process Creation (needs audit policy)`,
-        `$allProcs = @($secEvents | Where-Object {`,
-        `    $_.Id -eq 4688`,
-        `})`,
-        `$exeFileCount = @($allProcs | Where-Object {`,
-        `    $_.Message -like '*.exe*'`,
-        `}).Count`,
-        ``,
-        `# Removable storage events (Event ID 6416 = PnP device, or 4663 on removable)`,
-        `$deviceEvents = 0`,
-        `try {`,
-        `    $deviceEvents = @(Get-WinEvent -FilterHashtable @{`,
-        `        LogName='Microsoft-Windows-DriverFrameworks-UserMode/Operational'`,
-        `        StartTime=$today`,
-        `    } -ErrorAction SilentlyContinue).Count`,
-        `} catch {}`,
-        ``,
-        `# Derive ratios`,
-        `$sessionRatio   = if ($loginCount -gt 0) { [math]::Round($logoffCount / [math]::Max($loginCount,1), 4) } else { 0 }`,
-        `$afterHrsRatio  = if ($loginCount -gt 0) { [math]::Round($afterHrsLogins / [math]::Max($loginCount,1), 4) } else { 0 }`,
-        ``,
-        `# Output CSV line for easy parsing`,
-        `Write-Output "$loginCount,$afterHrsLogins,$logoffCount,$fileOpsCount,$exeFileCount,$deviceEvents,$sessionRatio,$afterHrsRatio"`,
-    ]);
+    _inFlight = (async () => {
+        console.log('[FEATURES] Collecting real Windows behavioral features...');
 
-    let features = {
-        login_count: 0,
-        after_hours_logins: 0,
-        logoff_count: 0,
-        file_ops_count: 0,
-        exe_file_count: 0,
-        device_events: 0,
-        session_ratio: 0,
-        after_hrs_ratio: 0,
-        // These require external connectors (email/proxy) — reported as 0 until wired
-        http_count: 0,
-        unique_urls: 0,
-        emails_sent: 0,
-        emails_after_hours: 0,
-        avg_attachments: 0
-    };
+        // Single PS script — all queries in one call to reduce overhead
+        const raw = await runPSScript([
+            `$user = '${USERNAME}'`,
+            `$today = (Get-Date).Date`,
+            `$tomorrow = $today.AddDays(1)`,
+            `$afterHoursStart = 18`,
+            `$afterHoursEnd   = 8`,
+            ``,
+            `# Security log queries — may return 0 if audit policy not enabled`,
+            `$secEvents = @()`,
+            `try {`,
+            `    $secEvents = Get-WinEvent -FilterHashtable @{`,
+            `        LogName='Security'; StartTime=$today; EndTime=$tomorrow`,
+            `    } -ErrorAction SilentlyContinue`,
+            `} catch {}`,
+            ``,
+            `# Event ID 4624 = Logon`,
+            `$logons = @($secEvents | Where-Object {`,
+            `    $_.Id -eq 4624 -and $_.Properties[5].Value -like "*$user*"`,
+            `})`,
+            `$loginCount = $logons.Count`,
+            ``,
+            `# After-hours logons (before 08:00 or after 18:00)`,
+            `$afterHrsLogins = @($logons | Where-Object {`,
+            `    $_.TimeCreated.Hour -lt $afterHoursEnd -or $_.TimeCreated.Hour -ge $afterHoursStart`,
+            `}).Count`,
+            ``,
+            `# Event ID 4634 = Logoff`,
+            `$logoffCount = @($secEvents | Where-Object {`,
+            `    $_.Id -eq 4634 -and $_.Properties[1].Value -like "*$user*"`,
+            `}).Count`,
+            ``,
+            `# Event ID 4663 = File System Object Access (needs audit policy)`,
+            `$fileOpsCount = @($secEvents | Where-Object {`,
+            `    $_.Id -eq 4663`,
+            `}).Count`,
+            ``,
+            `# Event ID 4688 = Process Creation (needs audit policy)`,
+            `$allProcs = @($secEvents | Where-Object {`,
+            `    $_.Id -eq 4688`,
+            `})`,
+            `$exeFileCount = @($allProcs | Where-Object {`,
+            `    $_.Message -like '*.exe*'`,
+            `}).Count`,
+            ``,
+            `# Removable storage events (Event ID 6416 = PnP device, or 4663 on removable)`,
+            `$deviceEvents = 0`,
+            `try {`,
+            `    $deviceEvents = @(Get-WinEvent -FilterHashtable @{`,
+            `        LogName='Microsoft-Windows-DriverFrameworks-UserMode/Operational'`,
+            `        StartTime=$today`,
+            `    } -ErrorAction SilentlyContinue).Count`,
+            `} catch {}`,
+            ``,
+            `# Derive ratios`,
+            `$sessionRatio   = if ($loginCount -gt 0) { [math]::Round($logoffCount / [math]::Max($loginCount,1), 4) } else { 0 }`,
+            `$afterHrsRatio  = if ($loginCount -gt 0) { [math]::Round($afterHrsLogins / [math]::Max($loginCount,1), 4) } else { 0 }`,
+            ``,
+            `# Output CSV line for easy parsing`,
+            `Write-Output "$loginCount,$afterHrsLogins,$logoffCount,$fileOpsCount,$exeFileCount,$deviceEvents,$sessionRatio,$afterHrsRatio"`,
+        ]);
 
-    if (raw) {
-        const parts = raw.split(',');
-        if (parts.length >= 8) {
-            features.login_count        = parseNum(parts[0]);
-            features.after_hours_logins = parseNum(parts[1]);
-            features.logoff_count       = parseNum(parts[2]);
-            features.file_ops_count     = parseNum(parts[3]);
-            features.exe_file_count     = parseNum(parts[4]);
-            features.device_events      = parseNum(parts[5]);
-            features.session_ratio      = parseFloat(parts[6]) || 0;
-            features.after_hrs_ratio    = parseFloat(parts[7]) || 0;
+        let features = {
+            login_count: 0,
+            after_hours_logins: 0,
+            logoff_count: 0,
+            file_ops_count: 0,
+            exe_file_count: 0,
+            device_events: 0,
+            session_ratio: 0,
+            after_hrs_ratio: 0,
+            // These require external connectors (email/proxy) — reported as 0 until wired
+            http_count: 0,
+            unique_urls: 0,
+            emails_sent: 0,
+            emails_after_hours: 0,
+            avg_attachments: 0
+        };
+
+        if (raw) {
+            const parts = raw.split(',');
+            if (parts.length >= 8) {
+                features.login_count        = parseNum(parts[0]);
+                features.after_hours_logins = parseNum(parts[1]);
+                features.logoff_count       = parseNum(parts[2]);
+                features.file_ops_count     = parseNum(parts[3]);
+                features.exe_file_count     = parseNum(parts[4]);
+                features.device_events      = parseNum(parts[5]);
+                features.session_ratio      = parseFloat(parts[6]) || 0;
+                features.after_hrs_ratio    = parseFloat(parts[7]) || 0;
+            }
         }
-    }
 
-    // Fallback: if Security log returned zeros (no read permission yet),
-    // use non-admin sources to populate what we can
-    if (features.login_count === 0) {
-        features = { ...features, ...collectFallbackFeatures() };
-    }
+        // Fallback: if Security log returned zeros (no read permission yet),
+        // use non-admin sources to populate what we can
+        if (features.login_count === 0) {
+            features = { ...features, ...await collectFallbackFeatures() };
+        }
 
-    // Browser history — fills http_count and unique_urls (always 0 from Event Log)
+        // Browser history — fills http_count and unique_urls (always 0 from Event Log)
+        try {
+            const browser = await collectBrowserHistory();
+            features.http_count  = browser.http_count;
+            features.unique_urls = browser.unique_urls;
+        } catch {}
+
+        console.log(`[FEATURES] login=${features.login_count} after_hrs=${features.after_hours_logins} ` +
+                    `logoff=${features.logoff_count} file_ops=${features.file_ops_count} ` +
+                    `exe=${features.exe_file_count} devices=${features.device_events} ` +
+                    `http=${features.http_count} urls=${features.unique_urls}`);
+
+        _cache = features;
+        _cacheTime = Date.now();
+        return features;
+    })();
+
     try {
-        const browser = await collectBrowserHistory();
-        features.http_count  = browser.http_count;
-        features.unique_urls = browser.unique_urls;
-    } catch {}
-
-    console.log(`[FEATURES] login=${features.login_count} after_hrs=${features.after_hours_logins} ` +
-                `logoff=${features.logoff_count} file_ops=${features.file_ops_count} ` +
-                `exe=${features.exe_file_count} devices=${features.device_events} ` +
-                `http=${features.http_count} urls=${features.unique_urls}`);
-
-    _cache = features;
-    _cacheTime = now;
-    return features;
+        return await _inFlight;
+    } finally {
+        _inFlight = null;
+    }
 }
 
 /**

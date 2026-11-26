@@ -37,11 +37,10 @@ def require_activity_viewer(user: User, subject_user_id: str) -> None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You can only view your own activity.")
 
 
-def agent_identity(db: Session, token: Optional[str]) -> Optional[str]:
-    """Owner of a valid agent token; 401 for an invalid one; None (logged) when no token is sent."""
+def agent_identity(db: Session, token: Optional[str]) -> str:
+    """Owner of a valid agent token; 401 for missing, invalid, or expired token."""
     if not token:
-        logger.warning("[AGENT] Request without an agent token accepted (legacy mode)")
-        return None
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Agent token required")
     from app.api.v1.endpoints.agent import validate_agent_token
     owner = validate_agent_token(token, db)
     if not owner:

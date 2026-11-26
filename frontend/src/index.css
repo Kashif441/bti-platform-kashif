@@ -92,6 +92,15 @@
     @apply outline-none border-accent-blue;
     box-shadow: 0 0 0 3px rgba(15,23,42,0.18), 0 1px 2px rgba(15,23,42,0.04) inset;
   }
+  /* ── Autofill override ──────────────────────── */
+  .input:-webkit-autofill,
+  .input:-webkit-autofill:hover,
+  .input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 1000px #ffffff inset, 0 1px 2px rgba(15,23,42,0.04) inset;
+    -webkit-text-fill-color: #0f172a;
+    caret-color: #0f172a;
+    transition: background-color 5000s ease-in-out 0s;
+  }
   .label {
     @apply block text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1.5;
   }
@@ -183,4 +192,11 @@
   .bti-nav-links {
     display: none !important;
   }
+}
+/* Login page — extreme compact for very short viewports (e.g. 150% DPI laptops) */
+@media (max-height: 500px) {
+  .login-hide-short { display: none !important; }
+  .login-grid-short { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 2px !important; }
+  .login-grid-short button { padding-inline: 6px !important; gap: 4px !important; }
+  .login-grid-short button span { font-size: 10px !important; }
 }

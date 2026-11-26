@@ -18,6 +18,7 @@ Admin setup:
 """
 import logging
 import os
+import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -25,7 +26,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.rabbitmq import publish_event
+from app.core.rabbitmq import publish_event, commit_with_outbox
 from app.models.event import NormalizedEvent
 from app.models.user import User
 from app.api.v1.endpoints.auth import get_current_user
@@ -138,7 +139,10 @@ async def vpn_event(payload: dict, db: Session = Depends(get_db),
     # High risk: external IP + after hours → TIER1
     asset_tier = "TIER1" if (external and after_hrs) else ("TIER2" if external else "TIER3")
 
+    _event_id = str(uuid.uuid4())
     event = NormalizedEvent(
+        source="vpn",
+        event_id=_event_id,
         user_id=user_id,
         event_type="vpn_connection",
         action_type=action,
@@ -153,18 +157,16 @@ async def vpn_event(payload: dict, db: Session = Depends(get_db),
         },
     )
     db.add(event)
-    db.commit()
-    db.refresh(event)
-
-    publish_event({
-        "user_id": user_id,
+    db.flush()
+    commit_with_outbox(db, {
+        "user_id":  user_id,
+        "event_id": _event_id,
         "features": features,
-        "context_indicators": {
-            "is_after_hours_access": after_hrs,
-        },
+        "context_indicators": {"is_after_hours_access": after_hrs},
         "event_type": "vpn_connection",
         "asset_tier": asset_tier,
-    })
+    }, "vpn", user_id, _event_id, event.id)
+    db.refresh(event)
 
     touch_connector(db, "vpn")
     logger.info(f"VPN [{action}] user={user_id} ip={client_ip} external={external} event_id={event.id}")
@@ -302,7 +304,10 @@ async def _ingest_vpn_rows(rows: list, db: Session):
         }
         asset_tier = "TIER1" if (external and after_hrs) else ("TIER2" if external else "TIER3")
 
+        _event_id = str(uuid.uuid4())
         event = NormalizedEvent(
+            source="vpn",
+            event_id=_event_id,
             user_id=user_id,
             event_type="vpn_connection",
             action_type=action,
@@ -310,16 +315,16 @@ async def _ingest_vpn_rows(rows: list, db: Session):
             detail={"client_ip": client_ip, "gateway": gateway, "location": location, "external": external},
         )
         db.add(event)
-        db.commit()
-        db.refresh(event)
-
-        publish_event({
-            "user_id": user_id,
+        db.flush()
+        commit_with_outbox(db, {
+            "user_id":  user_id,
+            "event_id": _event_id,
             "features": features,
             "context_indicators": {"is_after_hours_access": after_hrs},
             "event_type": "vpn_connection",
             "asset_tier": asset_tier,
-        })
+        }, "vpn", user_id, _event_id, event.id)
+        db.refresh(event)
         logger.info(f"VPN webhook [{action}] user={user_id} ip={client_ip} provider={gateway} event_id={event.id}")
         results.append({"event_id": event.id, "user_id": user_id, "action": action, "risk_tier": asset_tier})
     return results

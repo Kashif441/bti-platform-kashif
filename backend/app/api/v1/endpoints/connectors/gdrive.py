@@ -15,13 +15,14 @@ Setup for push notifications:
   - Call drive.files.watch() with address: https://<host>/api/v1/connectors/gdrive/push
 """
 import logging
+import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Header, Request
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.rabbitmq import publish_event
+from app.core.rabbitmq import publish_event, commit_with_outbox
 from app.models.event import NormalizedEvent
 from app.services.connector_utils import touch_connector, require_connector_secret
 
@@ -108,7 +109,10 @@ async def gdrive_activity(payload: dict, db: Session = Depends(get_db),
         "after_hours_file_op":   int(after_hrs),
     }
 
+    _event_id = str(uuid.uuid4())
     event = NormalizedEvent(
+        source="gdrive",
+        event_id=_event_id,
         user_id=user_id,
         event_type="file_access",
         action_type=action,
@@ -123,11 +127,10 @@ async def gdrive_activity(payload: dict, db: Session = Depends(get_db),
         },
     )
     db.add(event)
-    db.commit()
-    db.refresh(event)
-
-    publish_event({
-        "user_id": user_id,
+    db.flush()
+    commit_with_outbox(db, {
+        "user_id":  user_id,
+        "event_id": _event_id,
         "features": features,
         "context_indicators": {
             "is_after_hours_access": after_hrs,
@@ -135,7 +138,8 @@ async def gdrive_activity(payload: dict, db: Session = Depends(get_db),
         },
         "event_type": "file_access",
         "asset_tier": asset_tier,
-    })
+    }, "gdrive", user_id, _event_id, event.id)
+    db.refresh(event)
 
     touch_connector(db, "gdrive")
     logger.info(f"GDrive [{action}] user={user_id} file={file_name} event_id={event.id}")

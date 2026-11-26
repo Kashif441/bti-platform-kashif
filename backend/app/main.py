@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 import logging
 
 from app.core.config import settings
+from app.core.token_utils import validate_startup_config
 from app.api.v1.router import api_router
 from app.services.isolation_forest_service import IsolationForestService
 from app.services.lstm_service import LSTMService
@@ -70,6 +71,12 @@ def _seed_default_users():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # --- Startup gate: fail immediately if DB_HMAC_SECRET is absent or too short ---
+    # This check runs before any other startup step so the app never starts in a
+    # state where token validation would fail at request time.
+    validate_startup_config()
+    logger.info("✅ DB_HMAC_SECRET configured.")
+
     logger.info("Starting BTI Platform...")
 
     # --- 0. Startup: Ensure connector_configs table exists ---
@@ -153,14 +160,23 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
+def _build_cors_origins() -> list:
+    """Return an explicit list of allowed origins — never includes wildcard '*'."""
+    origins = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "http://localhost:3000",
-        "*",
-    ],
+    ]
+    # Add the configured FRONTEND_URL if it differs from the defaults above.
+    frontend_url = getattr(settings, "FRONTEND_URL", "").rstrip("/")
+    if frontend_url and frontend_url not in origins:
+        origins.append(frontend_url)
+    return origins
+
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_build_cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
