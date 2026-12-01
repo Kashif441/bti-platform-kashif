@@ -9,10 +9,10 @@ import { setAuth } from '../utils/auth'
 import { getApiError } from '../utils/format'
 
 const DEMO_USERS = [
-  { email: 'admin@bti.local',    role: 'Admin',    icon: Shield   },
-  { email: 'ithead@bti.local',   role: 'IT Head',  icon: Server   },
-  { email: 'analyst@bti.local',  role: 'Analyst',  icon: Activity },
-  { email: 'employee@bti.local', role: 'Employee', icon: User     },
+  { email: 'admin@bti.local',    password: 'Admin@1234',  role: 'Admin',    icon: Shield   },
+  { email: 'ithead@bti.local',   password: 'Admin@1234',  role: 'IT Head',  icon: Server   },
+  { email: 'analyst@bti.local',  password: 'Demo@1234',   role: 'Analyst',  icon: Activity },
+  { email: 'employee@bti.local', password: 'Demo@1234',   role: 'Employee', icon: User     },
 ]
 
 const CHART_BARS = [14, 22, 18, 30, 24, 40, 32, 48, 28, 44, 56, 46, 68, 52, 84]
@@ -65,11 +65,31 @@ export default function Login() {
     } finally { setLoading(false) }
   }
 
-  const selectDemo = user => {
-    setForm({ username: user.email, password: 'password' })
-    setSelectedRole(user.role)
+  const selectDemo = async user => {
     setError('')
-    passwordRef.current?.focus()
+    setSelectedRole(user.role)
+    setLoading(true)
+    try {
+      const params = new URLSearchParams()
+      params.append('username', user.email)
+      params.append('password', user.password)
+      const { data } = await api.post('/auth/login', params)
+      let fullName = ''
+      try {
+        const me = await api.get('/auth/me', { headers: { Authorization: `Bearer ${data.access_token}` } })
+        fullName = me.data?.full_name || ''
+      } catch { void 0 }
+      setAuth(data.access_token, {
+        email: user.email, role: data.role, user_id: data.user_id,
+        full_name: fullName, totp_enabled: data.totp_enabled,
+        security_questions_set: data.security_questions_set,
+      })
+      if (!data.security_questions_set)         navigate('/setup-security-questions')
+      else if (data.role === 'employee' && !data.totp_enabled) navigate('/setup-totp')
+      else navigate(data.role === 'employee' ? '/storage' : '/dashboard')
+    } catch (err) {
+      setError('Demo login failed. Please use the form above.')
+    } finally { setLoading(false); setSelectedRole('') }
   }
 
   return (
@@ -185,7 +205,7 @@ export default function Login() {
 
             {/* ── Description ── */}
             <p style={{ fontSize: 12, lineHeight: 1.6, color: 'rgba(255,255,255,0.45)', margin: '0 0 16px' }}>
-              Three ML models, one fused behavioral signal. SOC-grade case management — self-hosted.
+              Three ML models, one fused behavioral signal. SOC-grade case management, self-hosted.
             </p>
 
             {/* Spacer — pushes stats+preview to vertical center */}
@@ -477,54 +497,34 @@ export default function Login() {
                   <div style={{ flex: 1, height: '1px', background: '#f1f5f9' }} />
                 </div>
 
-                {/* 4-across role selector */}
-                <div style={{
-                  display: 'grid', gridTemplateColumns: 'repeat(4,1fr)',
-                  border: '1px solid #e2e8f0', borderRadius: 8, overflow: 'hidden',
-                }}>
-                  {DEMO_USERS.map((user, i) => {
-                    const Icon = user.icon
-                    const isSel = selectedRole === user.role
-                    const isHov = hovered === user.role && !isSel
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7 }}>
+                  {DEMO_USERS.map(u => {
+                    const Icon = u.icon
+                    const active = selectedRole === u.role
                     return (
                       <button
-                        key={user.email}
+                        key={u.role}
                         type="button"
-                        onClick={() => selectDemo(user)}
-                        onMouseEnter={() => setHovered(user.role)}
-                        onMouseLeave={() => setHovered(null)}
+                        disabled={loading}
+                        onClick={() => selectDemo(u)}
+                        onMouseEnter={e => { if (!active) e.currentTarget.style.borderColor = '#0ea5e9' }}
+                        onMouseLeave={e => { if (!active) e.currentTarget.style.borderColor = '#e2e8f0' }}
                         style={{
-                          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                          gap: 5, padding: '10px 4px',
-                          cursor: 'pointer', border: 'none',
-                          borderLeft: i > 0 ? '1px solid #e2e8f0' : 'none',
-                          background: isSel ? '#080e1c' : isHov ? '#f8fafc' : '#fff',
-                          transition: 'background .12s',
+                          display: 'flex', alignItems: 'center', gap: 7,
+                          padding: '7px 10px', borderRadius: 7, border: `1px solid ${active ? '#0ea5e9' : '#e2e8f0'}`,
+                          background: active ? '#f0f9ff' : '#fafafa',
+                          cursor: loading ? 'not-allowed' : 'pointer',
+                          transition: 'border-color .15s, background .15s',
+                          textAlign: 'left',
                         }}
                       >
-                        <div style={{
-                          width: 26, height: 26, borderRadius: 6, flexShrink: 0,
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          background: isSel ? 'rgba(14,165,233,0.15)' : '#f1f5f9',
-                          transition: 'background .12s',
-                        }}>
-                          <Icon size={12} style={{ color: isSel ? '#38bdf8' : '#64748b' }} />
-                        </div>
-                        <span style={{
-                          fontSize: 10, fontWeight: 600, lineHeight: 1,
-                          color: isSel ? '#fff' : '#475569',
-                          transition: 'color .12s',
-                        }}>{user.role}</span>
+                        <Icon size={12} style={{ color: active ? '#0ea5e9' : '#94a3b8', flexShrink: 0 }} />
+                        <span style={{ fontSize: 11, fontWeight: 600, color: active ? '#0369a1' : '#475569' }}>{u.role}</span>
                       </button>
                     )
                   })}
                 </div>
 
-                {selectedRole && (
-                  <p style={{ marginTop: 7, fontSize: 11, color: '#0284c7', textAlign: 'center' }}>
-                    {selectedRole} · click Sign In to continue
-                  </p>
-                )}
               </div>
 
             </div>

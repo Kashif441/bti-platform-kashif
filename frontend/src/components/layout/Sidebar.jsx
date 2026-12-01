@@ -144,7 +144,7 @@ export default function Sidebar({ isOpen, onClose }) {
       {/* Footer */}
       <div className="shrink-0 py-2" style={{ borderTop: '1px solid #e2e8f0' }}>
         <button
-          title={`${displayName} (${getRoleLabel(user?.role)}) — click to sign out`}
+          title={`${displayName} (${getRoleLabel(user?.role)}) · click to sign out`}
           onClick={handleLogout}
           className="group flex flex-col items-center gap-1.5 py-1.5 px-2 w-full text-center transition-all rounded-xl hover:bg-red-50"
         >

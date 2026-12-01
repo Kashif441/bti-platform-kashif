@@ -246,7 +246,7 @@ export default function SecurityChallenge() {
               </ul>
             </div>
             <button onClick={submitConsent} disabled={loading} className="btn-primary w-full">
-              {loading ? 'Restoring access...' : 'I Understand — Restore My Access'}
+              {loading ? 'Restoring access...' : 'I Understand, Restore My Access'}
             </button>
           </div>
         )}

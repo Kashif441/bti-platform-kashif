@@ -433,19 +433,12 @@ export default function Landing() {
         <main>
           <section className="lp-hero lp-container" aria-labelledby="hero-heading">
             <div className="lp-hero-copy">
-              <div className="lp-hero-pill">
-                <span className="lp-hero-pill-dot-wrap">
-                  <span className="lp-hero-pill-dot" />
-                  <span className="lp-hero-pill-ring" />
-                </span>
-                Insider Threat Detection · Live
-              </div>
               <h1 id="hero-heading">
                 Catch threats before<br />
                 <span className="lp-hero-underline">they become incidents.</span>
               </h1>
               <p className="lp-hero-description">
-                XGBoost, LSTM &amp; Isolation Forest fused into one composite risk score —
+                XGBoost, LSTM &amp; Isolation Forest fused into one composite risk score,
                 with MITRE ATT&amp;CK mapping and SOC-grade case management.
               </p>
               <div className="lp-hero-actions">
