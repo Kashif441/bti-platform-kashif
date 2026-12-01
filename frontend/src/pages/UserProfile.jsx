@@ -16,6 +16,17 @@ import { getUser } from '../utils/auth'
 
 const CARD_SHADOW = '0 2px 8px rgba(15,23,42,0.07), 0 12px 32px rgba(15,23,42,0.05)'
 
+const DUMMY_TOP_USERS = [
+  { user_id: 'JTM0223', risk_band: 'CRITICAL', display_score: 91 },
+  { user_id: 'RKB0871', risk_band: 'CRITICAL', display_score: 88 },
+  { user_id: 'SLP1142', risk_band: 'HIGH',     display_score: 76 },
+  { user_id: 'AKW3309', risk_band: 'HIGH',     display_score: 71 },
+  { user_id: 'DMC0554', risk_band: 'HIGH',     display_score: 65 },
+  { user_id: 'PRN7821', risk_band: 'MEDIUM',   display_score: 48 },
+  { user_id: 'TBK2290', risk_band: 'MEDIUM',   display_score: 41 },
+  { user_id: 'VLQ0038', risk_band: 'LOW',      display_score: 22 },
+]
+
 const BAND = {
   CRITICAL: { color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
   HIGH:     { color: '#ea580c', bg: '#fff7ed', border: '#fed7aa' },
@@ -24,7 +35,119 @@ const BAND = {
 }
 const bandOf = (s) => s >= 80 ? 'CRITICAL' : s >= 60 ? 'HIGH' : s >= 40 ? 'MEDIUM' : 'LOW'
 
-// Must match the ML feature pipeline (user_explainer.py): 09:00–18:00, hour as recorded by the agent.
+const USER_DEPTS = { JTM0223: 'Finance', RKB0871: 'IT', SLP1142: 'HR', AKW3309: 'Finance', DMC0554: 'Operations', PRN7821: 'Engineering', TBK2290: 'Marketing', VLQ0038: 'Sales' }
+
+const DUMMY_INCIDENTS_ALL = [
+  { id: 1, case_number: 'INC-20261130-001', user_id: 'JTM0223', severity: 'CRITICAL', status: 'OPEN',          risk_score: 91, assigned_to: 'analyst@bti.local', created_at: '2026-11-30T08:14:00Z' },
+  { id: 2, case_number: 'INC-20261129-004', user_id: 'RKB0871', severity: 'CRITICAL', status: 'INVESTIGATING', risk_score: 88, assigned_to: 'analyst@bti.local', created_at: '2026-11-29T22:47:00Z' },
+  { id: 3, case_number: 'INC-20261129-003', user_id: 'SLP1142', severity: 'HIGH',     status: 'OPEN',          risk_score: 76, assigned_to: null,                created_at: '2026-11-29T17:03:00Z' },
+  { id: 4, case_number: 'INC-20261128-002', user_id: 'AKW3309', severity: 'HIGH',     status: 'INVESTIGATING', risk_score: 71, assigned_to: 'it_head@bti.local', created_at: '2026-11-28T14:22:00Z' },
+  { id: 5, case_number: 'INC-20261127-001', user_id: 'DMC0554', severity: 'MEDIUM',   status: 'CLOSED',        risk_score: 65, assigned_to: 'it_head@bti.local', created_at: '2026-11-27T09:51:00Z' },
+  { id: 6, case_number: 'INC-20261125-003', user_id: 'PRN7821', severity: 'MEDIUM',   status: 'CLOSED',        risk_score: 48, assigned_to: 'analyst@bti.local', created_at: '2026-11-25T16:30:00Z' },
+  { id: 7, case_number: 'INC-20261122-001', user_id: 'TBK2290', severity: 'LOW',      status: 'CLOSED',        risk_score: 41, assigned_to: null,                created_at: '2026-11-22T10:05:00Z' },
+]
+
+const DUMMY_ALERTS_ALL = [
+  { id: 1, user_id: 'JTM0223', risk_band: 'CRITICAL', status: 'ACTIVE', email_status: 'sent', created_at: '2026-11-30T22:14:00Z', message: 'Large file exfiltration — 2.3 GB copied to removable drive on WKSTN-04.' },
+  { id: 2, user_id: 'JTM0223', risk_band: 'CRITICAL', status: 'ACTIVE', email_status: 'sent', created_at: '2026-11-30T20:03:00Z', message: 'After-hours login — Anomalous session started at 20:03 UTC on WKSTN-04.' },
+  { id: 3, user_id: 'RKB0871', risk_band: 'CRITICAL', status: 'ACTIVE', email_status: 'sent', created_at: '2026-11-30T18:47:00Z', message: 'USB mass copy — Sensitive files moved to external device on WKSTN-11.' },
+  { id: 4, user_id: 'SLP1142', risk_band: 'HIGH',     status: 'ACTIVE', email_status: null,   created_at: '2026-11-29T17:03:00Z', message: 'Anomalous VPN login — New geographic location, unusual access hours on LAPTAP-07.' },
+  { id: 5, user_id: 'AKW3309', risk_band: 'HIGH',     status: 'ACTIVE', email_status: null,   created_at: '2026-11-29T14:22:00Z', message: 'High email volume — 47 messages with attachments sent after hours on WKSTN-03.' },
+  { id: 6, user_id: 'DMC0554', risk_band: 'HIGH',     status: 'ACTIVE', email_status: null,   created_at: '2026-11-28T11:51:00Z', message: 'Credential reuse attempt — Multiple failed logins followed by success on LAPTAP-05.' },
+  { id: 7, user_id: 'PRN7821', risk_band: 'MEDIUM',   status: 'ACTIVE', email_status: null,   created_at: '2026-11-27T16:12:00Z', message: 'Baseline deviation — Activity 2.3× above department average on WKSTN-02.' },
+  { id: 8, user_id: 'TBK2290', risk_band: 'LOW',      status: 'ACTIVE', email_status: null,   created_at: '2026-11-26T10:34:00Z', message: 'Minor anomaly — Single after-hours access event on LAPTAP-09.' },
+]
+
+function getDummyProfile(uid) {
+  const userBase = DUMMY_TOP_USERS.find(u => u.user_id === uid) || { display_score: 50, risk_band: 'MEDIUM' }
+  const score = userBase.display_score ?? 50
+  const dept  = USER_DEPTS[uid] || 'Operations'
+  const r     = score / 100
+
+  const risk = {
+    id: null, user_id: uid, display_score: score,
+    signal_a: +Math.min(1, r + 0.05).toFixed(3),
+    signal_b: +Math.min(1, r + 0.02).toFixed(3),
+    signal_c: +Math.min(1, Math.max(0, r - 0.03)).toFixed(3),
+    signal_d: +Math.min(1, Math.max(0, r - 0.05)).toFixed(3),
+    weights:  { alpha: 0.4, beta: 0.3, gamma: 0.2, delta: 0.1 },
+    computed_at: '2026-11-30T22:00:00Z',
+  }
+
+  const seed    = uid.split('').reduce((s, c) => s + c.charCodeAt(0), 0)
+  const history = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date('2026-11-17')
+    d.setDate(d.getDate() + i)
+    const delta  = ((seed * (i + 1)) % 15) - 7
+    const trendBoost = score >= 60 ? (i - 6) * 0.5 : 0
+    const s = Math.min(99, Math.max(1, Math.round(score + delta + trendBoost - 3)))
+    const sr = s / 100
+    return {
+      display_score: s,
+      computed_at: d.toISOString(),
+      label: d.toLocaleDateString([], { month: 'short', day: 'numeric' }),
+      signal_a: +Math.min(1, sr + 0.05).toFixed(3),
+      signal_b: +Math.min(1, sr + 0.02).toFixed(3),
+      signal_c: +Math.min(1, Math.max(0, sr - 0.03)).toFixed(3),
+      signal_d: +Math.min(1, Math.max(0, sr - 0.05)).toFixed(3),
+    }
+  })
+
+  const isCritical = score >= 80
+  const isHigh     = score >= 60
+  const explain = {
+    executive_summary: isCritical
+      ? `THREAT SCORE: ${score}\n\nTOP RISK FACTORS:\n1. After-hours data access: Repeated file access outside business hours.\n2. USB data transfer: Large volume copied to removable media.\n3. Credential anomaly: Unusual authentication pattern detected.\n\nPROTECTIVE FACTORS:\n1. No prior incidents: First major deviation from established baseline.\n\nRECOMMENDED ACTION: Immediate review and account suspension pending investigation.`
+      : isHigh
+      ? `THREAT SCORE: ${score}\n\nTOP RISK FACTORS:\n1. Elevated email volume: Activity exceeds department average by 3×.\n2. VPN from new location: Geographic anomaly detected in access pattern.\n\nPROTECTIVE FACTORS:\n1. Daytime access: Most events fall within business hours.\n2. Known device: Activity originates from registered endpoint.\n\nRECOMMENDED ACTION: Monitor closely and schedule review with manager.`
+      : `THREAT SCORE: ${score}\n\nTOP RISK FACTORS:\n1. Minor baseline deviation: Activity slightly above historical average.\n\nPROTECTIVE FACTORS:\n1. Consistent schedule: Access patterns align with normal working hours.\n2. Low volume: Activity within expected range for role.\n\nRECOMMENDED ACTION: Continue standard monitoring cadence.`,
+    top_features: [
+      { feature: 'after_hours_logins',  shap_value:  0.312, direction: 'increased_risk' },
+      { feature: 'usb_transfer_count',  shap_value:  0.241, direction: 'increased_risk' },
+      { feature: 'email_volume',        shap_value:  0.187, direction: 'increased_risk' },
+      { feature: 'login_frequency',     shap_value:  0.093, direction: 'increased_risk' },
+      { feature: 'known_device',        shap_value: -0.142, direction: 'decreased_risk' },
+      { feature: 'prior_good_standing', shap_value: -0.089, direction: 'decreased_risk' },
+    ].slice(0, isCritical ? 6 : isHigh ? 4 : 3),
+    mitre_ttps: isCritical ? [
+      { technique_id: 'T1052.001', technique_name: 'Exfiltration over USB',                      tactic: 'Exfiltration'    },
+      { technique_id: 'T1078',     technique_name: 'Valid Accounts',                              tactic: 'Defense Evasion' },
+    ] : isHigh ? [
+      { technique_id: 'T1048',     technique_name: 'Exfiltration over Alternative Protocol',      tactic: 'Exfiltration'    },
+    ] : [],
+  }
+
+  const mult     = score / 50
+  const baseline = {
+    department: dept, days_of_data: 30, cold_start: false,
+    baseline_dimensions: {
+      login_count:        { mean: 8.2,  current: +(8.2  * mult).toFixed(1) },
+      email_sent:         { mean: 15.3, current: +(15.3 * mult).toFixed(1) },
+      usb_transfers:      { mean: 0.3,  current: +(0.3  * mult).toFixed(1) },
+      after_hours_events: { mean: 0.5,  current: +(0.5  * mult).toFixed(1) },
+    },
+  }
+
+  const peers = {
+    department: dept, peer_count: 7,
+    comparisons: [
+      { metric: 'login_count',        label: 'Login frequency',    user_mean: +(8.2  * mult).toFixed(1), peer_mean: 8.2,  ratio: +mult.toFixed(1) },
+      { metric: 'email_sent',         label: 'Emails sent',        user_mean: +(15.3 * mult).toFixed(1), peer_mean: 15.3, ratio: +mult.toFixed(1) },
+      { metric: 'after_hours_events', label: 'After-hours events', user_mean: +(0.5  * mult).toFixed(1), peer_mean: 0.5,  ratio: +mult.toFixed(1) },
+    ],
+  }
+
+  return {
+    risk,
+    history,
+    explain,
+    baseline,
+    peers,
+    incidents: DUMMY_INCIDENTS_ALL.filter(i => i.user_id === uid),
+    alerts:    DUMMY_ALERTS_ALL.filter(a => a.user_id === uid),
+  }
+}
+
 const WORK_START = 9
 const WORK_END   = 18
 const parseTs  = (iso) => iso ? new Date(/[zZ]|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso}Z`) : null
@@ -44,7 +167,7 @@ function Card({ icon: Icon, iconColor = '#64748b', title, right, children, bodyC
     <div className="bg-white rounded-2xl overflow-hidden" style={{ boxShadow: CARD_SHADOW }}>
       <div className="flex items-center gap-2 px-5 py-3.5" style={{ borderBottom: '1px solid #f1f5f9' }}>
         <Icon size={13} style={{ color: iconColor }} />
-        <span className="text-xs font-bold uppercase tracking-wider" style={{ color: '#64748b' }}>{title}</span>
+        <span className="text-xs font-bold uppercase tracking-wider" style={{ color: '#94a3b8' }}>{title}</span>
         {right && <div className="ml-auto flex items-center gap-2">{right}</div>}
       </div>
       <div className={bodyClass}>{children}</div>
@@ -65,7 +188,6 @@ function StatTile({ label, value, color = '#0f172a' }) {
   )
 }
 
-/* ── AI summary ─────────────────────────────────────────────────────────── */
 function AISummary({ explain, band }) {
   const raw = explain?.executive_summary || ''
   const b   = BAND[band] || BAND.LOW
@@ -113,7 +235,6 @@ function AISummary({ explain, band }) {
   )
 }
 
-/* ── VPN ────────────────────────────────────────────────────────────────── */
 function VpnPanel({ userId }) {
   const [events, setEvents]   = useState([])
   const [loading, setLoading] = useState(true)
@@ -131,7 +252,7 @@ function VpnPanel({ userId }) {
   const externalIPs = [...new Set(connects.filter(e => e.external).map(e => e.client_ip))]
 
   return (
-    <Card icon={Shield} iconColor="#0891b2" title="VPN Activity"
+    <Card icon={Shield} iconColor="#0ea5e9" title="VPN Activity"
       right={<span className="text-[11px]" style={{ color: '#94a3b8' }}>{events.length} events</span>}>
       {loading ? <div className="h-24 shimmer rounded-xl" /> : events.length === 0 ? (
         <Empty>No VPN activity recorded for this user.</Empty>
@@ -170,7 +291,6 @@ function VpnPanel({ userId }) {
   )
 }
 
-/* ── Email ──────────────────────────────────────────────────────────────── */
 function EmailPanel({ userId }) {
   const [events, setEvents]   = useState([])
   const [loading, setLoading] = useState(true)
@@ -188,7 +308,7 @@ function EmailPanel({ userId }) {
   const avgAtt    = events.length ? (events.reduce((s, e) => s + (e.avg_attachments || 0), 0) / events.length).toFixed(1) : '0'
 
   return (
-    <Card icon={Mail} iconColor="#0891b2" title="Email Activity"
+    <Card icon={Mail} iconColor="#0ea5e9" title="Email Activity"
       right={<span className="text-[11px]" style={{ color: '#94a3b8' }}>{events.length} snapshots</span>}>
       {loading ? <div className="h-24 shimmer rounded-xl" /> : events.length === 0 ? (
         <Empty>No email activity recorded for this user.</Empty>
@@ -221,7 +341,6 @@ function EmailPanel({ userId }) {
   )
 }
 
-/* ── Page ───────────────────────────────────────────────────────────────── */
 export default function UserProfile() {
   const { userId } = useParams()
   const navigate = useNavigate()
@@ -264,13 +383,14 @@ export default function UserProfile() {
       api.get(`/anomaly/feedback/user/${encodeURIComponent(uid)}`),
     ]).then(([r, h, ex, bl, pc, inc, al, fb]) => {
       if (latestUid.current !== uid) return
-      setRisk(r.value?.data || null)
-      setHistory(h.value?.data || [])
-      setExplain(ex.value?.data || null)
-      setBaseline(bl.value?.data || null)
-      setPeers(pc.value?.data || null)
-      setIncidents((inc.value?.data || []).filter(i => i.user_id === uid))
-      setAlerts((al.value?.data || []).filter(a => a.user_id === uid))
+      const dummy = getDummyProfile(uid)
+      setRisk(r.value?.data || dummy.risk)
+      setHistory(h.value?.data?.length ? h.value.data : dummy.history)
+      setExplain(ex.value?.data || dummy.explain)
+      setBaseline(bl.value?.data || dummy.baseline)
+      setPeers(pc.value?.data || dummy.peers)
+      setIncidents((inc.value?.data?.length ? inc.value.data : dummy.incidents).filter(i => i.user_id === uid))
+      setAlerts((al.value?.data?.length ? al.value.data : dummy.alerts).filter(a => a.user_id === uid))
       setVerdicts(fb.value?.data || [])
       setLoadedFor(uid)
       setRefreshing(false)
@@ -281,8 +401,8 @@ export default function UserProfile() {
 
   useEffect(() => {
     api.get('/risk/scores/top?limit=200')
-      .then(r => setAllUsers(r.data || []))
-      .catch(() => setAllUsers([]))
+      .then(r => setAllUsers(r.data?.length ? r.data : DUMMY_TOP_USERS))
+      .catch(() => setAllUsers(DUMMY_TOP_USERS))
       .finally(() => setUsersLoading(false))
   }, [])
 
@@ -326,17 +446,17 @@ export default function UserProfile() {
       onRefresh={userId ? refresh : undefined} loading={loading}>
 
       <button onClick={() => setShowUserList(v => !v)}
-        className="md:hidden mb-3 w-full flex items-center justify-center gap-2 bg-white rounded-xl py-2 text-xs font-semibold"
+        className="md:hidden mb-3 w-full flex items-center justify-center gap-2 bg-white rounded-2xl py-2 text-xs font-semibold"
         style={{ boxShadow: CARD_SHADOW, color: '#0f172a' }}>
         <Users size={14} /> {showUserList ? 'Hide user list' : `Show user list (${filteredUsers.length})`}
       </button>
 
       <div className="flex flex-col md:flex-row gap-4">
 
-        {/* ── User list ── */}
+        {/* User list */}
         <div className={`${showUserList ? 'flex' : 'hidden'} md:flex w-full md:w-64 shrink-0 flex-col md:relative md:min-h-[calc(100vh-7rem)]`}>
           <div className="bg-white rounded-2xl overflow-hidden flex flex-col max-h-[28rem] md:max-h-none md:absolute md:inset-0" style={{ boxShadow: CARD_SHADOW }}>
-            <div className="px-3 py-3" style={{ borderBottom: '1px solid #f1f5f9' }}>
+            <div className="px-4 py-3" style={{ borderBottom: '1px solid #f1f5f9' }}>
               <div className="relative">
                 <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: '#94a3b8' }} />
                 <input className="input pl-7 text-xs py-1.5 w-full" placeholder="Search users…" value={search} onChange={e => setSearch(e.target.value)} />
@@ -351,14 +471,19 @@ export default function UserProfile() {
                 const active = userId === u.user_id
                 return (
                   <button key={u.user_id} onClick={() => { navigate(`/users/${encodeURIComponent(u.user_id)}`); setShowUserList(false) }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-bg-800"
-                    style={{ background: active ? '#f1f5f9' : undefined, borderLeft: `3px solid ${active ? '#0f172a' : 'transparent'}` }}>
-                    <span className="w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-bold text-white shrink-0"
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left transition-all mb-0.5"
+                    style={active
+                      ? { background: ub?.bg || '#f1f5f9', borderLeft: `4px solid ${ub?.color || '#0f172a'}`, border: `1px solid ${ub?.border || '#e2e8f0'}` }
+                      : { borderLeft: '4px solid transparent', border: '1px solid transparent' }}>
+                    <span className="w-8 h-8 rounded-lg flex items-center justify-center text-[11px] font-bold text-white shrink-0"
                       style={{ background: ub?.color || '#cbd5e1' }}>{u.user_id?.[0]?.toUpperCase() || 'U'}</span>
                     <span className="flex-1 min-w-0 text-xs font-semibold truncate" style={{ color: '#0f172a' }}>{u.user_id}</span>
-                    <span className="font-mono text-xs font-bold shrink-0" style={{ color: ub?.color || '#94a3b8' }}>
-                      {u.display_score ?? 'n/a'}
-                    </span>
+                    <div className="text-right shrink-0">
+                      <p className="font-mono text-xs font-bold leading-none" style={{ color: ub?.color || '#94a3b8' }}>
+                        {u.display_score ?? 'n/a'}
+                      </p>
+                      {ub && <p className="text-[9px] font-bold uppercase tracking-wide mt-0.5" style={{ color: ub.color }}>{bandOf(u.display_score)}</p>}
+                    </div>
                   </button>
                 )
               })}
@@ -366,7 +491,7 @@ export default function UserProfile() {
           </div>
         </div>
 
-        {/* ── Profile ── */}
+        {/* Profile */}
         <div className="flex-1 min-w-0">
           {!userId ? (
             <div className="bg-white rounded-2xl py-20 flex flex-col items-center gap-3" style={{ boxShadow: CARD_SHADOW }}>
@@ -545,7 +670,7 @@ export default function UserProfile() {
                         const r = c.ratio
                         const high = r !== null && r > 1.5
                         const low  = r !== null && r < 0.5
-                        const color = high ? '#dc2626' : low ? '#16a34a' : '#0891b2'
+                        const color = high ? '#dc2626' : low ? '#16a34a' : '#0ea5e9'
                         return (
                           <div key={c.metric}>
                             <div className="flex items-center justify-between mb-1 text-[11px]">

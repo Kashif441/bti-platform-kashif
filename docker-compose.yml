@@ -52,14 +52,15 @@ services:
     container_name: bti_minio
     restart: unless-stopped
     ports:
-      - "9000:9000"      # S3 API port
-      - "9001:9001"      # Web Console port
+      - "9000:9000"
+      - "9001:9001"
     environment:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadminpassword
     volumes:
       - minio_data:/data
     command: server /data --console-address ":9001"
+
   backend:
     build:
       context: ./backend

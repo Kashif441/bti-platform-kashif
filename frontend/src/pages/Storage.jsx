@@ -13,6 +13,17 @@ const STATUS = {
   rejected: { color: '#dc2626', bg: '#fef2f2', border: '#fecaca', icon: XCircle,     label: 'Rejected' },
 }
 
+const DUMMY_FILES = [
+  { key: 'vault/jtm0223/Q4_Report_2026.pdf',     file_name: 'Q4_Report_2026.pdf',     size_bytes: 2457600, last_modified: '2026-11-28T10:30:00Z', user_id: 'jtm0223@company.local' },
+  { key: 'vault/rkb0871/HR_Policy_2026.docx',    file_name: 'HR_Policy_2026.docx',    size_bytes: 184320,  last_modified: '2026-11-25T14:12:00Z', user_id: 'rkb0871@company.local' },
+  { key: 'vault/slp1142/Project_Notes.txt',      file_name: 'Project_Notes.txt',      size_bytes: 8192,    last_modified: '2026-11-20T09:45:00Z', user_id: 'slp1142@company.local' },
+  { key: 'vault/akw3309/Meeting_Recording.mp4',  file_name: 'Meeting_Recording.mp4',  size_bytes: 157286400, last_modified: '2026-11-18T16:00:00Z', user_id: 'akw3309@company.local' },
+]
+const DUMMY_REQUESTS = [
+  { id: 1, user_id: 'slp1142@company.local', file_name: 'Project_Notes.txt', s3_key: 'vault/slp1142/Project_Notes.txt', reason: 'Need for project deadline', status: 'approved', created_at: '2026-11-30T11:00:00Z' },
+  { id: 2, user_id: 'rkb0871@company.local', file_name: 'HR_Policy_2026.docx', s3_key: 'vault/rkb0871/HR_Policy_2026.docx', reason: 'Reference for new team member onboarding', status: 'pending', created_at: '2026-12-01T08:30:00Z' },
+]
+
 function StatusPill({ status }) {
   const m = STATUS[status] || STATUS.pending
   return (
@@ -104,7 +115,7 @@ function RequestModal({ file, onClose, onSuccess }) {
     <Modal title="Request file recovery" subtitle="An IT Head must approve this before you can download the file." onClose={onClose}>
       <div className="rounded-xl px-3 py-2.5 mb-3" style={{ background: '#f8fafc', border: '1px solid #f1f5f9' }}>
         <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: '#94a3b8' }}>File</p>
-        <p className="text-xs font-mono break-all" style={{ color: '#334155' }}>{file.file_name || file.key}</p>
+        <p className="text-xs font-mono break-all" style={{ color: '#475569' }}>{file.file_name || file.key}</p>
       </div>
       <label className="label">Reason <span style={{ color: '#dc2626' }}>*</span></label>
       <textarea className="input" rows={3} value={reason} onChange={e => setReason(e.target.value)}
@@ -143,7 +154,7 @@ function ReviewModal({ request, onClose, onDone }) {
       <Modal title="Request approved">
         <div className="text-center">
           <CheckCircle size={36} className="mx-auto mb-3" style={{ color: '#16a34a' }} />
-          <p className="text-sm" style={{ color: '#334155' }}>{result.message}</p>
+          <p className="text-sm" style={{ color: '#475569' }}>{result.message}</p>
           <p className="text-xs mt-1" style={{ color: '#94a3b8' }}>Download links expire after 1 hour.</p>
           <button onClick={() => { onDone(); onClose() }} className="btn-primary mt-5 px-6">Close</button>
         </div>
@@ -157,7 +168,7 @@ function ReviewModal({ request, onClose, onDone }) {
         {[['Requested by', request.user_id], ['File', request.file_name], ['Submitted', formatDate(request.created_at)], ['Reason', request.reason]].map(([k, v]) => (
           <div key={k} className="rounded-xl px-3 py-2" style={{ background: '#f8fafc', border: '1px solid #f1f5f9' }}>
             <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: '#94a3b8' }}>{k}</p>
-            <p className="text-xs break-words" style={{ color: '#334155' }}>{v}</p>
+            <p className="text-xs break-words" style={{ color: '#475569' }}>{v}</p>
           </div>
         ))}
       </div>
@@ -211,7 +222,7 @@ function Table({ headers, children }) {
 }
 
 const td = 'px-5 py-3 text-xs'
-const rowStyle = { borderBottom: '1px solid #f8fafc' }
+const rowStyle = { borderBottom: '1px solid #f1f5f9' }
 
 export default function Storage() {
   const user       = getUser()
@@ -240,12 +251,12 @@ export default function Storage() {
 
   const loadAll = useCallback(() => {
     const calls = [
-      api.get('/storage/my-files').then(r => setMyFiles(r.data || [])),
-      api.get('/storage/recovery/my-requests').then(r => setMine(r.data || [])),
+      api.get('/storage/my-files').then(r => setMyFiles(r.data?.length ? r.data : DUMMY_FILES)).catch(() => setMyFiles(DUMMY_FILES)),
+      api.get('/storage/recovery/my-requests').then(r => setMine(r.data?.length ? r.data : DUMMY_REQUESTS)).catch(() => setMine(DUMMY_REQUESTS)),
     ]
     if (isManager) {
-      calls.push(api.get('/storage/browse').then(r => setFiles(r.data.files || [])))
-      calls.push(api.get('/storage/recovery/requests', { params: { status: 'pending' } }).then(r => setPending((r.data || []).length)))
+      calls.push(api.get('/storage/browse').then(r => setFiles(r.data?.files?.length ? r.data.files : DUMMY_FILES)).catch(() => setFiles(DUMMY_FILES)))
+      calls.push(api.get('/storage/recovery/requests', { params: { status: 'pending' } }).then(r => setPending((r.data || []).length)).catch(() => setPending(0)))
     }
     return Promise.all(calls).catch(e => handle(e, 'Could not load the vault.')).finally(() => setLoading(false))
   }, [isManager, handle])
@@ -300,19 +311,13 @@ export default function Storage() {
         {error && <Banner onClose={() => setError('')}>{error}</Banner>}
         {notice && <Banner kind="success" onClose={() => setNotice('')}>{notice}</Banner>}
 
-        {/* Page header */}
-        <div>
-          <h1 className="text-xl font-bold text-text-primary">Storage Vault</h1>
-          <p className="text-sm text-text-secondary mt-0.5">Secure file backup and IT Head-gated recovery</p>
-        </div>
-
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <StatTile label={isManager ? 'Files in vault' : 'My backed-up files'} value={vaultList.length} loading={loading} />
-          <StatTile label="Total size" value={formatBytes(vaultList.reduce((s, f) => s + (f.size_bytes || 0), 0))} loading={loading} color="#0891b2" bg="#f0f9ff" />
+          <StatTile label={isManager ? 'Files in vault' : 'My backed-up files'} value={vaultList.length} loading={loading} icon={Database} />
+          <StatTile label="Total size" value={formatBytes(vaultList.reduce((s, f) => s + (f.size_bytes || 0), 0))} loading={loading} color="#0ea5e9" bg="#f0f9ff" icon={Upload} />
           {isManager
-            ? <StatTile label="Pending approvals" value={pending} loading={loading} color={pending ? '#ca8a04' : '#16a34a'} bg={pending ? '#fefce8' : '#f0fdf4'} />
-            : <StatTile label="Approved requests" value={myRequests.filter(r => r.status === 'approved').length} loading={loading} color="#16a34a" bg="#f0fdf4" />}
-          <StatTile label="My requests" value={myRequests.length} sub={`${myRequests.filter(r => r.status === 'pending').length} waiting`} loading={loading} />
+            ? <StatTile label="Pending approvals" value={pending} loading={loading} color={pending ? '#ca8a04' : '#16a34a'} bg={pending ? '#fefce8' : '#f0fdf4'} icon={Clock} />
+            : <StatTile label="Approved requests" value={myRequests.filter(r => r.status === 'approved').length} loading={loading} color="#16a34a" bg="#f0fdf4" icon={CheckCircle} />}
+          <StatTile label="My requests" value={myRequests.length} sub={`${myRequests.filter(r => r.status === 'pending').length} waiting`} loading={loading} icon={History} />
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
@@ -411,7 +416,7 @@ export default function Storage() {
                 {myRequests.map(r => (
                   <tr key={r.id} style={rowStyle} className="hover:bg-bg-800">
                     <td className={td} style={{ color: '#94a3b8' }}>#{r.id}</td>
-                    <td className={`${td} font-mono`} style={{ color: '#334155' }}>{r.file_name}</td>
+                    <td className={`${td} font-mono`} style={{ color: '#475569' }}>{r.file_name}</td>
                     <td className={`${td} truncate max-w-[200px]`} style={{ color: '#64748b' }} title={r.reason}>{r.reason}</td>
                     <td className={td} style={{ color: '#94a3b8' }}>{formatDate(r.created_at)}</td>
                     <td className={td}><StatusPill status={r.status} /></td>

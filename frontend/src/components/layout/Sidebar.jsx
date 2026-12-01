@@ -37,7 +37,7 @@ function NavItem({ to, icon: Icon, label, badge, alertCount, onClose }) {
       {({ isActive }) => (
         <>
           <div
-            className="relative w-11 h-11 rounded-full flex items-center justify-center transition-all duration-200"
+            className="relative w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200"
             style={
               isActive
                 ? {
@@ -114,7 +114,7 @@ export default function Sidebar({ isOpen, onClose }) {
     >
       {/* Brand */}
       <div
-        className="flex items-center justify-center py-4 shrink-0"
+        className="flex items-center justify-center py-2.5 shrink-0"
         style={{ borderBottom: '1px solid #e2e8f0' }}
       >
         <div
@@ -142,31 +142,26 @@ export default function Sidebar({ isOpen, onClose }) {
       </nav>
 
       {/* Footer */}
-      <div className="shrink-0 pb-3" style={{ borderTop: '1px solid #e2e8f0' }}>
-        {/* Live dot */}
-        <div className="flex flex-col items-center pt-2 pb-1">
-          <div className="flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse-dot" />
-            <span className="text-[8px] text-green-500 font-semibold">LIVE</span>
-          </div>
-        </div>
-
-        {/* User avatar + logout */}
+      <div className="shrink-0 py-2" style={{ borderTop: '1px solid #e2e8f0' }}>
         <button
           title={`${displayName} (${getRoleLabel(user?.role)}) — click to sign out`}
           onClick={handleLogout}
-          className="group flex flex-col items-center gap-1 w-full py-1.5 px-2 transition-all rounded-xl hover:bg-red-50 mx-0"
+          className="group flex flex-col items-center gap-1.5 py-1.5 px-2 w-full text-center transition-all rounded-xl hover:bg-red-50"
         >
           <div
-            className="w-9 h-9 rounded-full flex items-center justify-center text-[11px] font-bold text-white transition-all"
+            className="relative w-10 h-10 rounded-full flex items-center justify-center text-[11px] font-bold text-white transition-all"
             style={{
               background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
               boxShadow: '0 2px 8px rgba(15,23,42,0.20)',
             }}
           >
             {initials}
+            {/* LIVE dot */}
+            <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-green-400 animate-pulse-dot border-2 border-[#f1f5f9]" />
           </div>
-          <LogOut size={12} className="text-slate-300 group-hover:text-red-400 transition-colors" />
+          <span className="text-[10px] font-semibold leading-none tracking-wide group-hover:text-red-400 transition-colors flex items-center gap-1" style={{ color: '#475569' }}>
+            <LogOut size={10} />Sign out
+          </span>
         </button>
       </div>
     </aside>

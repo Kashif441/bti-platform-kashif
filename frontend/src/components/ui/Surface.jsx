@@ -1,13 +1,13 @@
 import { AlertTriangle, CheckCircle2, X } from 'lucide-react'
 import { CARD_SHADOW } from '../../utils/ui'
 
-export function Card({ icon: Icon, iconColor = '#64748b', title, right, children, bodyClass = 'px-5 py-4', className = '' }) {
+export function Card({ icon: Icon, iconColor = '#94a3b8', title, right, children, bodyClass = 'px-5 py-4', className = '' }) {
   return (
     <div className={`bg-white rounded-2xl overflow-hidden ${className}`} style={{ boxShadow: CARD_SHADOW }}>
       {title && (
         <div className="flex items-center gap-2 px-5 py-3.5 flex-wrap" style={{ borderBottom: '1px solid #f1f5f9' }}>
           {Icon && <Icon size={13} style={{ color: iconColor }} />}
-          <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#475569' }}>{title}</span>
+          <span className="text-xs font-bold uppercase tracking-wider" style={{ color: '#94a3b8' }}>{title}</span>
           {right && <div className="ml-auto flex items-center gap-2 flex-wrap">{right}</div>}
         </div>
       )}
@@ -16,15 +16,18 @@ export function Card({ icon: Icon, iconColor = '#64748b', title, right, children
   )
 }
 
-export function StatTile({ label, value, sub, color = '#0f172a', bg = '#f1f5f9', loading }) {
+export function StatTile({ label, value, sub, color = '#0f172a', bg = '#f1f5f9', loading, icon: Icon }) {
   return (
     <div className="bg-white rounded-2xl px-4 py-3.5 flex items-center gap-3" style={{ boxShadow: CARD_SHADOW }}>
-      <div className="min-w-10 h-10 px-2 rounded-xl flex items-center justify-center shrink-0" style={{ background: bg }}>
-        <span className="text-base font-bold" style={{ color }}>{loading ? '…' : value}</span>
+      <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: bg }}>
+        {Icon
+          ? <Icon size={16} style={{ color }} />
+          : <span className="text-base font-bold" style={{ color }}>{loading ? '…' : value}</span>}
       </div>
       <div className="min-w-0">
-        <p className="text-xs font-semibold" style={{ color: '#334155' }}>{label}</p>
-        {sub && <p className="text-[11px] truncate" style={{ color: '#94a3b8' }}>{sub}</p>}
+        <p className="text-base font-bold leading-none" style={{ color }}>{loading ? '…' : value}</p>
+        <p className="text-[11px] mt-0.5" style={{ color: '#64748b' }}>{label}</p>
+        {sub && <p className="text-[10px] truncate" style={{ color: '#94a3b8' }}>{sub}</p>}
       </div>
     </div>
   )
@@ -38,7 +41,7 @@ export function Empty({ icon: Icon, title, children }) {
           <Icon size={20} style={{ color: '#94a3b8' }} />
         </div>
       )}
-      {title && <p className="text-sm font-semibold" style={{ color: '#334155' }}>{title}</p>}
+      {title && <p className="text-sm font-semibold" style={{ color: '#0f172a' }}>{title}</p>}
       {children && <p className="text-xs mt-1 max-w-md mx-auto" style={{ color: '#94a3b8' }}>{children}</p>}
     </div>
   )

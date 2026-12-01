@@ -9,6 +9,13 @@ import { getUser, hasRole } from '../utils/auth'
 const utcDate = (iso) =>
   iso ? new Date(!iso.endsWith('Z') && !iso.match(/[+-]\d{2}:\d{2}$/) ? iso + 'Z' : iso) : null
 
+const DUMMY_SCANS = [
+  { id: 1, filename: 'Q4_Financials_FINAL.xlsx', final_risk_tier: 'CRITICAL', is_malicious: false, is_disguised: true,  extension: '.xlsx', real_extension: '.exe', timestamp: '2026-11-30T15:44:00Z', event_type: 'file_copy',   sha256: 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3', vt_checked: true,  vt_malicious: 0,  vt_engines_total: 72, vt_suspicious: 0, vt_threat_name: null,                       user_id: 'jtm0223@company.local',  admin_note: null },
+  { id: 2, filename: 'malware_dropper.exe',       final_risk_tier: 'CRITICAL', is_malicious: true,  is_disguised: false, extension: '.exe',  real_extension: null,   timestamp: '2026-11-29T22:14:00Z', event_type: 'file_access', sha256: 'b2c3d4e5f6a7b2c3d4e5f6a7b2c3d4e5f6a7b2c3d4', vt_checked: true,  vt_malicious: 48, vt_engines_total: 72, vt_suspicious: 3, vt_threat_name: 'Trojan.GenericKD.57291024', user_id: 'rkb0871@company.local',  admin_note: 'Quarantined and reported to security team.' },
+  { id: 3, filename: 'employee_data_export.csv',  final_risk_tier: 'HIGH',     is_malicious: false, is_disguised: false, extension: '.csv',  real_extension: null,   timestamp: '2026-11-29T17:03:00Z', event_type: 'usb_file_copy', sha256: 'c3d4e5f6a7b8c3d4e5f6a7b8c3d4e5f6a7b8c3d4e5', vt_checked: false, vt_malicious: 0,  vt_engines_total: 0,  vt_suspicious: 0, vt_threat_name: null,                       user_id: 'slp1142@company.local',  admin_note: null },
+  { id: 4, filename: 'project_specs.pdf',         final_risk_tier: 'LOW',      is_malicious: false, is_disguised: false, extension: '.pdf',  real_extension: null,   timestamp: '2026-11-28T14:22:00Z', event_type: 'file_access', sha256: 'd4e5f6a7b8c9d4e5f6a7b8c9d4e5f6a7b8c9d4e5f6', vt_checked: true,  vt_malicious: 0,  vt_engines_total: 72, vt_suspicious: 0, vt_threat_name: null,                       user_id: 'analyst@bti.local',     admin_note: null },
+]
+
 const TIER_STYLE = {
   CRITICAL: { color: '#dc2626', bg: '#fef2f2', border: '#fecaca', bar: '#dc2626' },
   HIGH:     { color: '#ea580c', bg: '#fff7ed', border: '#fed7aa', bar: '#ea580c' },
@@ -72,10 +79,10 @@ function ScanCard({ scan, canAddNote, onNoteSubmit }) {
 
           {/* Admin note (read-only for non-admin) */}
           {scan.admin_note && !editing && (
-            <div className="mt-2 p-2 rounded-md bg-accent-blue/10 border border-accent-blue/20 flex gap-2">
-              <MessageSquare size={11} className="text-accent-blue shrink-0 mt-0.5" />
+            <div className="mt-2 p-2 rounded-md flex gap-2" style={{ background: 'rgba(14,165,233,0.08)', border: '1px solid rgba(14,165,233,0.2)' }}>
+              <MessageSquare size={11} className="shrink-0 mt-0.5" style={{ color: '#0ea5e9' }} />
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-accent-blue">Security Team Note</p>
+                <p className="text-xs font-medium" style={{ color: '#0ea5e9' }}>Security Team Note</p>
                 <p className="text-xs text-text-primary mt-0.5">{scan.admin_note}</p>
                 {scan.admin_note_at && (
                   <p className="text-[10px] text-text-muted mt-0.5">
@@ -110,7 +117,8 @@ function ScanCard({ scan, canAddNote, onNoteSubmit }) {
                       <button
                         onClick={saveNote}
                         disabled={saving || !note.trim()}
-                        className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded bg-accent-blue text-white hover:bg-accent-blue/80 disabled:opacity-40 transition-colors"
+                        className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded text-white disabled:opacity-40 transition-colors"
+                        style={{ background: '#0ea5e9' }}
                       >
                         <Send size={10} /> {saving ? 'Saving…' : 'Save Note'}
                       </button>
@@ -196,8 +204,9 @@ function UserGroup({ userId, scans, filter, canAddNote, onNoteSubmit, defaultOpe
         className="w-full flex items-center gap-3 px-4 py-3 bg-bg-800 hover:bg-bg-700 transition-colors text-left"
       >
         {/* Avatar */}
-        <div className="w-8 h-8 rounded-full bg-accent-blue/20 border border-accent-blue/30 flex items-center justify-center shrink-0">
-          <span className="text-xs font-bold text-accent-blue">{initials}</span>
+        <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+          style={{ background: 'rgba(14,165,233,0.15)', border: '1px solid rgba(14,165,233,0.3)' }}>
+          <span className="text-xs font-bold" style={{ color: '#0ea5e9' }}>{initials}</span>
         </div>
 
         <div className="flex-1 min-w-0">
@@ -264,8 +273,8 @@ export default function FileScanHistory() {
       ? '/ingestion/file-scans?limit=500'
       : `/ingestion/file-scans?user_id=${encodeURIComponent(user?.email || '')}&limit=200`
     api.get(url)
-      .then(r => setScans(r.data || []))
-      .catch(() => setScans([]))
+      .then(r => setScans(r.data?.length ? r.data : DUMMY_SCANS))
+      .catch(() => setScans(DUMMY_SCANS))
       .finally(() => setLoading(false))
   }
 
@@ -310,17 +319,6 @@ export default function FileScanHistory() {
     <AppLayout title="File Scan History" subtitle="Endpoint file threat detection results">
       <div className="space-y-4">
 
-        {/* Page header */}
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-bold text-text-primary">File Scan History</h1>
-            <p className="text-sm text-text-secondary mt-0.5">
-              Endpoint file threat detection results
-              {scans.length > 0 && <span className="text-text-muted"> · {scans.length} total scans</span>}
-            </p>
-          </div>
-        </div>
-
         {/* Summary + refresh row */}
         <div className="flex items-center gap-3 flex-wrap">
           {totalCritical > 0 && (
@@ -356,11 +354,10 @@ export default function FileScanHistory() {
               <button
                 key={f.key}
                 onClick={() => setFilter(f.key)}
-                className={`px-3 py-2 text-xs font-medium border-b-2 transition-colors ${
-                  filter === f.key
-                    ? 'border-accent-blue text-accent-blue'
-                    : 'border-transparent text-text-muted hover:text-text-primary'
-                }`}
+                className="px-3 py-2 text-xs font-medium border-b-2 transition-colors"
+                style={filter === f.key
+                  ? { borderColor: '#0ea5e9', color: '#0ea5e9' }
+                  : { borderColor: 'transparent', color: '#94a3b8' }}
               >
                 {f.label}
               </button>

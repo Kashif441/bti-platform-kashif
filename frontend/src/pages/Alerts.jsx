@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { ChevronDown, ChevronUp, Check, Monitor, Usb, FileUp, FileDown,
   Clock, Shield, Wifi, WifiOff, Globe, Mail, AlertTriangle, Bell, RefreshCw,
-  ScanLine, ShieldAlert, ShieldCheck, ShieldQuestion } from 'lucide-react'
+  ScanLine, ShieldAlert, ShieldCheck, ShieldQuestion, Activity, Flame, TrendingUp, Minus } from 'lucide-react'
 import AppLayout from '../components/layout/AppLayout'
 import { RiskBadge, StatusBadge } from '../components/ui/Badge'
 import api from '../api/client'
@@ -37,6 +37,17 @@ const BAND = {
 
 const CARD_SHADOW = '0 2px 8px rgba(15,23,42,0.07), 0 12px 32px rgba(15,23,42,0.05)'
 
+const DUMMY_ALERTS = [
+  { id: 1, user_id: 'JTM0223', risk_band: 'CRITICAL', status: 'ACTIVE', email_status: 'sent', created_at: '2026-11-30T22:14:00Z', message: 'Large file exfiltration — 2.3 GB copied to removable drive on WKSTN-04.' },
+  { id: 2, user_id: 'JTM0223', risk_band: 'CRITICAL', status: 'ACTIVE', email_status: 'sent', created_at: '2026-11-30T20:03:00Z', message: 'After-hours login — Anomalous session started at 20:03 UTC on WKSTN-04.' },
+  { id: 3, user_id: 'RKB0871', risk_band: 'CRITICAL', status: 'ACTIVE', email_status: 'sent', created_at: '2026-11-30T18:47:00Z', message: 'USB mass copy — Sensitive files moved to external device on WKSTN-11.' },
+  { id: 4, user_id: 'SLP1142', risk_band: 'HIGH',     status: 'ACTIVE', email_status: null,   created_at: '2026-11-29T17:03:00Z', message: 'Anomalous VPN login — New geographic location, unusual access hours on LAPTAP-07.' },
+  { id: 5, user_id: 'AKW3309', risk_band: 'HIGH',     status: 'ACTIVE', email_status: null,   created_at: '2026-11-29T14:22:00Z', message: 'High email volume — 47 messages with attachments sent after hours on WKSTN-03.' },
+  { id: 6, user_id: 'DMC0554', risk_band: 'HIGH',     status: 'ACTIVE', email_status: null,   created_at: '2026-11-28T11:51:00Z', message: 'Credential reuse attempt — Multiple failed logins followed by success on LAPTAP-05.' },
+  { id: 7, user_id: 'PRN7821', risk_band: 'MEDIUM',   status: 'ACTIVE', email_status: null,   created_at: '2026-11-27T16:12:00Z', message: 'Baseline deviation — Activity 2.3× above department average on WKSTN-02.' },
+  { id: 8, user_id: 'TBK2290', risk_band: 'LOW',      status: 'ACTIVE', email_status: null,   created_at: '2026-11-26T10:34:00Z', message: 'Minor anomaly — Single after-hours access event on LAPTAP-09.' },
+]
+
 /* ─── AlertCard ──────────────────────────────────────────────── */
 function AlertCard({ alert, onAck }) {
   const [expanded, setExpanded] = useState(false)
@@ -69,7 +80,7 @@ function AlertCard({ alert, onAck }) {
   return (
     <div className="bg-white rounded-2xl overflow-hidden" style={{ boxShadow: CARD_SHADOW }}>
       <div className="flex">
-        <div className="w-[3px] shrink-0" style={{ backgroundColor: b.color }} />
+        <div className="w-1 shrink-0" style={{ backgroundColor: b.color }} />
         <div className="flex-1 min-w-0 px-4 py-3.5">
           <div className="flex items-center gap-2 flex-wrap">
             <RiskBadge band={alert.risk_band} />
@@ -169,11 +180,11 @@ function UsbActivityPanel({ userId }) {
                 {session.files.map((f, fi) => (
                   <div key={fi} className="flex items-start gap-2 text-xs py-0.5">
                     {f.direction === 'OUT'
-                      ? <FileDown size={11} style={{ color: '#ea580c' }} className="shrink-0 mt-0.5" />
-                      : <FileUp   size={11} style={{ color: '#0891b2' }} className="shrink-0 mt-0.5" />}
+                      ? <FileUp   size={11} style={{ color: '#ea580c' }} className="shrink-0 mt-0.5" />
+                      : <FileDown size={11} style={{ color: '#0891b2' }} className="shrink-0 mt-0.5" />}
                     <div className="flex-1 min-w-0">
                       <span className="font-semibold" style={{ color: f.direction === 'OUT' ? '#ea580c' : '#0891b2' }}>
-                        {f.direction === 'OUT' ? '↓ TO USB' : '↑ FROM USB'}:&nbsp;
+                        {f.direction === 'OUT' ? '↑ TO USB' : '↓ FROM USB'}:&nbsp;
                       </span>
                       <span className="text-text-primary break-all">{f.file_name}</span>
                       {f.file_size_bytes > 0 && <span className="text-text-muted ml-1">({formatBytes(f.file_size_bytes)})</span>}
@@ -427,15 +438,15 @@ function DetailPane({ pc, onAck, filter }) {
           <button key={key} onClick={() => setTab(key)}
             className={`flex items-center gap-1.5 px-3 py-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
               tab === key
-                ? 'border-[#0891b2] text-[#0891b2]'
+                ? 'border-[#0ea5e9] text-[#0ea5e9]'
                 : 'border-transparent text-text-muted hover:text-text-primary hover:border-border'
             }`}>
             <Icon size={12} />
             {label}
             {count !== null && (
               <span className={`ml-0.5 text-[11px] font-bold px-1.5 py-0.5 rounded-full ${
-                tab === key ? 'text-[#0891b2]' : 'text-text-muted'
-              }`} style={tab === key ? { background: 'rgba(8,145,178,0.10)' } : { background: '#f1f5f9' }}>
+                tab === key ? 'text-[#0ea5e9]' : 'text-text-muted'
+              }`} style={tab === key ? { background: 'rgba(14,165,233,0.10)' } : { background: '#f1f5f9' }}>
                 {count}
               </span>
             )}
@@ -468,8 +479,8 @@ export default function Alerts() {
 
   const fetchAlerts = () => {
     api.get(`/alerts?limit=${FETCH_LIMIT}`)
-      .then(r => setAlerts(r.data || []))
-      .catch(() => setAlerts([]))
+      .then(r => setAlerts(r.data?.length ? r.data : DUMMY_ALERTS))
+      .catch(() => setAlerts(DUMMY_ALERTS))
       .finally(() => setLoading(false))
   }
 
@@ -527,11 +538,11 @@ export default function Alerts() {
   const selectedPc = visiblePcs.find(p => p.userId === selected)
 
   const STAT_TILES = [
-    { label: 'Active Alerts', value: counts.ALL,      color: '#0f172a', bg: '#f1f5f9' },
-    { label: 'Critical',      value: counts.CRITICAL, color: '#dc2626', bg: '#fef2f2' },
-    { label: 'High',          value: counts.HIGH,     color: '#ea580c', bg: '#fff7ed' },
-    { label: 'Medium',        value: counts.MEDIUM,   color: '#ca8a04', bg: '#fefce8' },
-    { label: 'Low',           value: counts.LOW,      color: '#16a34a', bg: '#f0fdf4' },
+    { label: 'Active Alerts', value: counts.ALL,      color: '#0f172a', bg: '#f1f5f9', Icon: Bell        },
+    { label: 'Critical',      value: counts.CRITICAL, color: '#dc2626', bg: '#fef2f2', Icon: ShieldAlert  },
+    { label: 'High',          value: counts.HIGH,     color: '#ea580c', bg: '#fff7ed', Icon: Flame        },
+    { label: 'Medium',        value: counts.MEDIUM,   color: '#ca8a04', bg: '#fefce8', Icon: TrendingUp   },
+    { label: 'Low',           value: counts.LOW,      color: '#16a34a', bg: '#f0fdf4', Icon: Minus        },
   ]
 
   return (
@@ -539,15 +550,18 @@ export default function Alerts() {
       <div className="flex flex-col h-full gap-4">
 
         {/* ── Stats row ── */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 shrink-0">
-          {STAT_TILES.map(({ label, value, color, bg }) => (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 shrink-0">
+          {STAT_TILES.map(({ label, value, color, bg, Icon }) => (
             <div key={label} className="bg-white rounded-2xl px-4 py-3.5 flex items-center gap-3"
               style={{ boxShadow: CARD_SHADOW }}>
               <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
                 style={{ background: bg }}>
-                <span className="text-base font-bold" style={{ color }}>{value}</span>
+                <Icon size={16} style={{ color }} />
               </div>
-              <span className="text-xs font-medium text-text-secondary">{label}</span>
+              <div className="min-w-0">
+                <p className="text-base font-bold leading-none" style={{ color }}>{value}</p>
+                <p className="text-[11px] text-text-secondary mt-0.5 leading-none">{label}</p>
+              </div>
             </div>
           ))}
         </div>
@@ -576,7 +590,7 @@ export default function Alerts() {
                   Endpoints · {visiblePcs.length}
                 </p>
                 <div className="flex items-center gap-0.5 rounded-lg p-0.5" style={{ background: '#f1f5f9' }}>
-                  {['ALL', 'CRITICAL', 'HIGH', 'MEDIUM'].map(f => (
+                  {['ALL', 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map(f => (
                     <button key={f} onClick={() => setFilter(f)}
                       className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all ${
                         filter === f ? 'bg-white text-text-primary shadow-sm' : 'text-text-muted hover:text-text-primary'

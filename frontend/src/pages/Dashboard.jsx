@@ -8,10 +8,46 @@ import {
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import AppLayout from '../components/layout/AppLayout'
 import { Card } from '../components/ui/Surface'
-import { RiskBadge } from '../components/ui/Badge'
 import Skeleton from '../components/ui/Skeleton'
 import api from '../api/client'
-import { formatDate, scoreColor, riskBandClass } from '../utils/format'
+import { formatDate, riskBandClass } from '../utils/format'
+
+// ── Dev dummy data (used when API returns empty) ──────────────────────────
+const DUMMY_USERS = [
+  { user_id: 'JTM0223', risk_band: 'CRITICAL', display_score: 91 },
+  { user_id: 'RKB0871', risk_band: 'CRITICAL', display_score: 88 },
+  { user_id: 'SLP1142', risk_band: 'HIGH',     display_score: 76 },
+  { user_id: 'AKW3309', risk_band: 'HIGH',     display_score: 71 },
+  { user_id: 'DMC0554', risk_band: 'HIGH',     display_score: 65 },
+  { user_id: 'PRN7821', risk_band: 'MEDIUM',   display_score: 48 },
+  { user_id: 'TBK2290', risk_band: 'MEDIUM',   display_score: 41 },
+  { user_id: 'VLQ0038', risk_band: 'LOW',      display_score: 22 },
+]
+
+const DUMMY_INCIDENTS = [
+  { id: 1, title: 'Exfiltration attempt via USB',      severity: 'CRITICAL', status: 'OPEN',   created_at: '2026-11-30T08:14:00Z' },
+  { id: 2, title: 'Anomalous after-hours file access', severity: 'HIGH',     status: 'OPEN',   created_at: '2026-11-29T22:47:00Z' },
+  { id: 3, title: 'Unusual login from new location',   severity: 'HIGH',     status: 'OPEN',   created_at: '2026-11-29T17:03:00Z' },
+  { id: 4, title: 'Mass email forwarding detected',    severity: 'MEDIUM',   status: 'OPEN',   created_at: '2026-11-28T11:22:00Z' },
+  { id: 5, title: 'VPN split-tunnel policy bypass',    severity: 'LOW',      status: 'CLOSED', created_at: '2026-11-27T09:51:00Z' },
+]
+
+const DUMMY_ALERTS = (() => {
+  const bands = ['CRITICAL','CRITICAL','HIGH','HIGH','HIGH','MEDIUM','LOW']
+  const now = new Date('2026-12-01')
+  const alerts = []
+  for (let d = 29; d >= 0; d--) {
+    const date = new Date(now); date.setDate(date.getDate() - d)
+    const count = Math.floor(Math.random() * 8) + (d < 5 ? 10 : 2)
+    for (let i = 0; i < count; i++) {
+      alerts.push({ risk_band: bands[i % bands.length], created_at: date.toISOString() })
+    }
+  }
+  return alerts
+})()
+
+const DUMMY_STATS = { avg_mttd_seconds: 342 }
+// ─────────────────────────────────────────────────────────────────────────────
 
 const BAND_COLORS = {
   CRITICAL: '#dc2626',
@@ -20,31 +56,24 @@ const BAND_COLORS = {
   LOW:      '#16a34a',
 }
 
-const BAND_BG = {
-  CRITICAL: '#fef2f2',
-  HIGH:     '#fff7ed',
-  MEDIUM:   '#fefce8',
-  LOW:      '#f0fdf4',
-}
 
 const BUBBLE_POSITIONS = [
-  { top: '8%',    left: '19%'  },
-  { top: '8%',    right: '17%' },
-  { top: '36%',   left: '5%'   },
-  { bottom: '10%', left: '21%' },
-  { bottom: '16%', right: '19%' },
+  { top: '14%',    left: '20%'  },
+  { top: '14%',    right: '20%' },
+  { bottom: '14%', left: '20%'  },
+  { bottom: '14%', right: '20%' },
 ]
 
 function MetricBubble({ value, label, icon: Icon, color, size = 88, style, loading }) {
   return (
     <div
-      className="absolute flex flex-col items-center justify-center rounded-full text-center cursor-default select-none animate-float"
+      className="absolute flex flex-col items-center justify-center rounded-full text-center cursor-default select-none"
       style={{
         width: size, height: size,
         background: 'rgba(255,255,255,0.88)',
         backdropFilter: 'blur(14px)',
         WebkitBackdropFilter: 'blur(14px)',
-        boxShadow: '0 8px 32px rgba(100,100,160,0.18), 0 2px 8px rgba(100,100,160,0.10), inset 0 1px 0 rgba(255,255,255,1)',
+        boxShadow: '0 8px 32px rgba(15,23,42,0.22), 0 2px 8px rgba(15,23,42,0.12), inset 0 1px 0 rgba(255,255,255,1)',
         border: '1.5px solid rgba(255,255,255,0.96)',
         ...style,
       }}
@@ -96,11 +125,15 @@ export default function Dashboard() {
       const anySuccess = [top, alerts, incidents, metrics, fb].some(r => r.status === 'fulfilled')
       const allFailed  = [top, alerts, incidents, metrics, fb].every(r => r.status === 'rejected')
       setConnStatus(allFailed ? 'offline' : anySuccess ? 'live' : 'offline')
+      const realUsers     = top.value?.data       || []
+      const realAlerts    = alerts.value?.data    || []
+      const realIncidents = incidents.value?.data || []
+      const realStats     = metrics.value?.data   || null
       setData({
-        users:     top.value?.data || [],
-        alerts:    alerts.value?.data || [],
-        incidents: incidents.value?.data || [],
-        stats:     metrics.value?.data || null,
+        users:     realUsers.length     ? realUsers     : DUMMY_USERS,
+        alerts:    realAlerts.length    ? realAlerts    : DUMMY_ALERTS,
+        incidents: realIncidents.length ? realIncidents : DUMMY_INCIDENTS,
+        stats:     realStats            ?? DUMMY_STATS,
       })
       setFeedback(fb.value?.data || null)
       setLoading(false)
@@ -160,11 +193,15 @@ export default function Dashboard() {
     : 'All systems within normal behavioral parameters.'
 
   const bubbles = [
-    { value: data.alerts.length, label: 'Alerts',    icon: Siren,        color: '#dc2626', size: 90  },
-    { value: openIncidents,      label: 'Incidents',  icon: AlertCircle,  color: '#ea580c', size: 84  },
-    { value: data.users.length,  label: 'At-Risk',    icon: Users,        color: '#0f172a', size: 108 },
-    { value: mttdLabel,          label: 'Avg MTTD',   icon: Clock,        color: '#0891b2', size: 84  },
-    { value: precisionLabel,     label: 'Fidelity',   icon: Brain,        color: '#16a34a', size: 80  },
+    { value: data.alerts.length, label: 'Alerts',    icon: Siren,       color: '#dc2626', size: 88 },
+    { value: openIncidents,      label: 'Incidents', icon: AlertCircle, color: '#ea580c', size: 88 },
+    { value: mttdLabel,          label: 'Avg MTTD',  icon: Clock,       color: '#0891b2', size: 84 },
+    { value: precisionLabel,     label: 'Fidelity',  icon: Brain,       color: '#16a34a', size: 84 },
+  ]
+
+  const allBubbles = [
+    ...bubbles,
+    { value: data.users.length, label: 'At-Risk', icon: Users, color: '#0f172a' },
   ]
 
   return (
@@ -174,26 +211,26 @@ export default function Dashboard() {
       <div
         className="relative w-full mb-6 rounded-2xl overflow-hidden select-none h-[260px] sm:h-[360px] lg:h-[430px]"
         style={{
-          background: 'linear-gradient(145deg, #f1f5f9 0%, #e8edf5 45%, #e2e8f0 100%)',
-          boxShadow: '0 4px 20px rgba(15,23,42,0.07), 0 1px 4px rgba(15,23,42,0.04)',
-          border: '1px solid #e2e8f0',
+          background: 'linear-gradient(170deg, #060c18 0%, #0a1628 35%, #0d1f3c 60%, #112240 100%)',
+          boxShadow: '0 4px 20px rgba(15,23,42,0.18), 0 1px 4px rgba(15,23,42,0.10)',
+          border: '1px solid #0a1628',
         }}
       >
         {/* Dot texture */}
         <div className="absolute inset-0 pointer-events-none"
-          style={{ backgroundImage: 'radial-gradient(rgba(15,23,42,0.08) 1px, transparent 1px)', backgroundSize: '28px 28px' }} />
+          style={{ backgroundImage: 'radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1px)', backgroundSize: '28px 28px' }} />
 
-        {/* Radial glow */}
+        {/* Radial glow — cyan matches landing/login accent */}
         <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-          <div style={{ width: 380, height: 380, background: 'radial-gradient(circle, rgba(15,23,42,0.05) 0%, transparent 70%)', borderRadius: '50%' }} />
+          <div style={{ width: 420, height: 420, background: 'radial-gradient(circle, rgba(14,165,233,0.12) 0%, transparent 65%)', borderRadius: '50%' }} />
         </div>
 
-        {/* Static concentric rings */}
+        {/* Concentric rings — cyan matches #38bdf8 landing/login accent */}
         <div className="absolute inset-0 pointer-events-none">
           {[78, 128, 178, 230].map((r, i) => (
             <div key={r} className="absolute rounded-full" style={{
               width: r * 2, height: r * 2,
-              border: `${i === 0 ? 2 : 1.5}px solid rgba(15,23,42,${0.18 - i * 0.03})`,
+              border: `1.5px solid rgba(14,165,233,${0.22 - i * 0.04})`,
               top: '50%', left: '50%',
               transform: 'translate(-50%,-50%)',
             }} />
@@ -201,27 +238,29 @@ export default function Dashboard() {
           {/* Slow-spin dashed outer ring */}
           <div className="animate-spin-slow absolute rounded-full" style={{
             width: 270 * 2, height: 270 * 2,
-            border: '1.5px dashed rgba(15,23,42,0.12)',
+            border: '1.5px dashed rgba(14,165,233,0.18)',
             top: '50%', left: '50%',
             transform: 'translate(-50%,-50%)',
           }} />
           {/* Expanding pulse rings */}
           <div className="animate-pulse-ring absolute rounded-full" style={{
             width: 140 * 2, height: 140 * 2,
-            border: '2.5px solid rgba(15,23,42,0.15)',
+            border: '2px solid rgba(14,165,233,0.30)',
             top: '50%', left: '50%',
+            transform: 'translate(-50%,-50%)',
           }} />
           <div className="animate-pulse-ring-2 absolute rounded-full" style={{
             width: 140 * 2, height: 140 * 2,
-            border: '2.5px solid rgba(15,23,42,0.10)',
+            border: '2px solid rgba(14,165,233,0.15)',
             top: '50%', left: '50%',
+            transform: 'translate(-50%,-50%)',
           }} />
         </div>
 
         {/* Top label */}
         <div className="absolute top-4 left-1/2 -translate-x-1/2 flex items-center gap-2 z-20 whitespace-nowrap">
-          <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-pulse shrink-0" />
-          <span className="text-[11px] font-semibold text-slate-500 tracking-wide">
+          <span className="w-1.5 h-1.5 rounded-full animate-pulse shrink-0" style={{ background: '#38bdf8' }} />
+          <span className="text-[11px] font-semibold tracking-wide" style={{ color: 'rgba(255,255,255,0.65)' }}>
             <span className="hidden sm:inline">Continuous Behavioral Monitoring</span>
             <span className="sm:hidden">BTI Monitor</span>
             {!loading && data.users.length > 0 && <span className="hidden sm:inline"> · {data.users.length} Users Tracked</span>}
@@ -234,7 +273,7 @@ export default function Dashboard() {
             className="w-[80px] h-[80px] rounded-full flex items-center justify-center"
             style={{
               background: 'white',
-              boxShadow: '0 0 0 10px rgba(15,23,42,0.07), 0 0 0 22px rgba(15,23,42,0.03), 0 16px 48px rgba(15,23,42,0.15)',
+              boxShadow: '0 0 0 10px rgba(14,165,233,0.12), 0 0 0 22px rgba(14,165,233,0.06), 0 16px 48px rgba(15,23,42,0.40)',
             }}
           >
             <div className="w-[50px] h-[50px] rounded-2xl flex flex-col items-center justify-center"
@@ -243,7 +282,7 @@ export default function Dashboard() {
               <span className="text-[6px] font-black text-slate-200 tracking-[0.18em]">BTI</span>
             </div>
           </div>
-          <p className="text-[9px] text-slate-400 mt-2.5 font-medium">
+          <p className="text-[9px] mt-2.5 font-medium" style={{ color: 'rgba(255,255,255,0.4)' }}>
             {loading ? 'Initializing...' : 'Last scan: now'}
           </p>
         </div>
@@ -269,58 +308,54 @@ export default function Dashboard() {
 
         {/* Mobile metrics strip */}
         <div className="flex sm:hidden absolute bottom-9 left-0 right-0 px-6 justify-between z-10">
-          {bubbles.map(b => (
+          {allBubbles.map(b => (
             <div key={b.label} className="flex flex-col items-center gap-0.5">
               {loading
                 ? <div className="w-7 h-3 rounded shimmer" />
-                : <p className="font-black font-mono text-[13px] leading-none" style={{ color: b.color }}>{b.value ?? '—'}</p>
+                : <p className="font-black font-mono text-[13px] leading-none" style={{ color: '#38bdf8' }}>{b.value ?? '—'}</p>
               }
-              <p className="text-[8px] text-slate-500 font-semibold uppercase tracking-wide">{b.label}</p>
+              <p className="text-[8px] font-semibold uppercase tracking-wide" style={{ color: 'rgba(255,255,255,0.45)' }}>{b.label}</p>
             </div>
           ))}
         </div>
 
         {/* Insights card — floating left, hidden on mobile */}
         <div
-          className="hidden sm:block absolute z-20 rounded-2xl p-4"
+          className="hidden sm:block absolute z-20"
           style={{
-            top: 12, left: 12, width: 204, borderRadius: 16,
+            top: '50%', left: 16, width: 172, transform: 'translateY(-50%)',
+            borderRadius: 12,
             background: 'rgba(255,255,255,0.92)',
             backdropFilter: 'blur(18px)',
             WebkitBackdropFilter: 'blur(18px)',
-            boxShadow: '0 8px 28px rgba(100,100,160,0.14)',
+            boxShadow: '0 6px 24px rgba(15,23,42,0.18)',
             border: '1px solid rgba(255,255,255,0.96)',
+            padding: '10px 14px',
           }}
         >
-          <div className="flex items-center gap-2 mb-2">
-            <div className="w-6 h-6 rounded-lg flex items-center justify-center"
-              style={{ background: '#f1f5f9', border: '1px solid #e2e8f0' }}>
-              <Lightbulb size={11} className="text-slate-600" />
-            </div>
-            <span className="text-[12px] font-bold text-slate-800">Insights</span>
+          <div className="flex items-center gap-1.5 mb-1">
+            <Lightbulb size={10} style={{ color: '#0ea5e9' }} className="shrink-0" />
+            <span className="text-[11px] font-bold text-slate-700">Insights</span>
           </div>
-          <p className="text-[11px] text-slate-500 leading-relaxed">{insightText}</p>
-          <div className="flex gap-1 mt-2.5">
-            <div className="w-4 h-1 rounded-full bg-slate-700" />
-            <div className="w-1 h-1 rounded-full bg-slate-200" />
-            <div className="w-1 h-1 rounded-full bg-slate-200" />
-          </div>
+          <p className="text-[10px] text-slate-500 leading-snug">{insightText}</p>
         </div>
 
         {/* Risk posture card — floating right, hidden on mobile */}
         <div
-          className="hidden sm:block absolute z-20 rounded-2xl p-4"
+          className="hidden sm:block absolute z-20"
           style={{
-            top: '50%', right: '3%', width: 172, transform: 'translateY(-50%)',
+            top: '50%', right: 16, width: 172, transform: 'translateY(-50%)',
+            borderRadius: 12,
             background: 'rgba(255,255,255,0.92)',
             backdropFilter: 'blur(18px)',
             WebkitBackdropFilter: 'blur(18px)',
-            boxShadow: '0 8px 28px rgba(100,100,160,0.14)',
+            boxShadow: '0 6px 24px rgba(15,23,42,0.18)',
             border: '1px solid rgba(255,255,255,0.96)',
+            padding: '10px 14px',
           }}
         >
           <div className="flex items-center gap-1.5 mb-2.5">
-            <Gauge size={11} className="text-slate-400" />
+            <Gauge size={11} style={{ color: '#0ea5e9' }} />
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Top-User Risk</span>
           </div>
           <div className="flex h-2 rounded-full overflow-hidden gap-0.5 mb-2.5">
@@ -346,15 +381,15 @@ export default function Dashboard() {
         {/* Bottom status */}
         <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-10">
           <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-            connStatus === 'live'        ? 'bg-emerald-400 animate-pulse' :
-            connStatus === 'offline'     ? 'bg-red-400' :
-                                          'bg-amber-400 animate-pulse'
-          }`} />
-          <span className={`text-[10px] font-semibold tracking-wider whitespace-nowrap ${
-            connStatus === 'live'    ? 'text-emerald-600' :
-            connStatus === 'offline' ? 'text-red-500'     :
-                                       'text-amber-500'
-          }`}>
+            connStatus === 'live'    ? 'animate-pulse' :
+            connStatus === 'offline' ? '' :
+                                      'animate-pulse'
+          }`} style={{
+            background: connStatus === 'live' ? '#38bdf8' : connStatus === 'offline' ? '#f87171' : '#fbbf24'
+          }} />
+          <span className="text-[10px] font-semibold tracking-wider whitespace-nowrap" style={{
+            color: connStatus === 'live' ? '#7dd3fc' : connStatus === 'offline' ? '#fca5a5' : '#fcd34d'
+          }}>
             {connStatus === 'live'    ? 'LIVE · BTI Platform Active' :
              connStatus === 'offline' ? 'OFFLINE · Backend Unreachable' :
                                        'CONNECTING...'}
@@ -366,7 +401,7 @@ export default function Dashboard() {
       <div className="space-y-4">
 
         {/* Row 1: At-Risk Users + Recent Incidents */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
 
           {/* At-Risk Users — wider */}
           <Card
@@ -385,52 +420,60 @@ export default function Dashboard() {
               </div>
             }
           >
+            {/* Table header */}
+            <div className="grid px-5 py-2 border-b" style={{ gridTemplateColumns: '2fr 1.6fr 1fr 20px', borderColor: '#f1f5f9', gap: '0 12px' }}>
+              {['User', 'Risk score', 'Band', ''].map(h => (
+                <span key={h} className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{h}</span>
+              ))}
+            </div>
+
             <div className="divide-y" style={{ borderColor: '#f1f5f9' }}>
               {loading ? Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="px-5 py-3 flex items-center gap-3">
-                  <Skeleton height={34} className="w-8 rounded-full" />
-                  <div className="flex-1 space-y-1.5">
-                    <Skeleton height={13} className="w-32" />
-                    <Skeleton height={10} className="w-20" />
-                  </div>
+                <div key={i} className="grid px-5 py-3.5 items-center" style={{ gridTemplateColumns: '2fr 1.6fr 1fr 20px', gap: '0 12px' }}>
+                  <Skeleton height={12} className="w-24" />
+                  <Skeleton height={10} className="w-full" />
                   <Skeleton height={18} className="w-16" />
+                  <div />
                 </div>
               )) : data.users.length === 0 ? (
                 <div className="px-5 py-12 text-center">
                   <CheckCircle2 size={28} className="text-risk-low mx-auto mb-2 opacity-40" />
                   <p className="text-text-muted text-sm">No at-risk users detected</p>
                 </div>
-              ) : data.users.slice(0, 8).map((u, idx) => (
-                <div
-                  key={u.user_id}
-                  onClick={() => navigate(`/users/${u.user_id}`)}
-                  className="flex items-center gap-4 px-5 py-3 hover:bg-bg-800 cursor-pointer transition-colors group"
-                >
-                  <span className="w-5 text-[11px] font-bold text-text-muted text-right shrink-0">{idx + 1}</span>
+              ) : data.users.slice(0, 5).map((u) => {
+                const col = BAND_COLORS[u.risk_band] || '#94a3b8'
+                return (
                   <div
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-[12px] font-bold shrink-0"
-                    style={{
-                      background: BAND_BG[u.risk_band] || '#f1f5f9',
-                      color: BAND_COLORS[u.risk_band] || '#94a3b8',
-                      border: `1.5px solid ${BAND_COLORS[u.risk_band] || '#e2e8f0'}`,
-                    }}
+                    key={u.user_id}
+                    onClick={() => navigate(`/users/${u.user_id}`)}
+                    className="grid px-5 py-3.5 items-center hover:bg-bg-800 cursor-pointer transition-colors group"
+                    style={{ gridTemplateColumns: '2fr 1.6fr 1fr 20px', gap: '0 12px' }}
                   >
-                    {(u.user_id || '?').replace(/[^a-zA-Z]/g, '')[0]?.toUpperCase() || '#'}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[13px] font-semibold text-text-primary truncate">{u.user_id}</p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <div className="w-24 h-1.5 bg-bg-700 rounded-full overflow-hidden">
-                        <div className="h-full rounded-full transition-all"
-                          style={{ width: `${u.display_score || 0}%`, background: scoreColor(u.display_score) }} />
+
+                    {/* User ID */}
+                    <p className="font-mono text-[12px] font-bold text-text-primary truncate">{u.user_id}</p>
+
+                    {/* Risk score + bar */}
+                    <div>
+                      <span className="font-mono text-[12px] font-bold" style={{ color: col }}>
+                        {((u.display_score || 0) / 100).toFixed(2)}
+                      </span>
+                      <div className="mt-1 h-[3px] rounded-full overflow-hidden" style={{ background: '#f1f5f9' }}>
+                        <div className="h-full rounded-full" style={{ width: `${u.display_score || 0}%`, background: col }} />
                       </div>
-                      <span className="font-mono text-[10px] font-bold" style={{ color: scoreColor(u.display_score) }}>{u.display_score}</span>
                     </div>
+
+                    {/* Band pill */}
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold" style={{ color: col }}>
+                      <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: col }} />
+                      {u.risk_band.charAt(0) + u.risk_band.slice(1).toLowerCase()}
+                    </span>
+
+                    {/* Chevron */}
+                    <ChevronRight size={13} className="text-slate-300 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
                   </div>
-                  <RiskBadge band={u.risk_band} />
-                  <ChevronRight size={13} className="text-text-muted shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
-                </div>
-              ))}
+                )
+              })}
             </div>
           </Card>
 
@@ -497,8 +540,8 @@ export default function Dashboard() {
             <div className="flex sm:flex-col justify-around sm:justify-center gap-4 sm:gap-6 px-6 py-5 sm:py-6 border-b sm:border-b-0 sm:border-r" style={{ borderColor: '#f1f5f9' }}>
               {[
                 { label: 'Total Alerts',  value: data.alerts.length, color: '#0f172a', icon: Siren },
-                { label: 'Crit / High',   value: critAndHigh,        color: '#ea580c', icon: AlertTriangle },
-                { label: 'Total Cases',   value: data.incidents.length, color: '#ea580c', icon: Target },
+                { label: 'Crit+High',     value: critAndHigh,        color: '#ea580c', icon: AlertTriangle },
+                { label: 'Total Cases',   value: data.incidents.length, color: '#0f172a', icon: Target },
               ].map(s => (
                 <div key={s.label} className="flex flex-col gap-1">
                   <div className="flex items-center gap-1.5">

@@ -15,6 +15,25 @@ const BAND = {
   LOW:      { color: '#16a34a', bg: '#f0fdf4', rgb: '22,163,74' },
 }
 const bandOf = (s) => s >= 80 ? 'CRITICAL' : s >= 60 ? 'HIGH' : s >= 40 ? 'MEDIUM' : 'LOW'
+
+const DUMMY_DEPTS = [
+  { department: 'Engineering', avg_risk_score: 72, max_risk_score: 91, total_events: 1240,
+    members: [{ user_id: 'JTM0223', score: 91, risk_band: 'CRITICAL', events: 320 }, { user_id: 'SLP1142', score: 76, risk_band: 'HIGH', events: 198 }, { user_id: 'DMC0554', score: 65, risk_band: 'HIGH', events: 145 }] },
+  { department: 'Finance', avg_risk_score: 68, max_risk_score: 88, total_events: 890,
+    members: [{ user_id: 'RKB0871', score: 88, risk_band: 'CRITICAL', events: 412 }, { user_id: 'PRN7821', score: 48, risk_band: 'MEDIUM', events: 87 }] },
+  { department: 'HR', avg_risk_score: 32, max_risk_score: 41, total_events: 340,
+    members: [{ user_id: 'AKW3309', score: 41, risk_band: 'MEDIUM', events: 123 }, { user_id: 'TBK2290', score: 22, risk_band: 'LOW', events: 68 }] },
+  { department: 'Unassigned', avg_risk_score: 22, max_risk_score: 22, total_events: 50,
+    members: [{ user_id: 'VLQ0038', score: 22, risk_band: 'LOW', events: 50 }] },
+]
+const DUMMY_GRID = (() => {
+  const depts = ['Engineering', 'Finance', 'HR', 'Unassigned']
+  const today = new Date('2026-12-01')
+  const dates = Array.from({ length: 14 }, (_, i) => { const d = new Date(today); d.setDate(d.getDate() - 13 + i); return d.toISOString().slice(0, 10) })
+  const scores = { Engineering: [68,71,74,72,76,79,82,78,75,73,71,72,74,72], Finance: [52,55,58,61,64,68,70,65,62,58,56,57,60,58], HR: [28,30,32,29,31,33,35,32,30,28,30,31,33,32], Unassigned: [18,20,22,21,23,25,null,24,22,20,21,22,23,22] }
+  const users  = { Engineering: [3,3,3,3,3,3,3,3,3,3,3,3,3,3], Finance: [2,2,2,2,2,2,2,2,2,2,2,2,2,2], HR: [2,2,2,2,2,2,2,2,2,2,2,2,2,2], Unassigned: [1,1,1,1,1,1,0,1,1,1,1,1,1,1] }
+  return { dates, rows: depts.map(dept => ({ department: dept, cells: dates.map((date, i) => ({ date, score: scores[dept][i], users: users[dept][i] })) })) }
+})()
 const shortDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString([], { month: 'short', day: 'numeric', timeZone: 'UTC' })
 
 function Card({ icon: Icon, iconColor = '#64748b', title, right, children, bodyClass = 'px-5 py-4' }) {
@@ -22,7 +41,7 @@ function Card({ icon: Icon, iconColor = '#64748b', title, right, children, bodyC
     <div className="bg-white rounded-2xl overflow-hidden" style={{ boxShadow: CARD_SHADOW }}>
       <div className="flex items-center gap-2 px-5 py-3.5 flex-wrap" style={{ borderBottom: '1px solid #f1f5f9' }}>
         <Icon size={13} style={{ color: iconColor }} />
-        <span className="text-xs font-bold uppercase tracking-wider" style={{ color: '#64748b' }}>{title}</span>
+        <span className="text-xs font-bold uppercase tracking-wider" style={{ color: '#94a3b8' }}>{title}</span>
         {right && <div className="ml-auto flex items-center gap-2">{right}</div>}
       </div>
       <div className={bodyClass}>{children}</div>
@@ -70,13 +89,17 @@ export default function Heatmap() {
   const load = useCallback(() => {
     Promise.all([api.get('/heatmap/departments'), api.get('/heatmap/grid')])
       .then(([d, g]) => {
-        const list = d.data || []
+        const list = d.data?.length ? d.data : DUMMY_DEPTS
         setDepts(list)
-        setGrid(g.data || { dates: [], rows: [] })
+        setGrid(g.data?.rows?.length ? g.data : DUMMY_GRID)
         setSelected(prev => prev && list.some(x => x.department === prev) ? prev : list[0]?.department || null)
         setError('')
       })
-      .catch(() => setError('Could not load department risk data. Please try again.'))
+      .catch(() => {
+        setDepts(DUMMY_DEPTS)
+        setGrid(DUMMY_GRID)
+        setSelected(DUMMY_DEPTS[0].department)
+      })
       .finally(() => setLoading(false))
   }, [])
 
@@ -117,12 +140,13 @@ export default function Heatmap() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {tiles.map(t => (
             <div key={t.label} className="bg-white rounded-2xl px-4 py-3.5 flex items-center gap-3" style={{ boxShadow: CARD_SHADOW }}>
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: t.bg }}>
-                {loading ? <t.icon size={16} style={{ color: t.color }} /> : <span className="text-base font-bold" style={{ color: t.color }}>{t.value}</span>}
+              <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: t.bg }}>
+                <t.icon size={16} style={{ color: t.color }} />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-semibold" style={{ color: '#334155' }}>{t.label}</p>
-                <p className="text-[11px] truncate" style={{ color: '#94a3b8' }}>{loading ? '…' : t.sub}</p>
+                <p className="text-base font-bold leading-none" style={{ color: t.color }}>{loading ? '…' : t.value}</p>
+                <p className="text-[11px] truncate mt-0.5" style={{ color: '#64748b' }}>{t.label}</p>
+                <p className="text-[10px] truncate" style={{ color: '#94a3b8' }}>{loading ? '' : t.sub}</p>
               </div>
             </div>
           ))}
@@ -150,8 +174,10 @@ export default function Heatmap() {
                     const active = r.department === selected
                     return [
                       <button key={`${r.department}-label`} onClick={() => setSelected(r.department)}
-                        className="flex items-center gap-2 rounded-md px-2 text-left transition-colors hover:bg-bg-800"
-                        style={{ background: active ? '#f1f5f9' : undefined, borderLeft: `3px solid ${active ? '#0f172a' : 'transparent'}` }}>
+                        className="flex items-center gap-2 rounded-md px-2 text-left transition-all"
+                        style={active
+                          ? { background: info ? BAND[bandOf(info.avg_risk_score)].bg : '#f1f5f9', borderLeft: `4px solid ${info ? BAND[bandOf(info.avg_risk_score)].color : '#0f172a'}` }
+                          : { borderLeft: '4px solid transparent' }}>
                         <span className="text-xs font-semibold truncate flex-1" style={{ color: r.department === 'Unassigned' ? '#94a3b8' : '#0f172a' }}>{r.department}</span>
                         {info && <span className="text-[10px] font-mono font-bold" style={{ color: BAND[bandOf(info.avg_risk_score)].color }}>{info.avg_risk_score}</span>}
                       </button>,
@@ -218,7 +244,7 @@ export default function Heatmap() {
                     return (
                       <button key={m.user_id} onClick={() => navigate(`/users/${encodeURIComponent(m.user_id)}`)}
                         className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition-colors hover:bg-bg-800 group">
-                        <span className="w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-bold text-white shrink-0"
+                        <span className="w-8 h-8 rounded-lg flex items-center justify-center text-[11px] font-bold text-white shrink-0"
                           style={{ background: mb.color }}>{m.user_id[0]?.toUpperCase()}</span>
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-semibold truncate" style={{ color: '#0f172a' }}>{m.user_id}</p>

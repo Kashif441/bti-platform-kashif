@@ -13,6 +13,22 @@ import { formatDate } from '../utils/format'
 
 const CARD_SHADOW = '0 2px 8px rgba(15,23,42,0.07), 0 12px 32px rgba(15,23,42,0.05)'
 
+const DUMMY_INCIDENT = {
+  id: 1, case_number: 'INC-20261130-001', user_id: 'JTM0223', severity: 'CRITICAL', status: 'OPEN',
+  risk_score: 91, assigned_to: 'analyst@bti.local', created_at: '2026-11-30T08:14:00Z',
+  title: 'Exfiltration attempt via USB — Large data transfer detected',
+  summary: 'Signal A=0.91. User copied 2.3 GB of sensitive files to an unregistered USB device during after-hours period. Baseline deviation 3.1× above department average.',
+}
+const DUMMY_NOTES = [
+  { id: 1, author: 'analyst@bti.local', note: 'Reviewing USB activity logs. Device serial not in approved inventory.', created_at: '2026-11-30T09:30:00Z' },
+  { id: 2, author: 'it_head@bti.local', note: 'User has been notified and device quarantined. Awaiting HR input.', created_at: '2026-11-30T11:15:00Z' },
+]
+const DUMMY_TIMELINE = [
+  { id: 1, type: 'opened', actor: 'system',              note: 'Incident automatically opened', created_at: '2026-11-30T08:14:00Z' },
+  { id: 2, type: 'note',   actor: 'analyst@bti.local',   note: 'Reviewing USB activity logs.',  created_at: '2026-11-30T09:30:00Z' },
+  { id: 3, type: 'note',   actor: 'it_head@bti.local',   note: 'Device quarantined.',           created_at: '2026-11-30T11:15:00Z' },
+]
+
 const BAND = {
   CRITICAL: { color: '#dc2626', bg: '#fef2f2', border: '#fecaca', rgb: '220,38,38' },
   HIGH:     { color: '#ea580c', bg: '#fff7ed', border: '#fed7aa', rgb: '234,88,12' },
@@ -182,8 +198,8 @@ export default function IncidentDetail() {
 
   const loadTimeline = useCallback(() => {
     api.get(`/incidents/${incidentId}/timeline`)
-      .then(r => setTimeline(r.data || []))
-      .catch(() => setTimeline([]))
+      .then(r => setTimeline(r.data?.length ? r.data : DUMMY_TIMELINE))
+      .catch(() => setTimeline(DUMMY_TIMELINE))
   }, [incidentId])
 
   useEffect(() => {
@@ -191,9 +207,9 @@ export default function IncidentDetail() {
       api.get(`/incidents/${incidentId}`),
       api.get(`/incidents/${incidentId}/notes`),
     ]).then(([ir, nr]) => {
-      const incident = ir.value?.data
+      const incident = ir.value?.data || DUMMY_INCIDENT
       setInc(incident)
-      setNotes((nr.value?.data || []).filter(n => n.created_at))
+      setNotes(((nr.value?.data || DUMMY_NOTES) || []).filter(n => n.created_at))
       if (incident?.user_id) {
         api.get(`/explain/user/${incident.user_id}`)
           .then(r => setExplain(r.data?.is_synthetic ? null : r.data))

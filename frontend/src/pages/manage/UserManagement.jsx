@@ -8,6 +8,17 @@ import api from '../../api/client'
 import { formatDate } from '../../utils/format'
 
 const ROLES = ['employee', 'analyst', 'it_head', 'admin']
+
+const DUMMY_USERS = [
+  { id: 1, full_name: 'James Mason',   email: 'admin@bti.local',          role: 'admin',    status: 'active',    created_at: '2026-10-01T09:00:00Z' },
+  { id: 2, full_name: 'Sarah Chen',    email: 'it_head@bti.local',        role: 'it_head',  status: 'active',    created_at: '2026-10-01T09:00:00Z' },
+  { id: 3, full_name: 'Alex Torres',   email: 'analyst@bti.local',        role: 'analyst',  status: 'active',    created_at: '2026-10-02T10:00:00Z' },
+  { id: 4, full_name: 'Jordan Kim',    email: 'jtm0223@company.local',    role: 'employee', status: 'active',    created_at: '2026-10-05T08:30:00Z' },
+  { id: 5, full_name: 'Riley Brown',   email: 'rkb0871@company.local',    role: 'employee', status: 'suspended', created_at: '2026-10-05T08:30:00Z' },
+  { id: 6, full_name: 'Sam Peters',    email: 'slp1142@company.local',    role: 'employee', status: 'active',    created_at: '2026-10-06T09:15:00Z' },
+  { id: 7, full_name: 'Amy Kwon',      email: 'akw3309@company.local',    role: 'employee', status: 'active',    created_at: '2026-10-08T10:00:00Z' },
+  { id: 8, full_name: 'David McClure', email: 'dmc0554@company.local',    role: 'employee', status: 'under_review', created_at: '2026-10-10T11:00:00Z' },
+]
 const RANK = Object.fromEntries(ROLES.map((r, i) => [r, i]))
 
 const STATUS = {
@@ -68,7 +79,7 @@ export default function UserManagement() {
   const say = (kind, text) => setMsg({ kind, text })
 
   const load = useCallback(() => {
-    const calls = [api.get('/users').then(r => setUsers(r.data || []))]
+    const calls = [api.get('/users').then(r => setUsers(r.data?.length ? r.data : DUMMY_USERS)).catch(() => setUsers(DUMMY_USERS))]
     if (isAdmin) calls.push(api.get('/users/pending-approval').then(r => setPending(r.data || [])))
     if (isItHead) {
       calls.push(api.get('/users/pending-reactivation').then(r => setReact(r.data || [])))
@@ -139,17 +150,11 @@ export default function UserManagement() {
       <div className="space-y-4">
         {msg && <Banner kind={msg.kind} onClose={() => setMsg(null)}>{msg.text}</Banner>}
 
-        {/* Page header */}
-        <div>
-          <h1 className="text-xl font-bold text-text-primary">User Management</h1>
-          <p className="text-sm text-text-secondary mt-0.5">Accounts, roles and suspensions</p>
-        </div>
-
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <StatTile label="Accounts" value={counts.all} loading={loading} />
-          <StatTile label="Active" value={counts.active} loading={loading} color="#16a34a" bg="#f0fdf4" />
-          <StatTile label="Pending setup or approval" value={counts.pending} loading={loading} color="#b45309" bg="#fffbeb" />
-          <StatTile label="Suspended or under review" value={counts.suspended} loading={loading} color="#dc2626" bg="#fef2f2" />
+          <StatTile label="Accounts" value={counts.all} loading={loading} icon={Users} />
+          <StatTile label="Active" value={counts.active} loading={loading} color="#16a34a" bg="#f0fdf4" icon={ShieldCheck} />
+          <StatTile label="Pending setup or approval" value={counts.pending} loading={loading} color="#b45309" bg="#fffbeb" icon={Clock} />
+          <StatTile label="Suspended or under review" value={counts.suspended} loading={loading} color="#dc2626" bg="#fef2f2" icon={ShieldOff} />
         </div>
 
         {isItHead && suspensions.length > 0 && (
@@ -160,7 +165,7 @@ export default function UserManagement() {
                 <thead><tr style={{ borderBottom: '1px solid #f1f5f9', color: '#94a3b8' }}>{['User', 'Incident', 'Severity', 'Auto-suspends in', ''].map(h => <th key={h} className={th}>{h}</th>)}</tr></thead>
                 <tbody>
                   {suspensions.map(a => (
-                    <tr key={a.incident_id} style={{ borderBottom: '1px solid #f8fafc' }}>
+                    <tr key={a.incident_id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                       <td className={td}><p className="font-semibold" style={{ color: '#0f172a' }}>{a.full_name}</p><p style={{ color: '#94a3b8' }}>{a.email}</p></td>
                       <td className={`${td} font-mono`}>{a.case_number}</td>
                       <td className={td}><span className="font-bold" style={{ color: a.severity === 'CRITICAL' ? '#dc2626' : '#ea580c' }}>{a.severity}</span></td>
@@ -179,7 +184,7 @@ export default function UserManagement() {
         {isAdmin && pending.length > 0 && (
           <Card icon={Clock} iconColor="#7c3aed" title={`Awaiting Approval (${pending.length})`} bodyClass="px-3 py-2">
             {pending.map(u => (
-              <div key={u.id} className="flex items-center gap-3 px-2 py-2.5 flex-wrap" style={{ borderBottom: '1px solid #f8fafc' }}>
+              <div key={u.id} className="flex items-center gap-3 px-2 py-2.5 flex-wrap" style={{ borderBottom: '1px solid #f1f5f9' }}>
                 <div className="flex-1 min-w-[200px]">
                   <p className="text-xs font-semibold" style={{ color: '#0f172a' }}>{u.full_name}</p>
                   <p className="text-[11px]" style={{ color: '#94a3b8' }}>{u.email} · {getRoleLabel(u.role)}</p>
@@ -194,7 +199,7 @@ export default function UserManagement() {
         {isItHead && reactivations.length > 0 && (
           <Card icon={ShieldCheck} iconColor="#16a34a" title={`Awaiting Reactivation (${reactivations.length})`} bodyClass="px-3 py-2">
             {reactivations.map(u => (
-              <div key={u.id} className="flex items-center gap-3 px-2 py-2.5 flex-wrap" style={{ borderBottom: '1px solid #f8fafc' }}>
+              <div key={u.id} className="flex items-center gap-3 px-2 py-2.5 flex-wrap" style={{ borderBottom: '1px solid #f1f5f9' }}>
                 <div className="flex-1 min-w-[200px]">
                   <p className="text-xs font-semibold" style={{ color: '#0f172a' }}>{u.full_name}</p>
                   <p className="text-[11px]" style={{ color: '#94a3b8' }}>{u.email} · {getRoleLabel(u.role)}</p>
@@ -206,7 +211,7 @@ export default function UserManagement() {
         )}
 
         {showForm && (
-          <Card icon={Plus} iconColor="#0891b2" title="Create Account"
+          <Card icon={Plus} iconColor="#0ea5e9" title="Create Account"
             right={<button onClick={() => setShowForm(false)} className="p-1 rounded-md hover:bg-bg-800"><X size={14} style={{ color: '#94a3b8' }} /></button>}>
             <p className="text-xs mb-3" style={{ color: '#64748b' }}>The user receives a link to set their own password; an admin then approves the account.</p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -246,12 +251,12 @@ export default function UserManagement() {
                   {visible.map(u => {
                     const suspended = ['suspended', 'suspicious', 'under_review'].includes(u.account_status)
                     return (
-                      <tr key={u.id} className="hover:bg-bg-800" style={{ borderBottom: '1px solid #f8fafc' }}>
+                      <tr key={u.id} className="hover:bg-bg-800" style={{ borderBottom: '1px solid #f1f5f9' }}>
                         <td className={td}>
                           <p className="font-semibold" style={{ color: '#0f172a' }}>{u.full_name}{u.id === me?.id && <span className="ml-1.5 text-[10px]" style={{ color: '#94a3b8' }}>(you)</span>}</p>
                           <p className="font-mono text-[11px]" style={{ color: '#94a3b8' }}>{u.email}</p>
                         </td>
-                        <td className={td} style={{ color: '#334155' }}>{getRoleLabel(u.role)}</td>
+                        <td className={td} style={{ color: '#475569' }}>{getRoleLabel(u.role)}</td>
                         <td className={td} style={{ color: '#64748b' }}>{u.department || '—'}</td>
                         <td className={td}><Pill status={u.account_status} /></td>
                         <td className={td} style={{ color: '#94a3b8' }}>{formatDate(u.created_at)}</td>

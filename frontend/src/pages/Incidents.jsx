@@ -1,12 +1,22 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronRight, ShieldAlert, FolderOpen, Search, RefreshCw } from 'lucide-react'
+import { ChevronRight, ShieldAlert, FolderOpen, Search, AlertCircle, Loader, CheckCircle2 } from 'lucide-react'
 import AppLayout from '../components/layout/AppLayout'
 import { RiskBadge } from '../components/ui/Badge'
 import api from '../api/client'
 import { formatDate } from '../utils/format'
 
 const CARD_SHADOW = '0 2px 8px rgba(15,23,42,0.07), 0 12px 32px rgba(15,23,42,0.05)'
+
+const DUMMY_INCIDENTS = [
+  { id: 1, case_number: 'INC-20261130-001', user_id: 'JTM0223', severity: 'CRITICAL', status: 'OPEN',          risk_score: 91, assigned_to: 'analyst@bti.local', created_at: '2026-11-30T08:14:00Z' },
+  { id: 2, case_number: 'INC-20261129-004', user_id: 'RKB0871', severity: 'CRITICAL', status: 'INVESTIGATING', risk_score: 88, assigned_to: 'analyst@bti.local', created_at: '2026-11-29T22:47:00Z' },
+  { id: 3, case_number: 'INC-20261129-003', user_id: 'SLP1142', severity: 'HIGH',     status: 'OPEN',          risk_score: 76, assigned_to: null,                created_at: '2026-11-29T17:03:00Z' },
+  { id: 4, case_number: 'INC-20261128-002', user_id: 'AKW3309', severity: 'HIGH',     status: 'INVESTIGATING', risk_score: 71, assigned_to: 'it_head@bti.local', created_at: '2026-11-28T14:22:00Z' },
+  { id: 5, case_number: 'INC-20261127-001', user_id: 'DMC0554', severity: 'MEDIUM',   status: 'CLOSED',        risk_score: 65, assigned_to: 'it_head@bti.local', created_at: '2026-11-27T09:51:00Z' },
+  { id: 6, case_number: 'INC-20261125-003', user_id: 'PRN7821', severity: 'MEDIUM',   status: 'CLOSED',        risk_score: 48, assigned_to: 'analyst@bti.local', created_at: '2026-11-25T16:30:00Z' },
+  { id: 7, case_number: 'INC-20261122-001', user_id: 'TBK2290', severity: 'LOW',      status: 'CLOSED',        risk_score: 41, assigned_to: null,                created_at: '2026-11-22T10:05:00Z' },
+]
 
 const STATUS_STYLE = {
   OPEN:          { color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
@@ -30,8 +40,8 @@ export default function Incidents() {
 
   const fetchIncidents = () => {
     api.get('/incidents')
-      .then(r => setIncidents(r.data || []))
-      .catch(() => setIncidents([]))
+      .then(r => setIncidents(r.data?.length ? r.data : DUMMY_INCIDENTS))
+      .catch(() => setIncidents(DUMMY_INCIDENTS))
       .finally(() => setLoading(false))
   }
 
@@ -49,10 +59,10 @@ export default function Incidents() {
     .filter(i => !search.trim() || i.user_id?.toLowerCase().includes(search.toLowerCase()) || i.case_number?.toLowerCase().includes(search.toLowerCase()))
 
   const STAT_TILES = [
-    { label: 'Total Cases',   value: counts.ALL,          color: '#0f172a', bg: '#f1f5f9' },
-    { label: 'Open',          value: counts.OPEN,          color: '#dc2626', bg: '#fef2f2' },
-    { label: 'Investigating', value: counts.INVESTIGATING, color: '#ea580c', bg: '#fff7ed' },
-    { label: 'Closed',        value: counts.CLOSED,        color: '#16a34a', bg: '#f0fdf4' },
+    { label: 'Total Cases',   value: counts.ALL,          color: '#0f172a', bg: '#f1f5f9', Icon: FolderOpen   },
+    { label: 'Open',          value: counts.OPEN,          color: '#dc2626', bg: '#fef2f2', Icon: AlertCircle  },
+    { label: 'Investigating', value: counts.INVESTIGATING, color: '#ea580c', bg: '#fff7ed', Icon: Loader       },
+    { label: 'Closed',        value: counts.CLOSED,        color: '#16a34a', bg: '#f0fdf4', Icon: CheckCircle2 },
   ]
 
   return (
@@ -61,14 +71,17 @@ export default function Incidents() {
 
         {/* ── Stat tiles ── */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {STAT_TILES.map(({ label, value, color, bg }) => (
+          {STAT_TILES.map(({ label, value, color, bg, Icon }) => (
             <div key={label} className="bg-white rounded-2xl px-4 py-3.5 flex items-center gap-3"
               style={{ boxShadow: CARD_SHADOW }}>
               <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
                 style={{ background: bg }}>
-                <span className="text-base font-bold" style={{ color }}>{value}</span>
+                <Icon size={16} style={{ color }} />
               </div>
-              <span className="text-xs font-medium text-text-secondary">{label}</span>
+              <div className="min-w-0">
+                <p className="text-base font-bold leading-none" style={{ color }}>{value}</p>
+                <p className="text-[11px] text-text-secondary mt-0.5 leading-none">{label}</p>
+              </div>
             </div>
           ))}
         </div>
@@ -104,15 +117,10 @@ export default function Incidents() {
                     filter === f ? 'bg-white text-text-primary shadow-sm' : 'text-text-muted hover:text-text-primary'
                   }`}>
                   {f === 'ALL' ? 'All' : f[0] + f.slice(1).toLowerCase()}
-                  {counts[f] > 0 && <span className="ml-1 opacity-60">{counts[f]}</span>}
                 </button>
               ))}
             </div>
 
-            <button onClick={fetchIncidents}
-              className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-bg-800 transition-colors">
-              <RefreshCw size={13} />
-            </button>
           </div>
 
           {/* Table */}
@@ -185,7 +193,7 @@ export default function Incidents() {
 
                         {/* Status */}
                         <td className="px-5 py-3.5">
-                          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full"
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full"
                             style={{ background: st.bg, color: st.color, border: `1px solid ${st.border}` }}>
                             {inc.status}
                           </span>

@@ -1,83 +1,37 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import {
-  Shield, Eye, EyeOff, AlertCircle,
-  Activity, Target, Zap, Brain, ChevronRight, ArrowLeft,
+  Shield, Eye, EyeOff, AlertCircle, ArrowLeft, Lock, Mail,
+  Activity, Server, User, AlertTriangle,
 } from 'lucide-react'
 import api from '../api/client'
 import { setAuth } from '../utils/auth'
 import { getApiError } from '../utils/format'
 
 const DEMO_USERS = [
-  ['admin@bti.local',    'Admin',    '#0f172a'],
-  ['ithead@bti.local',   'IT Head',  '#334155'],
-  ['analyst@bti.local',  'Analyst',  '#16a34a'],
-  ['employee@bti.local', 'Employee', '#f59e0b'],
+  { email: 'admin@bti.local',    role: 'Admin',    icon: Shield   },
+  { email: 'ithead@bti.local',   role: 'IT Head',  icon: Server   },
+  { email: 'analyst@bti.local',  role: 'Analyst',  icon: Activity },
+  { email: 'employee@bti.local', role: 'Employee', icon: User     },
 ]
 
-/* Positions mirror Landing page orbital bubble pattern, scaled to full viewport */
-const BUBBLES = [
-  { icon: Activity, label: 'ML Models',  value: '3',    color: '#0891b2', iconBg: 'rgba(8,145,178,.12)',  iconBorder: 'rgba(8,145,178,.25)',  size: 78, style: { top: '32%', left: '7%'  } },
-  { icon: Target,   label: 'MITRE TTPs', value: '40+',  color: '#ea580c', iconBg: 'rgba(234,88,12,.1)',   iconBorder: 'rgba(234,88,12,.2)',   size: 74, style: { top: '28%', right: '7%' } },
-  { icon: Zap,      label: 'Real-time',  value: 'Live', color: '#16a34a', iconBg: 'rgba(22,163,74,.1)',   iconBorder: 'rgba(22,163,74,.2)',   size: 72, style: { top: '62%', left: '6%'  } },
-  { icon: Brain,    label: 'SOC-Grade',  value: 'CERT', color: '#0f172a', iconBg: 'rgba(15,23,42,.08)',   iconBorder: 'rgba(15,23,42,.15)',   size: 76, style: { top: '59%', right: '6%' } },
+const CHART_BARS = [14, 22, 18, 30, 24, 40, 32, 48, 28, 44, 56, 46, 68, 52, 84]
+
+const PREVIEW_ROWS = [
+  { id: 'JTM0223', dept: 'Engineering', score: 0.91, color: '#dc2626', band: 'CRIT' },
+  { id: 'RKB0871', dept: 'Finance',     score: 0.78, color: '#ea580c', band: 'HIGH' },
 ]
-
-const RING_RADII = [78, 128, 178, 230]
-
-/* Styled to exactly match Landing page floating bubbles */
-function CapabilityBubble({ icon: Icon, label, value, color, iconBg, iconBorder, size, style }) {
-  return (
-    <div
-      className="absolute flex flex-col items-center justify-center rounded-full text-center select-none animate-float"
-      style={{
-        width: size, height: size,
-        background: 'rgba(255,255,255,0.88)',
-        border: '1.5px solid rgba(255,255,255,0.96)',
-        boxShadow: '0 8px 32px rgba(15,23,42,0.18), 0 2px 8px rgba(15,23,42,0.10), inset 0 1px 0 #fff',
-        ...style,
-      }}
-    >
-      <div
-        style={{
-          width: 22, height: 22, borderRadius: 7,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: iconBg, border: `1px solid ${iconBorder}`,
-          marginBottom: 3,
-        }}
-      >
-        <Icon size={11} style={{ color }} />
-      </div>
-      <p
-        style={{
-          fontFamily: "'JetBrains Mono',monospace",
-          fontWeight: 900,
-          fontSize: size > 76 ? 16 : size > 72 ? 15 : 14,
-          color,
-          lineHeight: 1,
-        }}
-      >
-        {value}
-      </p>
-      <p
-        style={{
-          fontSize: 8, fontWeight: 600, letterSpacing: '.06em',
-          textTransform: 'uppercase', color: '#94a3b8',
-          marginTop: 2, lineHeight: 1.2, paddingInline: 4, textAlign: 'center',
-        }}
-      >
-        {label}
-      </p>
-    </div>
-  )
-}
 
 export default function Login() {
-  const [form, setForm]       = useState({ username: '', password: '' })
-  const [showPw, setShowPw]   = useState(false)
-  const [loading, setLoading] = useState(false)
-  const [error, setError]     = useState('')
-  const navigate = useNavigate()
+  const [form, setForm]             = useState({ username: '', password: '' })
+  const [showPw, setShowPw]         = useState(false)
+  const [loading, setLoading]       = useState(false)
+  const [error, setError]           = useState('')
+  const [forgotOpen, setForgotOpen] = useState(false)
+  const [hovered, setHovered]       = useState(null)
+  const [selectedRole, setSelectedRole] = useState('')
+  const passwordRef = useRef(null)
+  const navigate    = useNavigate()
 
   const handleSubmit = async e => {
     e.preventDefault()
@@ -92,22 +46,15 @@ export default function Login() {
       try {
         const me = await api.get('/auth/me', { headers: { Authorization: `Bearer ${data.access_token}` } })
         fullName = me.data?.full_name || ''
-      } catch (e) { void e }
+      } catch { void 0 }
       setAuth(data.access_token, {
-        email:                  form.username,
-        role:                   data.role,
-        user_id:                data.user_id,
-        full_name:              fullName,
-        totp_enabled:           data.totp_enabled,
+        email: form.username, role: data.role, user_id: data.user_id,
+        full_name: fullName, totp_enabled: data.totp_enabled,
         security_questions_set: data.security_questions_set,
       })
-      if (!data.security_questions_set) {
-        navigate('/setup-security-questions')
-      } else if (data.role === 'employee' && !data.totp_enabled) {
-        navigate('/setup-totp')
-      } else {
-        navigate(data.role === 'employee' ? '/storage' : '/dashboard')
-      }
+      if (!data.security_questions_set)         navigate('/setup-security-questions')
+      else if (data.role === 'employee' && !data.totp_enabled) navigate('/setup-totp')
+      else navigate(data.role === 'employee' ? '/storage' : '/dashboard')
     } catch (err) {
       const detail = getApiError(err, '')
       if (detail.startsWith('SECURITY_CHALLENGE:')) {
@@ -115,367 +62,477 @@ export default function Login() {
         return
       }
       setError(detail || 'Invalid credentials. Please try again.')
-    } finally {
-      setLoading(false)
-    }
+    } finally { setLoading(false) }
+  }
+
+  const selectDemo = user => {
+    setForm({ username: user.email, password: 'password' })
+    setSelectedRole(user.role)
+    setError('')
+    passwordRef.current?.focus()
   }
 
   return (
-    <div
-      className="relative h-screen flex flex-col overflow-hidden"
-      style={{ height: '100dvh', background: 'linear-gradient(145deg, #0f172a 0%, #1e293b 55%, #0f172a 100%)' }}
-    >
+    <>
+      <style>{`
+        @keyframes bti-spin { to { transform: rotate(360deg); } }
+        body { margin: 0; }
+        .bti-login { display: flex; height: 100dvh; overflow: hidden; font-family: 'Inter', system-ui, sans-serif; }
 
-      {/* ── Dot texture — matches Landing hero ── */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          backgroundImage: 'radial-gradient(rgba(255,255,255,0.055) 1px, transparent 1px)',
-          backgroundSize: '28px 28px',
-        }}
-      />
+        /* Autofill */
+        .bti-field:-webkit-autofill,
+        .bti-field:-webkit-autofill:hover,
+        .bti-field:-webkit-autofill:focus {
+          -webkit-box-shadow: 0 0 0 1000px #fff inset !important;
+          -webkit-text-fill-color: #0f172a !important;
+          caret-color: #0f172a;
+          transition: background-color 5000s ease-in-out 0s;
+        }
 
-      {/* ── Soft centred radial glow ── */}
-      <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-        <div style={{
-          width: 700, height: 700,
-          background: 'radial-gradient(circle, rgba(255,255,255,0.025) 0%, transparent 60%)',
-          borderRadius: '50%',
-        }} />
-      </div>
+        /* Left panel: show on 860px+ */
+        .bti-left  { display: flex; }
+        .bti-m-logo { display: none; }
+        @media (max-width: 859px) {
+          .bti-left  { display: none; }
+          .bti-m-logo { display: flex; }
+          .bti-back { margin-left: auto; }
+        }
+        @media (max-width: 859px) and (min-width: 600px) {
+          .bti-left { display: flex !important; width: 300px !important; }
+        }
 
-      {/* ── Orbital rings + center shield — desktop only, behind everything ── */}
-      <div className="absolute inset-0 pointer-events-none hidden lg:block">
-        {RING_RADII.map((r, i) => (
-          <div
-            key={r}
-            className="absolute rounded-full"
-            style={{
-              width: r * 2, height: r * 2,
-              top: '50%', left: '50%',
-              transform: 'translate(-50%, -50%)',
-              border: `${i === 0 ? 2 : 1.5}px solid rgba(255,255,255,${(0.09 - i * 0.015).toFixed(3)})`,
-            }}
-          />
-        ))}
-        <div
-          className="animate-spin-slow absolute rounded-full"
-          style={{ width: 540, height: 540, top: '50%', left: '50%', border: '1.5px dashed rgba(255,255,255,0.05)' }}
-        />
-        <div className="animate-pulse-ring absolute rounded-full" style={{
-          width: 280, height: 280, top: '50%', left: '50%', border: '2px solid rgba(255,255,255,0.07)',
-        }} />
-        <div className="animate-pulse-ring-2 absolute rounded-full" style={{
-          width: 280, height: 280, top: '50%', left: '50%', border: '2px solid rgba(255,255,255,0.04)',
-        }} />
-        {/* Center BTI shield — exact copy of Landing orbital center */}
-        <div className="absolute" style={{ top: '50%', left: '50%', transform: 'translate(-50%,-50%)' }}>
-          <div className="flex flex-col items-center">
-            <div style={{
-              width: 80, height: 80, borderRadius: '50%',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: 'rgba(255,255,255,0.08)',
-              border: '1.5px solid rgba(255,255,255,0.14)',
-              boxShadow: '0 0 0 10px rgba(255,255,255,0.04), 0 0 0 22px rgba(255,255,255,0.02), 0 16px 48px rgba(0,0,0,0.4)',
-            }}>
+        /* Tight viewports */
+        @media (max-height: 680px) {
+          .bti-form-wrap { padding: 16px !important; }
+          .bti-heading-gap { margin-bottom: 14px !important; }
+          .bti-field-gap { gap: 10px !important; }
+          .bti-demo-gap { margin-top: 14px !important; }
+        }
+      `}</style>
+
+      <div className="bti-login">
+
+        {/* ════════════════════════════════════
+            LEFT — Product Identity Panel
+        ════════════════════════════════════ */}
+        <aside className="bti-left" style={{
+          width: 460, flexShrink: 0, flexDirection: 'column',
+          background: '#080e1c',
+          color: '#fff', height: '100%',
+          position: 'relative', overflow: 'hidden',
+          padding: '28px 32px',
+        }}>
+
+          {/* Dot grid texture */}
+          <div style={{
+            position: 'absolute', inset: 0, pointerEvents: 'none',
+            backgroundImage: 'radial-gradient(rgba(255,255,255,0.028) 1px, transparent 1px)',
+            backgroundSize: '20px 20px',
+          }} />
+          {/* Cyan glow — anchored bottom-left */}
+          <div style={{
+            position: 'absolute', bottom: -100, left: -80, width: 400, height: 400,
+            background: 'radial-gradient(circle, rgba(14,165,233,0.09) 0%, transparent 65%)',
+            pointerEvents: 'none',
+          }} />
+
+          {/* Subtle top scan line */}
+          <div style={{
+            position: 'absolute', top: 0, left: 0, right: 0, height: 1,
+            background: 'linear-gradient(90deg, transparent, rgba(14,165,233,0.4), transparent)',
+            pointerEvents: 'none',
+          }} />
+
+          <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', height: '100%' }}>
+
+            {/* ── Brand ── */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
               <div style={{
-                width: 50, height: 50, borderRadius: 14,
-                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
-                background: 'linear-gradient(135deg,#1e293b,#0f172a)',
-                boxShadow: '0 4px 16px rgba(15,23,42,0.5)',
+                width: 34, height: 34, borderRadius: 8, flexShrink: 0,
+                border: '1px solid rgba(14,165,233,0.35)',
+                background: 'rgba(14,165,233,0.1)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}>
-                <Shield size={22} className="text-white" />
-                <span style={{ fontSize: 6, fontWeight: 900, letterSpacing: '.18em', color: 'rgba(203,213,225,.8)' }}>BTI</span>
+                <Shield size={16} style={{ color: '#38bdf8' }} />
+              </div>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', letterSpacing: '-0.01em' }}>BTI Platform</div>
+                <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', marginTop: 1 }}>Behavioral Threat Intelligence</div>
               </div>
             </div>
-            <span style={{ fontSize: 9, fontWeight: 500, color: 'rgba(255,255,255,0.3)', marginTop: 10 }}>Continuous Monitoring</span>
-          </div>
-        </div>
-      </div>
 
-      {/* ── Four floating bubbles — desktop only, absolute relative to root ── */}
-      <div className="hidden lg:block">
-        {BUBBLES.map(b => <CapabilityBubble key={b.label} {...b} />)}
-      </div>
+            {/* ── Signal accent ── */}
+            <div style={{ display: 'flex', gap: 3, marginBottom: 10 }}>
+              {[1, 0.6, 0.3].map((o, i) => (
+                <div key={i} style={{ width: 20, height: 2, background: '#38bdf8', opacity: o, borderRadius: 1 }} />
+              ))}
+            </div>
 
-      {/* ══════════════════════════════════════
-          BRAND BAR — in flex flow, not absolute.
-          Eliminates nested overflow-y-auto layout
-          shift that caused the vertical movement.
-      ══════════════════════════════════════ */}
-      <div className="relative z-10 shrink-0 flex items-center gap-4 px-6 py-3">
-        <Link
-          to="/"
-          aria-label="BTI Platform — back to home"
-          className="flex items-center gap-3 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded-lg"
-        >
-          <div
-            className="shrink-0 transition-opacity group-hover:opacity-80"
-            style={{
-              width: 36, height: 36, borderRadius: 10,
-              background: 'linear-gradient(135deg,#1e293b,#0f172a)',
-              border: '1px solid rgba(255,255,255,0.12)',
-              boxShadow: '0 4px 16px rgba(15,23,42,0.5)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}
-          >
-            <Shield size={16} className="text-white" />
-          </div>
-          <div>
-            <p style={{ fontFamily: "'Sora',system-ui,sans-serif", fontSize: 14, fontWeight: 700, color: '#fff', lineHeight: 1 }}>
-              BTI Platform
-            </p>
-            <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>
-              Behavioral Threat Intelligence
-            </p>
-          </div>
-        </Link>
+            {/* ── Category label ── */}
+            <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '.09em', textTransform: 'uppercase', color: '#38bdf8', marginBottom: 10 }}>
+              Insider Threat Detection
+            </div>
 
-        <Link
-          to="/"
-          className="hidden sm:inline-flex items-center gap-1.5 text-[13px] font-medium text-white/65 hover:text-white transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 rounded px-1 py-0.5"
-        >
-          <ArrowLeft size={12} className="transition-transform group-hover:-translate-x-0.5" />
-          Back to Home
-        </Link>
-
-        {/* LIVE pill — moved into brand bar to eliminate the separate absolute element */}
-        <div
-          className="ml-auto flex items-center gap-1.5 px-2.5 py-1 rounded-full shrink-0"
-          style={{ background: 'rgba(22,163,74,0.15)', border: '1px solid rgba(22,163,74,0.3)' }}
-        >
-          <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse shrink-0" />
-          <span className="text-[10px] font-semibold text-green-400">LIVE</span>
-        </div>
-      </div>
-
-      {/* ══════════════════════════════════════
-          AUTH CARD AREA — flex-1 min-h-0 keeps
-          this div bounded to the remaining
-          viewport height. overflow-y-auto lets
-          it scroll internally on short viewports
-          without ever creating a document-level
-          scrollbar (which would cause layout shift).
-      ══════════════════════════════════════ */}
-      {/*
-        Content area: flex-col + items-center so the card wrapper is the only flex child.
-        my-auto on the card wrapper centers it when space allows, anchors to top when overflowing.
-        This prevents the CSS align-items:center split-overflow bug where the top of the card
-        slides above the scroll origin and becomes unreachable.
-      */}
-      <div className="flex-1 min-h-0 overflow-y-auto relative z-10 flex flex-col items-center px-4 py-3">
-        <div className="w-full max-w-[420px] my-auto">
-
-          {/* Mobile back to home */}
-          <Link
-            to="/"
-            className="sm:hidden inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white transition-colors mb-4 group"
-          >
-            <ArrowLeft size={12} className="transition-transform group-hover:-translate-x-0.5" />
-            Back to Home
-          </Link>
-
-          {/* Mobile brand — matches Landing nav branding */}
-          <div className="sm:hidden text-center mb-6">
-            <Link
-              to="/"
-              aria-label="BTI Platform — back to home"
-              className="inline-flex items-center justify-center mb-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded-2xl"
-            >
-              <div
-                className="w-14 h-14 rounded-2xl flex items-center justify-center transition-opacity hover:opacity-85"
-                style={{
-                  background: 'linear-gradient(135deg,#1e293b,#0f172a)',
-                  boxShadow: '0 4px 20px rgba(15,23,42,0.4)',
-                }}
-              >
-                <Shield size={26} className="text-white" />
-              </div>
-            </Link>
-            <h1
-              className="text-2xl font-bold text-white"
-              style={{ fontFamily: "'Sora',system-ui,sans-serif" }}
-            >
-              BTI Platform
+            {/* ── Main headline ── */}
+            <h1 style={{
+              fontFamily: "'Sora', system-ui, sans-serif",
+              fontSize: 24, fontWeight: 800, lineHeight: 1.2, letterSpacing: '-0.03em',
+              margin: '0 0 10px', color: '#fff',
+            }}>
+              Catch threats{' '}
+              <span style={{ color: '#38bdf8' }}>before they become incidents.</span>
             </h1>
-            <p className="text-slate-400 text-sm mt-1">Behavioral Threat Intelligence</p>
-          </div>
 
-          {/* ── Form card — refined to match Landing design language ── */}
-          <div
-            className="rounded-2xl overflow-hidden bg-white animate-slide-in"
-            style={{
-              boxShadow: '0 24px 48px rgba(0,0,0,0.3), 0 8px 16px rgba(0,0,0,0.15)',
-              border: '1px solid rgba(255,255,255,0.1)',
-            }}
-          >
-            {/* Dark header — same gradient as Landing nav/btn-primary */}
-            <div
-              className="px-5 py-2.5 flex items-center gap-3"
-              style={{
-                background: 'linear-gradient(135deg,#0f172a,#1e293b)',
-                borderBottom: '1px solid rgba(255,255,255,0.06)',
-              }}
-            >
-              <div
-                style={{
-                  width: 28, height: 28, borderRadius: 8,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  background: 'rgba(255,255,255,0.08)',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  flexShrink: 0,
-                }}
-              >
-                <Shield size={13} className="text-white" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p style={{ fontFamily: "'Sora',system-ui,sans-serif", fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1 }}>Secure Authentication</p>
-                <p style={{ fontSize: 10, color: 'rgba(148,163,184,0.9)', marginTop: 3 }}>BTI Platform · Internal Access</p>
-              </div>
-              <div
-                className="flex items-center gap-1.5 px-2 py-0.5 rounded-full shrink-0"
-                style={{ background: 'rgba(22,163,74,0.2)', border: '1px solid rgba(22,163,74,0.35)' }}
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-                <span style={{ fontSize: 9, fontWeight: 700, color: '#4ade80', letterSpacing: '.06em' }}>SECURE</span>
+            {/* ── Description ── */}
+            <p style={{ fontSize: 12, lineHeight: 1.6, color: 'rgba(255,255,255,0.45)', margin: '0 0 16px' }}>
+              Three ML models, one fused behavioral signal. SOC-grade case management — self-hosted.
+            </p>
+
+            {/* Spacer — pushes stats+preview to vertical center */}
+            <div style={{ flex: 1 }} />
+
+            {/* ── Stats strip ── */}
+            <div style={{
+              display: 'flex', alignItems: 'stretch', gap: 0,
+              border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, overflow: 'hidden',
+            }}>
+              {[
+                { value: '3',    label: 'ML Models' },
+                { value: '40+',  label: 'MITRE TTPs' },
+                { value: '0.80', label: 'XGB AUROC' },
+              ].map((s, i) => (
+                <div key={s.label} style={{
+                  flex: 1, padding: '10px 14px', textAlign: 'center',
+                  borderLeft: i > 0 ? '1px solid rgba(255,255,255,0.08)' : undefined,
+                  background: 'rgba(255,255,255,0.03)',
+                }}>
+                  <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 18, fontWeight: 800, color: '#fff', lineHeight: 1 }}>{s.value}</div>
+                  <div style={{ fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.3)', marginTop: 5, textTransform: 'uppercase', letterSpacing: '.06em' }}>{s.label}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* ── Threat preview ── */}
+            <div style={{ marginTop: 16 }}>
+              <div style={{
+                background: 'rgba(255,255,255,0.04)',
+                border: '1px solid rgba(255,255,255,0.09)',
+                borderRadius: 8, overflow: 'hidden',
+              }}>
+                {/* Window chrome */}
+                <div style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                  padding: '7px 11px',
+                  background: 'rgba(0,0,0,0.2)',
+                  borderBottom: '1px solid rgba(255,255,255,0.06)',
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ display: 'flex', gap: 3 }}>
+                      {['#ef4444','#f59e0b','#22c55e'].map(c => (
+                        <span key={c} style={{ width: 5, height: 5, borderRadius: '50%', background: c, opacity: 0.7 }} />
+                      ))}
+                    </span>
+                    <Activity size={9} style={{ color: '#38bdf8' }} />
+                    <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', fontWeight: 600 }}>Threat overview</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: 1, height: 16 }}>
+                    {CHART_BARS.map((h, i) => (
+                      <div key={i} style={{
+                        width: 2, height: `${h}%`, borderRadius: 1,
+                        background: i >= 12 ? '#38bdf8' : 'rgba(255,255,255,0.15)',
+                      }} />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Score rows */}
+                {PREVIEW_ROWS.map((row, i) => (
+                  <div key={row.id} style={{
+                    display: 'flex', alignItems: 'center', gap: 8,
+                    padding: '6px 11px',
+                    borderTop: i > 0 ? '1px solid rgba(255,255,255,0.05)' : undefined,
+                  }}>
+                    <div style={{ width: 3, height: 20, borderRadius: 2, background: row.color, flexShrink: 0 }} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, fontWeight: 700, color: '#fff' }}>{row.id}</div>
+                      <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.3)', marginTop: 1 }}>{row.dept}</div>
+                    </div>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ height: 2, borderRadius: 1, background: 'rgba(255,255,255,0.1)' }}>
+                        <div style={{ height: '100%', width: `${row.score * 100}%`, background: row.color, borderRadius: 1 }} />
+                      </div>
+                    </div>
+                    <span style={{
+                      fontSize: 8, fontWeight: 700, padding: '1px 5px', borderRadius: 3,
+                      color: row.color, background: `${row.color}22`, letterSpacing: '.04em',
+                    }}>{row.band}</span>
+                  </div>
+                ))}
               </div>
             </div>
 
-            {/* Form body */}
-            <div className="p-4" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
-              <div className="mb-3">
-                <h2
-                  className="text-text-primary"
-                  style={{ fontFamily: "'Sora',system-ui,sans-serif", fontSize: 20, fontWeight: 800, letterSpacing: '-.02em', lineHeight: 1.2 }}
-                >
+            {/* Spacer — balances bottom */}
+            <div style={{ flex: 1 }} />
+
+          </div>
+        </aside>
+
+        {/* ════════════════════════════════════
+            RIGHT — Authentication
+        ════════════════════════════════════ */}
+        <div style={{
+          flex: 1, display: 'flex', flexDirection: 'column',
+          background: '#fff', minWidth: 0, height: '100%', overflow: 'hidden',
+        }}>
+
+          {/* Top bar */}
+          <header style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            height: 48, padding: '0 32px', flexShrink: 0,
+            borderBottom: '1px solid #f1f5f9',
+          }}>
+            {/* Mobile brand (hidden on desktop) */}
+            <div className="bti-m-logo" style={{ alignItems: 'center', gap: 7 }}>
+              <div style={{ width: 26, height: 26, borderRadius: 6, background: '#080e1c', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Shield size={13} style={{ color: '#38bdf8' }} />
+              </div>
+              <span style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>BTI Platform</span>
+            </div>
+
+            <Link to="/" className="bti-back" style={{
+              display: 'flex', alignItems: 'center', gap: 5,
+              fontSize: 12, fontWeight: 500, color: '#64748b', textDecoration: 'none',
+            }}
+              onMouseEnter={e => e.currentTarget.style.color = '#0f172a'}
+              onMouseLeave={e => e.currentTarget.style.color = '#64748b'}
+            >
+              <ArrowLeft size={13} /> Back to Home
+            </Link>
+
+          </header>
+
+          {/* Auth form — vertically centered */}
+          <main className="bti-form-wrap" style={{
+            flex: 1, minHeight: 0, overflowY: 'auto',
+            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+            padding: '24px 32px 0',
+          }}>
+            <div style={{ width: '100%', maxWidth: 360 }}>
+
+              {/* ── Heading ── */}
+              <div className="bti-heading-gap" style={{ marginBottom: 22 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                  <div style={{
+                    width: 34, height: 34, borderRadius: 8, flexShrink: 0,
+                    background: '#080e1c',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  }}>
+                    <Shield size={16} style={{ color: '#38bdf8' }} />
+                  </div>
+                  <div style={{ fontSize: 10, fontWeight: 600, color: '#94a3b8', letterSpacing: '.04em' }}>
+                    Secure authentication
+                  </div>
+                </div>
+                <h2 style={{
+                  fontFamily: "'Sora', system-ui, sans-serif",
+                  fontSize: 24, fontWeight: 800, letterSpacing: '-0.025em',
+                  color: '#080e1c', margin: '0 0 6px',
+                }}>
                   Welcome back
                 </h2>
-                <p className="login-hide-short" style={{ fontSize: 14, color: '#94a3b8', marginTop: 4, lineHeight: 1.5 }}>
-                  Sign in to your account to continue
-                </p>
+                {/* Cyan accent mark */}
+                <div style={{ display: 'flex', gap: 2 }}>
+                  <div style={{ width: 24, height: 2, background: '#0ea5e9', borderRadius: 1 }} />
+                  <div style={{ width: 6,  height: 2, background: '#0ea5e9', borderRadius: 1, opacity: 0.4 }} />
+                </div>
               </div>
 
+              {/* Error */}
               {error && (
-                <div
-                  className="flex items-center gap-2 p-3 rounded-lg text-[12px] mb-4"
-                  style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626' }}
-                >
-                  <AlertCircle size={13} className="shrink-0" />
+                <div style={{
+                  display: 'flex', alignItems: 'center', gap: 8,
+                  padding: '8px 12px', borderRadius: 7, marginBottom: 14,
+                  background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', fontSize: 12,
+                }}>
+                  <AlertCircle size={13} style={{ flexShrink: 0 }} />
                   {error}
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} className="space-y-2.5">
-                <div>
-                  <label className="label">Email Address</label>
-                  <input
-                    className="input"
-                    type="email"
-                    placeholder="analyst@bti.local"
-                    value={form.username}
-                    onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
-                    required
-                  />
+              {/* Form */}
+              <form onSubmit={handleSubmit}>
+                <div className="bti-field-gap" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+
+                  {/* Email */}
+                  <div>
+                    <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#334155', marginBottom: 5 }}>
+                      Email address
+                    </label>
+                    <div style={{ position: 'relative' }}>
+                      <Mail size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} />
+                      <input
+                        type="email" placeholder="analyst@bti.local"
+                        autoComplete="username" autoCapitalize="none" spellCheck={false} required
+                        value={form.username}
+                        onChange={e => { setForm(f => ({ ...f, username: e.target.value })); setSelectedRole(''); setError('') }}
+                        className="bti-field"
+                        style={{
+                          width: '100%', boxSizing: 'border-box',
+                          paddingLeft: 32, paddingRight: 12, paddingTop: 9, paddingBottom: 9,
+                          border: '1px solid #e2e8f0', borderRadius: 7,
+                          fontSize: 13, color: '#0f172a', background: '#fff',
+                          outline: 'none', transition: 'border-color .15s, box-shadow .15s',
+                        }}
+                        onFocus={e => { e.target.style.borderColor = '#0ea5e9'; e.target.style.boxShadow = '0 0 0 3px rgba(14,165,233,0.12)' }}
+                        onBlur={e =>  { e.target.style.borderColor = '#e2e8f0'; e.target.style.boxShadow = 'none' }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Password */}
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
+                      <label style={{ fontSize: 11, fontWeight: 600, color: '#334155' }}>Password</label>
+                      <button type="button" onClick={() => setForgotOpen(v => !v)}
+                        style={{ fontSize: 11, fontWeight: 500, color: '#0ea5e9', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                        Forgot password?
+                      </button>
+                    </div>
+                    <div style={{ position: 'relative' }}>
+                      <Lock size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} />
+                      <input
+                        ref={passwordRef}
+                        type={showPw ? 'text' : 'password'} placeholder="••••••••"
+                        autoComplete="current-password" required
+                        value={form.password}
+                        onChange={e => { setForm(f => ({ ...f, password: e.target.value })); setSelectedRole(''); setError('') }}
+                        className="bti-field"
+                        style={{
+                          width: '100%', boxSizing: 'border-box',
+                          paddingLeft: 32, paddingRight: 36, paddingTop: 9, paddingBottom: 9,
+                          border: '1px solid #e2e8f0', borderRadius: 7,
+                          fontSize: 13, color: '#0f172a', background: '#fff',
+                          outline: 'none', transition: 'border-color .15s, box-shadow .15s',
+                        }}
+                        onFocus={e => { e.target.style.borderColor = '#0ea5e9'; e.target.style.boxShadow = '0 0 0 3px rgba(14,165,233,0.12)' }}
+                        onBlur={e =>  { e.target.style.borderColor = '#e2e8f0'; e.target.style.boxShadow = 'none' }}
+                      />
+                      <button type="button" onClick={() => setShowPw(v => !v)}
+                        aria-label={showPw ? 'Hide password' : 'Show password'}
+                        style={{ position: 'absolute', right: 9, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8', display: 'flex', alignItems: 'center', padding: 2 }}>
+                        {showPw ? <EyeOff size={14} /> : <Eye size={14} />}
+                      </button>
+                    </div>
+                    {forgotOpen && (
+                      <div style={{
+                        marginTop: 7, display: 'flex', alignItems: 'flex-start', gap: 7,
+                        padding: '7px 10px', borderRadius: 7,
+                        background: '#f0f9ff', border: '1px solid #bae6fd', color: '#0369a1',
+                        fontSize: 11, lineHeight: 1.5,
+                      }}>
+                        <AlertTriangle size={12} style={{ flexShrink: 0, marginTop: 1 }} />
+                        Contact your administrator to reset your password.
+                      </div>
+                    )}
+                  </div>
+
                 </div>
 
-                <div>
-                  <div className="flex items-baseline justify-between mb-1.5">
-                    <span className="label" style={{ marginBottom: 0 }}>Password</span>
-                    <button
-                      type="button"
-                      className="text-xs font-medium text-text-secondary hover:text-text-primary hover:underline transition-colors"
-                      onClick={() => alert('Contact your administrator to reset your password.')}
-                    >
-                      Forgot password?
-                    </button>
-                  </div>
-                  <div className="relative">
-                    <input
-                      className="input pr-10"
-                      type={showPw ? 'text' : 'password'}
-                      placeholder="••••••••"
-                      value={form.password}
-                      onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPw(v => !v)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-secondary transition-colors"
-                    >
-                      {showPw ? <EyeOff size={14} /> : <Eye size={14} />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Sign In button — matches Landing hero CTA style */}
+                {/* Sign In button — CYAN */}
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full flex items-center justify-center gap-2 rounded-lg text-sm font-bold text-white transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:ring-offset-1 focus-visible:ring-offset-[#1e293b] py-[9px] px-6"
                   style={{
-                    background: 'linear-gradient(135deg,#0f172a,#1e293b)',
-                    boxShadow: '0 2px 8px rgba(15,23,42,0.4), inset 0 1px 0 rgba(255,255,255,0.08)',
+                    width: '100%', marginTop: 16,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
+                    padding: '10px 16px', borderRadius: 7, border: 'none',
+                    cursor: loading ? 'not-allowed' : 'pointer',
+                    background: loading ? '#94a3b8' : '#0284c7',
+                    color: '#fff', fontSize: 13, fontWeight: 600,
+                    letterSpacing: '.01em',
+                    boxShadow: loading ? 'none' : '0 2px 12px rgba(2,132,199,0.3)',
+                    transition: 'background .15s, box-shadow .15s',
                   }}
-                  onMouseEnter={e => {
-                    if (!loading) {
-                      e.currentTarget.style.background = 'linear-gradient(135deg,#1e293b,#1e293b)'
-                      e.currentTarget.style.boxShadow  = '0 4px 16px rgba(15,23,42,0.5), inset 0 1px 0 rgba(255,255,255,0.08)'
-                    }
-                  }}
-                  onMouseLeave={e => {
-                    if (!loading) {
-                      e.currentTarget.style.background = 'linear-gradient(135deg,#0f172a,#1e293b)'
-                      e.currentTarget.style.boxShadow  = '0 2px 8px rgba(15,23,42,0.4), inset 0 1px 0 rgba(255,255,255,0.08)'
-                    }
-                  }}
+                  onMouseEnter={e => { if (!loading) { e.currentTarget.style.background = '#0369a1'; e.currentTarget.style.boxShadow = '0 4px 16px rgba(2,132,199,0.4)' } }}
+                  onMouseLeave={e => { if (!loading) { e.currentTarget.style.background = '#0284c7'; e.currentTarget.style.boxShadow = '0 2px 12px rgba(2,132,199,0.3)' } }}
                 >
                   {loading ? (
                     <>
-                      <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      Authenticating...
+                      <span style={{
+                        width: 13, height: 13, border: '2px solid rgba(255,255,255,0.3)',
+                        borderTopColor: '#fff', borderRadius: '50%',
+                        animation: 'bti-spin 0.7s linear infinite', flexShrink: 0,
+                      }} />
+                      Authenticating…
                     </>
-                  ) : (
-                    <>
-                      Sign In
-                      <ChevronRight size={14} className="opacity-70" />
-                    </>
-                  )}
+                  ) : 'Sign In'}
                 </button>
               </form>
 
-              {/* Demo access */}
-              <div className="mt-3 pt-2.5 border-t border-border">
-                <p
-                  className="mb-1.5 login-hide-short"
-                  style={{ fontSize: 10, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: '#94a3b8' }}
-                >
-                  Quick Demo Access
-                </p>
-                <div className="grid grid-cols-2 gap-1 login-grid-short">
-                  {DEMO_USERS.map(([email, role, color]) => (
-                    <button
-                      key={email}
-                      onClick={() => setForm({ username: email, password: 'password' })}
-                      className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg transition-all text-left border border-border hover:border-border-strong hover:bg-bg-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#0f172a]/30"
-                    >
-                      <div
-                        className="w-5 h-5 rounded-md flex items-center justify-center text-[9px] font-bold text-white shrink-0"
-                        style={{ background: color }}
-                      >
-                        {role[0]}
-                      </div>
-                      <span className="text-[11px] font-semibold text-text-primary truncate">{role}</span>
-                    </button>
-                  ))}
+              {/* ── Demo access ── */}
+              <div className="bti-demo-gap" style={{ marginTop: 20 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                  <div style={{ flex: 1, height: '1px', background: '#f1f5f9' }} />
+                  <span style={{ fontSize: 10, color: '#94a3b8', fontWeight: 500, letterSpacing: '.02em' }}>Quick access</span>
+                  <div style={{ flex: 1, height: '1px', background: '#f1f5f9' }} />
                 </div>
+
+                {/* 4-across role selector */}
+                <div style={{
+                  display: 'grid', gridTemplateColumns: 'repeat(4,1fr)',
+                  border: '1px solid #e2e8f0', borderRadius: 8, overflow: 'hidden',
+                }}>
+                  {DEMO_USERS.map((user, i) => {
+                    const Icon = user.icon
+                    const isSel = selectedRole === user.role
+                    const isHov = hovered === user.role && !isSel
+                    return (
+                      <button
+                        key={user.email}
+                        type="button"
+                        onClick={() => selectDemo(user)}
+                        onMouseEnter={() => setHovered(user.role)}
+                        onMouseLeave={() => setHovered(null)}
+                        style={{
+                          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+                          gap: 5, padding: '10px 4px',
+                          cursor: 'pointer', border: 'none',
+                          borderLeft: i > 0 ? '1px solid #e2e8f0' : 'none',
+                          background: isSel ? '#080e1c' : isHov ? '#f8fafc' : '#fff',
+                          transition: 'background .12s',
+                        }}
+                      >
+                        <div style={{
+                          width: 26, height: 26, borderRadius: 6, flexShrink: 0,
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          background: isSel ? 'rgba(14,165,233,0.15)' : '#f1f5f9',
+                          transition: 'background .12s',
+                        }}>
+                          <Icon size={12} style={{ color: isSel ? '#38bdf8' : '#64748b' }} />
+                        </div>
+                        <span style={{
+                          fontSize: 10, fontWeight: 600, lineHeight: 1,
+                          color: isSel ? '#fff' : '#475569',
+                          transition: 'color .12s',
+                        }}>{user.role}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {selectedRole && (
+                  <p style={{ marginTop: 7, fontSize: 11, color: '#0284c7', textAlign: 'center' }}>
+                    {selectedRole} · click Sign In to continue
+                  </p>
+                )}
               </div>
+
             </div>
-          </div>
+          </main>
 
-        </div>{/* end card wrapper */}
-      </div>{/* end content area */}
+        </div>
 
-    </div>
+      </div>
+    </>
   )
 }

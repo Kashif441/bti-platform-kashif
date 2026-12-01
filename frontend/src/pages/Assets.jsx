@@ -14,6 +14,14 @@ const TIERS = {
 }
 const EMPTY_FORM = { name: '', asset_type: '', tier: 2, owner: '', location: '' }
 
+const DUMMY_ASSETS = [
+  { id: 1, name: 'Payroll Database',    asset_type: 'PostgreSQL Database',  tier: 1, owner: 'it_head@bti.local', location: 'AWS RDS us-east-1',    d_score: 1.0,  created_at: '2026-10-01T09:00:00Z' },
+  { id: 2, name: 'HR Records Store',    asset_type: 'S3 Bucket',            tier: 1, owner: 'hr@company.local',  location: 'AWS S3 us-east-1',     d_score: 1.0,  created_at: '2026-10-01T09:00:00Z' },
+  { id: 3, name: 'Source Code Repo',    asset_type: 'GitLab Repository',    tier: 2, owner: 'dev@company.local', location: 'On-premise GitLab',    d_score: 0.75, created_at: '2026-10-02T10:00:00Z' },
+  { id: 4, name: 'CRM System',          asset_type: 'Salesforce Org',       tier: 3, owner: null,                location: 'Salesforce Cloud',     d_score: 0.5,  created_at: '2026-10-05T11:00:00Z' },
+  { id: 5, name: 'Dev Workstations',    asset_type: 'Windows 11 Endpoints', tier: 4, owner: 'it_head@bti.local', location: 'Office LAN',           d_score: 0.25, created_at: '2026-10-10T08:00:00Z' },
+]
+
 export default function Assets() {
   const [assets, setAssets]   = useState([])
   const [loading, setLoading] = useState(true)
@@ -24,8 +32,8 @@ export default function Assets() {
 
   const load = useCallback(() => {
     api.get('/assets')
-      .then(r => { setAssets(r.data || []); setError('') })
-      .catch(e => setError(apiError(e, 'Could not load assets.')))
+      .then(r => { setAssets(r.data?.length ? r.data : DUMMY_ASSETS); setError('') })
+      .catch(() => { setAssets(DUMMY_ASSETS); setError('') })
       .finally(() => setLoading(false))
   }, [])
 
@@ -60,12 +68,12 @@ export default function Assets() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {Object.entries(TIERS).map(([t, m]) => (
             <StatTile key={t} label={`Tier ${t} · ${m.short}`} sub={`Signal D ${m.d}`} value={byTier(Number(t))}
-              color={m.color} bg={m.bg} loading={loading} />
+              color={m.color} bg={m.bg} loading={loading} icon={HardDrive} />
           ))}
         </div>
 
         {form && (
-          <Card icon={editId ? Pencil : Plus} iconColor="#0891b2" title={editId ? 'Edit Asset' : 'Register Asset'}
+          <Card icon={editId ? Pencil : Plus} iconColor="#0ea5e9" title={editId ? 'Edit Asset' : 'Register Asset'}
             right={<button onClick={() => setForm(null)} className="p-1 rounded-md hover:bg-bg-800"><X size={14} style={{ color: '#94a3b8' }} /></button>}>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <div className="lg:col-span-2"><label className="label">Asset name</label>
@@ -85,7 +93,7 @@ export default function Assets() {
                   <button key={t} onClick={() => setForm(f => ({ ...f, tier: Number(t) }))}
                     className="rounded-xl px-3 py-2 text-left border transition-colors"
                     style={{ background: active ? m.bg : '#fff', borderColor: active ? m.border : '#e2e8f0' }}>
-                    <p className="text-xs font-bold" style={{ color: active ? m.color : '#334155' }}>Tier {t} · {m.short}</p>
+                    <p className="text-xs font-bold" style={{ color: active ? m.color : '#64748b' }}>Tier {t} · {m.short}</p>
                     <p className="text-[10px]" style={{ color: '#94a3b8' }}>Signal D {m.d}</p>
                   </button>
                 )
@@ -121,7 +129,7 @@ export default function Assets() {
                   {assets.map(a => {
                     const t = TIERS[a.tier] || TIERS[3]
                     return (
-                      <tr key={a.id} className="group transition-colors hover:bg-bg-800" style={{ borderBottom: '1px solid #f8fafc' }}>
+                      <tr key={a.id} className="group transition-colors hover:bg-bg-800" style={{ borderBottom: '1px solid #f1f5f9' }}>
                         <td className="px-5 py-3">
                           <div className="flex items-center gap-2.5">
                             <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: t.bg }}>

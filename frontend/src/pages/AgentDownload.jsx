@@ -1,6 +1,7 @@
 ﻿import { useState, useEffect } from 'react'
 import { Download, CheckCircle, AlertCircle, ShieldCheck, Trash2, Monitor } from 'lucide-react'
 import AppLayout from '../components/layout/AppLayout'
+import { CARD_SHADOW } from '../utils/ui'
 import api from '../api/client'
 
 export default function AgentDownload() {
@@ -18,7 +19,6 @@ export default function AgentDownload() {
   const downloadAgent = () => {
     setDownloading(true)
     setResult(null)
-    // timeout: 0 = no limit — the zip is ~73 MB and would exceed the default 15 s on slow connections
     api.get('/agent/download', { responseType: 'blob', timeout: 0 })
       .then(r => {
         const url      = URL.createObjectURL(new Blob([r.data], { type: 'application/zip' }))
@@ -26,7 +26,6 @@ export default function AgentDownload() {
         const filename = r.headers['content-disposition']?.match(/filename="(.+?)"/)?.[1] || 'bti-agent.zip'
         a.href         = url
         a.download     = filename
-        // Must be in the DOM for Firefox and some Chromium builds to trigger the save dialog
         a.style.display = 'none'
         document.body.appendChild(a)
         a.click()
@@ -58,19 +57,12 @@ export default function AgentDownload() {
     <AppLayout title="Endpoint Agent" subtitle="Download and manage your monitoring agent">
       <div className="max-w-2xl mx-auto space-y-5">
 
-        {/* Page header */}
-        <div>
-          <h1 className="text-xl font-bold text-text-primary">Endpoint Agent</h1>
-          <p className="text-sm text-text-secondary mt-0.5">Download, deploy and manage the BTI Windows monitoring agent</p>
-        </div>
-
         <div className="space-y-4">
 
-        {/* Download card */}
-        <div className="card p-6">
+        <div className="bg-white rounded-2xl p-6" style={{ boxShadow: CARD_SHADOW }}>
           <div className="flex items-center gap-3 mb-5">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center"
-              style={{ background: 'linear-gradient(135deg, #0f172a, #0f172a)' }}>
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center"
+              style={{ background: '#0f172a' }}>
               <Monitor size={18} className="text-white" />
             </div>
             <div>
@@ -79,7 +71,6 @@ export default function AgentDownload() {
             </div>
           </div>
 
-          {/* Steps */}
           <div className="space-y-3 mb-5">
             {[
               { n: '1', title: 'Download the agent', desc: 'Click below — you will receive a small zip with two files: bti-agent.exe and your unique agent-config.json.' },
@@ -122,12 +113,11 @@ export default function AgentDownload() {
           )}
         </div>
 
-        {/* Token list */}
-        <div className="card p-5">
-          <div className="flex items-center gap-2 mb-4">
-            <ShieldCheck size={14} className="text-accent-blue" />
-            <h3 className="text-sm font-semibold text-text-primary">Your Agent Tokens</h3>
-            <span className="ml-auto text-xs text-text-muted">{activeTokens.length} active</span>
+        <div className="bg-white rounded-2xl p-5" style={{ boxShadow: CARD_SHADOW }}>
+          <div className="flex items-center gap-2 mb-4" style={{ borderBottom: '1px solid #f1f5f9', paddingBottom: '0.75rem' }}>
+            <ShieldCheck size={13} style={{ color: '#94a3b8' }} />
+            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: '#94a3b8' }}>Your Agent Tokens</span>
+            <span className="ml-auto text-[11px]" style={{ color: '#94a3b8' }}>{activeTokens.length} active</span>
           </div>
 
           {tokens.length === 0 ? (

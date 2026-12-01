@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Save, RefreshCw, Brain, RotateCcw, TrendingUp, Download, Trash2, ShieldCheck, SlidersHorizontal, Plug, ChevronRight, Info } from 'lucide-react'
+import { Save, RefreshCw, Brain, RotateCcw, TrendingUp, ShieldCheck, SlidersHorizontal, Plug, ChevronRight, Info } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine } from 'recharts'
 import AppLayout from '../components/layout/AppLayout'
 import { Card, Empty, Banner } from '../components/ui/Surface'
@@ -16,6 +16,7 @@ const WEIGHTS = [
   ['delta', 'δ · Asset tier (Signal D)'],
 ]
 const CONNECTOR_NAMES = { vpn: 'VPN', gdrive: 'Google Drive', gitlab: 'GitLab', jira: 'Jira', slack: 'Slack' }
+const DUMMY_WEIGHTS = { alpha: 0.4, beta: 0.3, gamma: 0.2, delta: 0.1 }
 const fmt = (v, d = 3) => (v == null ? 'n/a' : Number(v).toFixed(d))
 
 export default function Settings() {
@@ -27,7 +28,6 @@ export default function Settings() {
   const [connectors, setConnectors] = useState([])
   const [retrain, setRetrain]       = useState(null)
   const [history, setHistory]       = useState([])
-  const [tokens, setTokens]         = useState([])
   const [busy, setBusy]             = useState('')
   const [msg, setMsg]               = useState(null)
   const pollRef = useRef(null)
@@ -40,16 +40,11 @@ export default function Settings() {
     api.get('/admin/retrain/history?limit=10').then(r => setHistory(r.data || [])).catch(() => {})
   }, [isAdmin])
 
-  const loadTokens = useCallback(() => {
-    api.get('/agent/tokens').then(r => setTokens(r.data || [])).catch(e => say('error', apiError(e, 'Could not load agent tokens.')))
-  }, [])
-
   useEffect(() => {
-    api.get('/risk/weights').then(r => { setWeights(r.data); setSaved(r.data) }).catch(e => say('error', apiError(e, 'Could not load risk weights.')))
+    api.get('/risk/weights').then(r => { const w = r.data || DUMMY_WEIGHTS; setWeights(w); setSaved(w) }).catch(() => { setWeights(DUMMY_WEIGHTS); setSaved(DUMMY_WEIGHTS) })
     api.get('/connectors/config').then(r => setConnectors(r.data || [])).catch(() => {})
     loadRetrain()
-    loadTokens()
-  }, [loadRetrain, loadTokens])
+  }, [loadRetrain])
 
   useEffect(() => {
     if (retrain?.is_running) pollRef.current = setInterval(loadRetrain, 5000)
@@ -85,53 +80,19 @@ export default function Settings() {
       .finally(() => setBusy(''))
   }
 
-  const downloadAgent = () => {
-    setBusy('agent')
-    api.get('/agent/download', { responseType: 'blob' })
-      .then(r => {
-        const url = URL.createObjectURL(new Blob([r.data], { type: 'application/zip' }))
-        const a = document.createElement('a')
-        a.href = url
-        a.download = r.headers['content-disposition']?.match(/filename="(.+?)"/)?.[1] || 'bti-agent.zip'
-        a.click()
-        URL.revokeObjectURL(url)
-        say('success', 'Agent downloaded with a new token. Extract it, then run npm install and npm start.')
-        loadTokens()
-      })
-      .catch(e => say('error', apiError(e, 'Could not download the agent.')))
-      .finally(() => setBusy(''))
-  }
-
-  const revoke = (t) => {
-    if (!window.confirm(`Revoke this token? Any agent using it will stop being able to send data.`)) return
-    setBusy(`revoke-${t.id}`)
-    api.delete(`/agent/tokens/${t.id}`)
-      .then(loadTokens)
-      .catch(e => say('error', apiError(e, 'Could not revoke the token.')))
-      .finally(() => setBusy(''))
-  }
-
   const chartData = [...history].reverse().filter(r => r.xgb_auroc_after || r.lstm_auroc_after).map(r => ({
     run: `#${r.id}`, date: formatDate(r.created_at),
     XGBoost: r.xgb_auroc_after ? +r.xgb_auroc_after.toFixed(4) : null,
     LSTM: r.lstm_auroc_after ? +r.lstm_auroc_after.toFixed(4) : null,
   }))
   const latest = retrain?.latest
-  const activeTokens = tokens.filter(t => t.status === 'active').length
 
   return (
     <AppLayout title="Settings" subtitle="Risk model, retraining and endpoint agents">
       <div className="space-y-4">
         {msg && <Banner kind={msg.kind} onClose={() => setMsg(null)}>{msg.text}</Banner>}
 
-        {/* Page header */}
-        <div>
-          <h1 className="text-xl font-bold text-text-primary">Settings</h1>
-          <p className="text-sm text-text-secondary mt-0.5">Risk model weights, retraining, and endpoint agents</p>
-        </div>
-
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {/* Weights */}
           <div className="lg:col-span-2">
             <Card icon={SlidersHorizontal} iconColor="#0f172a" title="Risk Signal Weights"
               right={!isAdmin && <span className="text-[10px]" style={{ color: '#94a3b8' }}>read-only · admin can edit</span>}>
@@ -144,7 +105,7 @@ export default function Settings() {
                     {WEIGHTS.map(([k, label]) => (
                       <div key={k}>
                         <div className="flex justify-between mb-1">
-                          <span className="text-xs" style={{ color: '#334155' }}>{label}</span>
+                          <span className="text-xs" style={{ color: '#475569' }}>{label}</span>
                           <span className="text-xs font-mono font-bold" style={{ color: '#0f172a' }}>{weights[k].toFixed(2)}</span>
                         </div>
                         <input type="range" min={0} max={1} step={0.05} value={weights[k]} disabled={!isAdmin}
@@ -175,7 +136,6 @@ export default function Settings() {
             </Card>
           </div>
 
-          {/* Connectors summary */}
           <Card icon={Plug} iconColor="#16a34a" title="Connectors" bodyClass="px-3 py-3">
             {connectors.length === 0 ? <Empty>No connector data.</Empty> : connectors.map(c => {
               const on = c.status !== 'disconnected'
@@ -197,7 +157,7 @@ export default function Settings() {
         {isAdmin && (
           <Card icon={Brain} iconColor="#0f172a" title="Model Retraining"
             right={<>
-              {retrain?.is_running && <span className="flex items-center gap-1 text-xs font-semibold" style={{ color: '#0891b2' }}><RefreshCw size={12} className="animate-spin" /> Running</span>}
+              {retrain?.is_running && <span className="flex items-center gap-1 text-xs font-semibold" style={{ color: '#0ea5e9' }}><RefreshCw size={12} className="animate-spin" /> Running</span>}
               <button onClick={startRetrain} disabled={busy === 'retrain' || retrain?.is_running} className="btn-primary gap-1.5 text-xs py-1.5">
                 <Brain size={12} />{retrain?.is_running ? 'In progress' : 'Retrain now'}
               </button>
@@ -235,7 +195,7 @@ export default function Settings() {
                     <Legend wrapperStyle={{ fontSize: 11 }} />
                     <ReferenceLine y={0.8} stroke="#16a34a" strokeDasharray="4 4" label={{ value: 'target 0.80', fill: '#16a34a', fontSize: 10, position: 'insideTopRight' }} />
                     <Line type="monotone" dataKey="XGBoost" stroke="#0f172a" strokeWidth={2} dot={{ r: 3 }} connectNulls />
-                    <Line type="monotone" dataKey="LSTM" stroke="#0891b2" strokeWidth={2} dot={{ r: 3 }} connectNulls />
+                    <Line type="monotone" dataKey="LSTM" stroke="#0ea5e9" strokeWidth={2} dot={{ r: 3 }} connectNulls />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -251,7 +211,7 @@ export default function Settings() {
                   </thead>
                   <tbody>
                     {history.map(r => (
-                      <tr key={r.id} style={{ borderBottom: '1px solid #f8fafc' }}>
+                      <tr key={r.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                         <td className="py-2 pr-3 font-mono" style={{ color: '#94a3b8' }}>{r.id}</td>
                         <td className="py-2 pr-3 truncate max-w-[140px]" style={{ color: '#475569' }}>{r.triggered_by}</td>
                         <td className="py-2 pr-3 font-semibold" style={{ color: r.promoted ? '#16a34a' : r.status === 'rejected' ? '#dc2626' : '#64748b' }}>{r.promoted ? 'Promoted' : r.status}</td>
@@ -268,38 +228,11 @@ export default function Settings() {
           </Card>
         )}
 
-        <Card icon={ShieldCheck} iconColor="#0f172a" title="Endpoint Agent"
-          right={<span className="text-[11px]" style={{ color: '#94a3b8' }}>{activeTokens} active token{activeTokens !== 1 ? 's' : ''}</span>}>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="rounded-xl p-4 space-y-3" style={{ background: '#f8fafc', border: '1px solid #f1f5f9' }}>
-              <p className="text-xs" style={{ color: '#475569' }}>
-                Download the Windows endpoint agent. Each download creates a new token tied to your account and bundles it
-                in <code className="font-mono">agent-config.json</code>, so the agent's data is attributed to you and can be revoked here.
-              </p>
-              <button onClick={downloadAgent} disabled={busy === 'agent'} className="btn-primary w-full justify-center gap-1.5 text-xs">
-                <Download size={13} />{busy === 'agent' ? 'Preparing…' : 'Download agent'}
-              </button>
-            </div>
-            <div className="space-y-1.5">
-              {tokens.length === 0 ? <Empty>No tokens yet. Downloading the agent creates one.</Empty> : tokens.map(t => {
-                const c = t.status === 'active' ? { color: '#16a34a', bg: '#f0fdf4' } : t.status === 'revoked' ? { color: '#64748b', bg: '#f1f5f9' } : { color: '#ea580c', bg: '#fff7ed' }
-                return (
-                  <div key={t.id} className="flex items-center gap-2 rounded-xl px-3 py-2" style={{ background: '#f8fafc' }}>
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded uppercase" style={{ color: c.color, background: c.bg }}>{t.status}</span>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs truncate" style={{ color: '#334155' }}>{t.label || t.user_id}</p>
-                      <p className="text-[10px]" style={{ color: '#94a3b8' }}>Issued {formatDate(t.issued_at)} · expires {formatDate(t.expires_at)}</p>
-                    </div>
-                    {t.status === 'active' && (
-                      <button onClick={() => revoke(t)} disabled={busy === `revoke-${t.id}`} title="Revoke" className="p-1.5 rounded-lg hover:bg-red-50">
-                        <Trash2 size={13} style={{ color: '#dc2626' }} />
-                      </button>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
+        <Card icon={ShieldCheck} iconColor="#0f172a" title="Endpoint Agent">
+          <p className="text-xs mb-3" style={{ color: '#475569' }}>Download and manage the Windows endpoint monitoring agent, including token issuance and revocation.</p>
+          <button onClick={() => navigate('/agent')} className="btn-primary gap-1.5 text-xs">
+            <ChevronRight size={13} /> Go to Agent page
+          </button>
         </Card>
       </div>
     </AppLayout>

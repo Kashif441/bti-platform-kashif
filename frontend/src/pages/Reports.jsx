@@ -1,6 +1,7 @@
 ﻿import { useState } from 'react'
 import { FileText, Download, AlertTriangle, Shield, ClipboardList, Loader } from 'lucide-react'
 import AppLayout from '../components/layout/AppLayout'
+import { CARD_SHADOW } from '../utils/ui'
 import api from '../api/client'
 
 const REPORTS = [
@@ -42,7 +43,7 @@ const REPORTS = [
   {
     id: 'audit',
     icon: ClipboardList,
-    color: '#0891b2',
+    color: '#0ea5e9',
     bg: '#ecfeff',
     title: 'Audit Log Export',
     description: 'Full tamper-evident audit trail. Suitable for compliance reviews, forensics, and management reporting.',
@@ -90,10 +91,9 @@ function ReportCard({ report }) {
   }
 
   return (
-    <div className="card p-6 flex flex-col gap-4">
-      {/* Header */}
+    <div className="bg-white rounded-2xl p-6 flex flex-col gap-4" style={{ boxShadow: CARD_SHADOW }}>
       <div className="flex items-start gap-4">
-        <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+        <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
           style={{ background: report.bg }}>
           <Icon size={20} style={{ color: report.color }} />
         </div>
@@ -103,9 +103,7 @@ function ReportCard({ report }) {
         </div>
       </div>
 
-      {/* Controls */}
       <div className="flex items-center gap-3 flex-wrap">
-        {/* Format toggle */}
         <div className="flex rounded-lg border border-border overflow-hidden text-xs">
           {['pdf', 'csv'].map(f => (
             <button
@@ -159,28 +157,11 @@ export default function Reports() {
   return (
     <AppLayout title="Reports" subtitle="Incident, alert and compliance reporting">
       <div className="space-y-6">
-
-        {/* Page header */}
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-bold text-text-primary">Reports</h1>
-            <p className="text-sm text-text-secondary mt-0.5">
-              Generate and download reports as PDF or CSV for compliance, auditing, and SOC operations
-            </p>
-          </div>
-        </div>
-
-        {/* Report cards grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {REPORTS.map(report => (
             <ReportCard key={report.id} report={report} />
           ))}
         </div>
-
-        {/* Note */}
-        <p className="text-xs text-text-muted">
-          Reports are generated from live data. Access restricted to Manager, IT Head, and Admin roles.
-        </p>
       </div>
     </AppLayout>
   )

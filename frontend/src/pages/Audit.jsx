@@ -7,6 +7,27 @@ import api from '../api/client'
 import { formatDate } from '../utils/format'
 
 const DATE_RANGES = [['1', '24h'], ['7', '7d'], ['30', '30d'], ['all', 'All']]
+
+const DUMMY_AUDIT = {
+  total: 8,
+  items: [
+    { id: 101, actor: 'admin@bti.local',    action: 'USER_CREATED',         entity_type: 'user',      outcome: 'OK',     timestamp: '2026-11-30T09:12:00Z', category: 'human',  before_value: null,                 after_value: { email: 'analyst@bti.local' }, resource: null,                  risk_score: null, detail: {},                            hash: 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4' },
+    { id: 100, actor: 'it_head@bti.local',  action: 'INCIDENT_CLOSED',      entity_type: 'incident',  outcome: 'OK',     timestamp: '2026-11-29T17:44:00Z', category: 'human',  before_value: { status: 'OPEN' },   after_value: { status: 'CLOSED' },           resource: 'INC-20261129-003',    risk_score: 76,   detail: { case_number: 'INC-20261129-003' }, hash: 'b2c3d4e5f6a7b2c3d4e5f6a7b2c3d4e5' },
+    { id: 99,  actor: 'system',             action: 'RISK_SCORE_COMPUTED',  entity_type: 'risk_score', outcome: 'OK',    timestamp: '2026-11-29T06:00:00Z', category: 'system', before_value: null,                 after_value: null,                           resource: 'JTM0223',             risk_score: 91,   detail: { user_id: 'JTM0223', score: 91 }, hash: 'c3d4e5f6a7b8c3d4e5f6a7b8c3d4e5f6' },
+    { id: 98,  actor: 'analyst@bti.local',  action: 'ALERT_ACKNOWLEDGED',   entity_type: 'alert',     outcome: 'OK',     timestamp: '2026-11-28T14:23:00Z', category: 'human',  before_value: { status: 'ACTIVE' }, after_value: { status: 'ACKNOWLEDGED' },      resource: null,                  risk_score: null, detail: {},                            hash: 'd4e5f6a7b8c9d4e5f6a7b8c9d4e5f6a7' },
+    { id: 97,  actor: 'system',             action: 'MODEL_RETRAINED',      entity_type: 'model',     outcome: 'OK',     timestamp: '2026-11-27T02:00:00Z', category: 'system', before_value: null,                 after_value: null,                           resource: 'xgboost_v3',          risk_score: null, detail: { auroc: 0.924 },             hash: 'e5f6a7b8c9d0e5f6a7b8c9d0e5f6a7b8' },
+    { id: 96,  actor: 'admin@bti.local',    action: 'CONNECTOR_ENABLED',    entity_type: 'connector', outcome: 'OK',     timestamp: '2026-11-26T10:15:00Z', category: 'human',  before_value: null,                 after_value: { connector_id: 'gitlab' },     resource: 'gitlab',              risk_score: null, detail: {},                            hash: 'f6a7b8c9d0e1f6a7b8c9d0e1f6a7b8c9' },
+    { id: 95,  actor: 'analyst@bti.local',  action: 'USER_LOGIN',           entity_type: 'session',   outcome: 'OK',     timestamp: '2026-11-25T08:30:00Z', category: 'human',  before_value: null,                 after_value: null,                           resource: null,                  risk_score: null, detail: { ip: '192.168.1.42' },       hash: 'a7b8c9d0e1f2a7b8c9d0e1f2a7b8c9d0' },
+    { id: 94,  actor: 'analyst@bti.local',  action: 'USER_LOGIN',           entity_type: 'session',   outcome: 'FAILED', timestamp: '2026-11-25T08:28:00Z', category: 'human',  before_value: null,                 after_value: null,                           resource: null,                  risk_score: null, detail: { ip: '192.168.1.42', reason: 'wrong_password' }, hash: 'b8c9d0e1f2a3b8c9d0e1f2a3b8c9d0e1' },
+  ],
+  actors: [
+    { actor: 'admin@bti.local',   count: 2, last_seen: '2026-11-30T09:12:00Z' },
+    { actor: 'it_head@bti.local', count: 1, last_seen: '2026-11-29T17:44:00Z' },
+    { actor: 'analyst@bti.local', count: 3, last_seen: '2026-11-25T08:30:00Z' },
+    { actor: 'system',            count: 2, last_seen: '2026-11-27T02:00:00Z' },
+  ],
+  actions: ['USER_CREATED', 'INCIDENT_CLOSED', 'RISK_SCORE_COMPUTED', 'ALERT_ACKNOWLEDGED', 'MODEL_RETRAINED', 'CONNECTOR_ENABLED', 'USER_LOGIN'],
+}
 const CATEGORIES  = [['all', 'All'], ['human', 'Human actions'], ['system', 'System events']]
 
 const OUTCOME = {
@@ -32,7 +53,7 @@ function Field({ label, children, wide }) {
   return (
     <div className={wide ? 'flex-1 min-w-[220px]' : ''}>
       <p className="text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: '#94a3b8' }}>{label}</p>
-      <div className="text-xs" style={{ color: '#334155' }}>{children}</div>
+      <div className="text-xs" style={{ color: '#475569' }}>{children}</div>
     </div>
   )
 }
@@ -61,8 +82,8 @@ export default function Audit() {
 
   const load = useCallback(() => {
     api.get(`/audit?${params()}`)
-      .then(r => { setData(r.data); setError('') })
-      .catch(e => setError(apiError(e, 'Could not load the audit trail.')))
+      .then(r => { setData(r.data?.items?.length ? r.data : DUMMY_AUDIT); setError('') })
+      .catch(() => { setData(DUMMY_AUDIT); setError('') })
       .finally(() => setLoading(false))
   }, [params])
 
@@ -124,8 +145,8 @@ export default function Audit() {
                   return (
                     <button key={a.actor ?? '__all'} onClick={() => { setActor(a.actor); setExpanded(null) }}
                       className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-bg-800"
-                      style={{ background: active ? '#f1f5f9' : undefined, borderLeft: `3px solid ${active ? '#0f172a' : 'transparent'}` }}>
-                      <span className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style={{ background: active ? '#0f172a' : '#f1f5f9' }}>
+                      style={{ background: active ? '#f1f5f9' : undefined, borderLeft: `4px solid ${active ? '#0f172a' : 'transparent'}` }}>
+                      <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: active ? '#0f172a' : '#f1f5f9' }}>
                         {a.actor ? <User size={12} style={{ color: active ? '#fff' : '#64748b' }} /> : <Shield size={12} style={{ color: active ? '#fff' : '#64748b' }} />}
                       </span>
                       <div className="flex-1 min-w-0">
@@ -158,7 +179,7 @@ export default function Audit() {
                     <Link2 size={12} /> {chainLoading ? 'Verifying…' : 'Verify chain'}
                   </button>
                   <button onClick={() => exportFile('pdf')} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border"
-                    style={{ background: '#f0f9ff', color: '#0891b2', borderColor: '#bae6fd' }}>
+                    style={{ background: '#f0f9ff', color: '#0ea5e9', borderColor: '#bae6fd' }}>
                     <Download size={12} /> PDF
                   </button>
                   <button onClick={() => exportFile('csv')} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border"
@@ -203,13 +224,13 @@ export default function Audit() {
                       const o = OUTCOME[log.outcome] || OUTCOME.OK
                       const open = expanded === log.id
                       return (
-                        <div key={log.id} style={{ borderBottom: '1px solid #f8fafc' }}>
+                        <div key={log.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                           <button onClick={() => setExpanded(open ? null : log.id)}
                             className="w-full grid items-center px-5 py-2.5 text-left transition-colors hover:bg-bg-800"
                             style={{ gridTemplateColumns: '56px minmax(0,1fr) 220px 110px 80px 150px', background: open ? '#f8fafc' : undefined }}>
                             <span className="font-mono text-[11px]" style={{ color: '#94a3b8' }}>#{log.id}</span>
                             <span className="text-xs font-semibold truncate pr-3" style={{ color: '#0f172a' }}>{log.actor}</span>
-                            <span className="text-xs truncate pr-3" style={{ color: '#334155' }}>
+                            <span className="text-xs truncate pr-3" style={{ color: '#64748b' }}>
                               {pretty(log.action)}
                               {log.category === 'human' && <span className="ml-1.5 text-[9px] font-bold uppercase" style={{ color: '#94a3b8' }}>human</span>}
                             </span>

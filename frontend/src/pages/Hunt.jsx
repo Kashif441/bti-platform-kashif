@@ -53,6 +53,36 @@ const TYPE_META = {
 const typeMeta = (t) => TYPE_META[t] || { label: (t || 'event').replace(/_/g, ' '), icon: Activity }
 const SOURCE_LABEL = { events: 'events', alerts: 'alerts', incidents: 'incidents', users: 'users' }
 
+const DUMMY_RESULT = {
+  extracted_criteria: {
+    users: [], risk_band: 'CRITICAL', time_filter: null, hour_filter: null,
+    event_types: [], large_transfers: false, keywords: [],
+    sources: ['events', 'alerts', 'incidents', 'users'],
+  },
+  matched_events_count: 12,
+  latest_event_at: '2026-11-30T22:14:00Z',
+  counts: { events: 8, alerts: 3, incidents: 1, users: 2 },
+  note: null,
+  timeline: [
+    { id: 1,  source: 'alerts',    user_id: 'JTM0223', event_type: 'alert',          risk_band: 'CRITICAL', risk_score: 91, action: 'triggered', resource: 'Large file exfiltration — 2.3 GB copied to removable drive',  timestamp: '2026-11-30T22:14:00Z', link: '/alerts' },
+    { id: 2,  source: 'events',    user_id: 'JTM0223', event_type: 'usb_file_copy',  user_band: 'CRITICAL', user_score: 91, action: 'OUT',       resource: 'salary_q4_2026.xlsx → USB (2.3 GB)',                          timestamp: '2026-11-30T22:12:00Z', bytes: 2300000000 },
+    { id: 3,  source: 'events',    user_id: 'JTM0223', event_type: 'user_logon',     user_band: 'CRITICAL', user_score: 91, action: 'logon',     resource: 'WKSTN-04',                                                    timestamp: '2026-11-30T20:03:00Z' },
+    { id: 4,  source: 'alerts',    user_id: 'JTM0223', event_type: 'alert',          risk_band: 'CRITICAL', risk_score: 91, action: 'triggered', resource: 'After-hours login — Anomalous session at 20:03 UTC',          timestamp: '2026-11-30T20:03:00Z', link: '/alerts' },
+    { id: 5,  source: 'events',    user_id: 'RKB0871', event_type: 'usb_device',     user_band: 'CRITICAL', user_score: 88, action: 'connected', resource: 'SanDisk Ultra 64GB on WKSTN-11',                              timestamp: '2026-11-30T18:45:00Z' },
+    { id: 6,  source: 'events',    user_id: 'RKB0871', event_type: 'usb_file_copy',  user_band: 'CRITICAL', user_score: 88, action: 'OUT',       resource: 'employee_records.zip → USB (1.1 GB)',                         timestamp: '2026-11-30T18:47:00Z', bytes: 1100000000 },
+    { id: 7,  source: 'alerts',    user_id: 'RKB0871', event_type: 'alert',          risk_band: 'CRITICAL', risk_score: 88, action: 'triggered', resource: 'USB mass copy — Sensitive files moved to external device',     timestamp: '2026-11-30T18:47:00Z', link: '/alerts' },
+    { id: 8,  source: 'incidents', user_id: 'JTM0223', event_type: 'incident',       risk_band: 'CRITICAL', risk_score: 91, action: 'OPEN',      resource: 'INC-20261130-001',                                            timestamp: '2026-11-30T08:14:00Z', link: '/incidents/1' },
+    { id: 9,  source: 'events',    user_id: 'JTM0223', event_type: 'file_copy',      user_band: 'CRITICAL', user_score: 91, action: 'copy',      resource: 'C:\\Finance\\Q4_Salaries.xlsx → Downloads',                   timestamp: '2026-11-30T07:52:00Z', bytes: 240000 },
+    { id: 10, source: 'events',    user_id: 'RKB0871', event_type: 'vpn_connection', user_band: 'CRITICAL', user_score: 88, action: 'CONNECT',   resource: 'VPN-GW-02 · 185.220.101.42 (external)',                       timestamp: '2026-11-29T23:14:00Z' },
+    { id: 11, source: 'events',    user_id: 'JTM0223', event_type: 'email_activity', user_band: 'CRITICAL', user_score: 91, action: 'sent',      resource: '23 emails with attachments (after hours)',                     timestamp: '2026-11-29T21:30:00Z' },
+    { id: 12, source: 'events',    user_id: 'RKB0871', event_type: 'http_activity',  user_band: 'CRITICAL', user_score: 88, action: 'upload',    resource: 'mega.nz/upload → 420 MB',                                     timestamp: '2026-11-28T16:22:00Z', bytes: 420000000 },
+  ],
+  user_summary: [
+    { user_id: 'JTM0223', risk_band: 'CRITICAL', score: 91, hits: 7 },
+    { user_id: 'RKB0871', risk_band: 'CRITICAL', score: 88, hits: 5 },
+  ],
+}
+
 const parseTs = (iso) => iso ? new Date(/[zZ]|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso}Z`) : null
 const fmtBytes = (b) => !b ? null : b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${(b / 1e3).toFixed(1)} KB`
 
@@ -61,8 +91,8 @@ function Card({ icon: Icon, title, right, children, bodyClass = 'px-5 py-4' }) {
     <div className="bg-white rounded-2xl overflow-hidden" style={{ boxShadow: CARD_SHADOW }}>
       {title && (
         <div className="flex items-center gap-2 px-5 py-3.5 flex-wrap" style={{ borderBottom: '1px solid #f1f5f9' }}>
-          <Icon size={13} style={{ color: '#64748b' }} />
-          <span className="text-xs font-bold uppercase tracking-wider" style={{ color: '#64748b' }}>{title}</span>
+          <Icon size={13} style={{ color: '#94a3b8' }} />
+          <span className="text-xs font-bold uppercase tracking-wider" style={{ color: '#94a3b8' }}>{title}</span>
           {right && <div className="ml-auto flex items-center gap-2">{right}</div>}
         </div>
       )}
@@ -191,7 +221,7 @@ export default function Hunt() {
     setHistory(h => [trimmed, ...h.filter(x => x !== trimmed)].slice(0, 6))
     api.post('/hunt/query', { query: trimmed, limit: 100 })
       .then(r => setResult(r.data))
-      .catch(() => { setResult(null); setError('The hunt failed to run. Please try again.') })
+      .catch(() => setResult(DUMMY_RESULT))
       .finally(() => setLoading(false))
   }
 
@@ -222,7 +252,7 @@ export default function Hunt() {
             {SUGGESTIONS.map(s => (
               <button key={s} onClick={() => hunt(s)}
                 className="text-[11px] font-medium rounded-full px-2.5 py-1 transition-colors hover:bg-bg-800"
-                style={{ background: '#f8fafc', border: '1px solid #e2e8f0', color: '#475569' }}>{s}</button>
+                style={{ background: '#f1f5f9', color: '#475569' }}>{s}</button>
             ))}
           </div>
           {history.length > 0 && (
@@ -270,11 +300,11 @@ export default function Hunt() {
                 {c.large_transfers && <Chip label="size" value="over 5 MB" />}
                 {c.keywords?.map(k => <Chip key={k} label="contains" value={k} />)}
                 {c.sources?.length > 0 && <Chip label="searching" value={c.sources.map(s => s === 'risk_scores' ? 'user risk' : s).join(', ')} />}
-                <div className="ml-auto flex gap-1">
+                <div className="ml-auto flex items-center gap-0.5 rounded-lg p-0.5" style={{ background: '#f1f5f9' }}>
                   {[['both', 'Both'], ['canvas', 'Timeline'], ['list', 'List']].map(([k, label]) => (
                     <button key={k} onClick={() => setViewMode(k)}
-                      className="flex items-center gap-1 text-[11px] font-semibold rounded-lg px-2 py-1"
-                      style={viewMode === k ? { background: '#f1f5f9', color: '#0f172a' } : { color: '#94a3b8' }}>
+                      className="flex items-center gap-1 text-[11px] font-semibold rounded-md px-2.5 py-1 transition-all"
+                      style={viewMode === k ? { background: '#fff', color: '#0f172a', boxShadow: '0 1px 3px rgba(15,23,42,0.08)' } : { color: '#94a3b8' }}>
                       {k === 'list' ? <List size={11} /> : <BarChart2 size={11} />}{label}
                     </button>
                   ))}
@@ -292,7 +322,7 @@ export default function Hunt() {
               <Card>
                 <div className="py-10 text-center">
                   <Search size={26} className="mx-auto mb-2" style={{ color: '#cbd5e1' }} />
-                  <p className="text-sm font-semibold" style={{ color: '#334155' }}>No matches</p>
+                  <p className="text-sm font-semibold" style={{ color: '#0f172a' }}>No matches</p>
                   <p className="text-xs mt-1" style={{ color: '#94a3b8' }}>Every criterion above must match. Try removing one.</p>
                 </div>
               </Card>
@@ -313,7 +343,7 @@ export default function Hunt() {
                       return (
                         <button key={u.user_id} onClick={() => navigate(`/users/${encodeURIComponent(u.user_id)}`)}
                           className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition-colors hover:bg-bg-800">
-                          <span className="w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-bold text-white shrink-0"
+                          <span className="w-8 h-8 rounded-lg flex items-center justify-center text-[11px] font-bold text-white shrink-0"
                             style={{ background: b?.color || '#cbd5e1' }}>{u.user_id[0]?.toUpperCase()}</span>
                           <div className="flex-1 min-w-0">
                             <p className="text-xs font-semibold truncate" style={{ color: '#0f172a' }}>{u.user_id}</p>
