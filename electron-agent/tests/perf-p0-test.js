@@ -60,7 +60,7 @@ async function run() {
         const { collectFeatures } = require('../feature-collector');
         const result = collectFeatures();
         assert.ok(result instanceof Promise, 'collectFeatures() must return a Promise');
-        // Don't await — we just verify the return type
+        // Don't await - we just verify the return type
         result.catch(() => {}); // suppress unhandled rejection if PS fails
         ok('collectFeatures() returns a Promise');
     } catch (e) { fail('collectFeatures() returns a Promise', e.message); }
@@ -76,7 +76,7 @@ async function run() {
 
         const { collectFeatures: cf } = require('../feature-collector');
 
-        // Call twice synchronously — both should use the same in-flight Promise
+        // Call twice synchronously - both should use the same in-flight Promise
         const p1 = cf();
         const p2 = cf();
 
@@ -93,7 +93,7 @@ async function run() {
             assert.deepStrictEqual(r1, r2, 'Concurrent calls must return identical results');
             ok('Concurrent collectFeatures() calls return identical results (in-flight shared)');
         } else {
-            // PS may have failed (no audit policy, CI env) — still verify they both
+            // PS may have failed (no audit policy, CI env) - still verify they both
             // returned the same failure result (both null, or both default object)
             assert.strictEqual(r1, r2, 'Both concurrent calls must fail or succeed together');
             ok('Concurrent collectFeatures() calls failed together (in-flight shared, PS unavailable)');
@@ -127,7 +127,7 @@ async function run() {
         }
     } catch (e) { fail('collectFeatures() CERT keys', e.message); }
 
-    // T8: Failure in feature collection does not throw — returns object with defaults
+    // T8: Failure in feature collection does not throw - returns object with defaults
     try {
         // Clear cache and in-flight, then verify that even if PS returns nothing,
         // we get back an object (not an exception).
@@ -137,14 +137,14 @@ async function run() {
         if (require.cache[bhPath]) delete require.cache[bhPath];
 
         const { collectFeatures: cf } = require('../feature-collector');
-        const result = await cf(); // may succeed or use fallback — must not throw
+        const result = await cf(); // may succeed or use fallback - must not throw
 
         assert.ok(typeof result === 'object' && result !== null, 'collectFeatures() must return object');
         assert.ok(typeof result.login_count === 'number', 'login_count must be number');
-        ok('collectFeatures() never throws — always returns a feature object');
+        ok('collectFeatures() never throws - always returns a feature object');
     } catch (e) { fail('collectFeatures() does not throw', e.message); }
 
-    // T9: usb-monitor.js exports startUsbMonitor (but we don't call it — no full session)
+    // T9: usb-monitor.js exports startUsbMonitor (but we don't call it - no full session)
     try {
         const mod = require('../usb-monitor');
         assert.ok('startUsbMonitor' in mod, 'startUsbMonitor not exported');

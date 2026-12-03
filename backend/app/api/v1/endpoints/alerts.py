@@ -12,9 +12,10 @@ from app.core.database import get_db
 from app.models.alert import Alert, AlertStatus, AlertChannelLog, AlertChannel
 from app.models.user import User
 from app.api.v1.endpoints.auth import get_current_user
+from app.services.access import require_roles, STAFF_ROLES
 
 logger = logging.getLogger("bti.alerts")
-router = APIRouter(tags=["Alerts — M6"])
+router = APIRouter(tags=["Alerts - M6"])
 
 @router.get("/stats", status_code=200)
 def alert_stats(
@@ -22,6 +23,7 @@ def alert_stats(
     current_user: User = Depends(get_current_user),
 ):
     """Return per-band counts for all unacknowledged alerts."""
+    require_roles(current_user, STAFF_ROLES)
     from sqlalchemy import func
     rows = (
         db.query(Alert.risk_band, func.count(Alert.id).label("n"))
@@ -48,6 +50,7 @@ def list_alerts(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    require_roles(current_user, STAFF_ROLES)
     try:
         q = db.query(Alert)
         if not include_acknowledged:
@@ -117,6 +120,7 @@ def list_alerts(
 
 @router.get("/{alert_id}", status_code=200)
 def get_alert(alert_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_roles(current_user, STAFF_ROLES)
     r = db.query(Alert).filter(Alert.id == alert_id).first()
     if not r:
         raise HTTPException(status_code=404, detail=f"Alert #{alert_id} not found in database.")
@@ -145,6 +149,7 @@ def get_alert(alert_id: int, db: Session = Depends(get_db), current_user: User =
 @router.post("/dispatch", status_code=202)
 def dispatch_alert(payload: dict, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Explicitly dispatch an alert through all channels (email + Slack) for a given user/risk score."""
+    require_roles(current_user, STAFF_ROLES)
     try:
         from app.services.alert_dispatcher import AlertDispatcher
         user_id  = str(payload.get("user_id", "UNKNOWN"))
@@ -161,6 +166,7 @@ def dispatch_alert(payload: dict, db: Session = Depends(get_db), current_user: U
 @router.post("/escalate", status_code=202)
 def escalate_alert(payload: dict, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Manually escalate an alert to CRITICAL severity and open/update an incident."""
+    require_roles(current_user, STAFF_ROLES)
     try:
         alert_id = payload.get("alert_id")
         reason   = payload.get("reason", "Manual SOC escalation")
@@ -192,6 +198,7 @@ def escalate_alert(payload: dict, db: Session = Depends(get_db), current_user: U
 
 @router.put("/{alert_id}/acknowledge", status_code=200)
 def acknowledge_alert(alert_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_roles(current_user, STAFF_ROLES)
     r = db.query(Alert).filter(Alert.id == alert_id).first()
     if not r:
         raise HTTPException(status_code=404, detail="Alert not found")

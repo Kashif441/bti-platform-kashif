@@ -1,6 +1,6 @@
 ﻿"""
 app/services/risk_engine.py
-M4 & M4.2 Risk Engine — Signal Fusion, Sigmoid Transform, Display Score, Band Classification.
+M4 & M4.2 Risk Engine - Signal Fusion, Sigmoid Transform, Display Score, Band Classification.
 
 Formula:
     R = α·A + β·B + γ·C + δ·D
@@ -23,10 +23,10 @@ _REDIS_WEIGHTS_KEY = "bti:risk_weights"
 
 # ── Fusion weights (must sum to 1.0) ─────────────────────────────────────────
 DEFAULT_WEIGHTS = {
-    "alpha": 0.40,   # Signal A weight — ML anomaly
-    "beta":  0.35,   # Signal B weight — behavioural baseline
-    "gamma": 0.15,   # Signal C weight — context indicators
-    "delta": 0.10    # Signal D weight — asset tier
+    "alpha": 0.40,   # Signal A weight - ML anomaly
+    "beta":  0.35,   # Signal B weight - behavioural baseline
+    "gamma": 0.15,   # Signal C weight - context indicators
+    "delta": 0.10    # Signal D weight - asset tier
 }
 
 CURRENT_WEIGHTS = DEFAULT_WEIGHTS.copy()
@@ -102,7 +102,7 @@ CONTEXT_INDICATORS = [
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Signal C — Context Score
+# Signal C - Context Score
 # ─────────────────────────────────────────────────────────────────────────────
 
 def compute_context_score(context_indicators: Dict[str, bool]) -> float:
@@ -121,7 +121,7 @@ def compute_context_score(context_indicators: Dict[str, bool]) -> float:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Signal D — Asset Tier
+# Signal D - Asset Tier
 # ─────────────────────────────────────────────────────────────────────────────
 
 def asset_tier_to_signal_d(tier: str) -> float:
@@ -169,7 +169,7 @@ def fuse_signals(
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# M4.2 — Sigmoid Transform & Display Score
+# M4.2 - Sigmoid Transform & Display Score
 # ─────────────────────────────────────────────────────────────────────────────
 
 def sigmoid_transform(raw_score_r: float, scale: float = 6.0, shift: float = 0.35) -> float:

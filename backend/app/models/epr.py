@@ -1,6 +1,6 @@
 """
 app/models/epr.py
-Event Processing Record — deduplication table for Phase 3 consumer idempotency.
+Event Processing Record - deduplication table for Phase 3 consumer idempotency.
 
 One row per event_id. Status transitions: claimed → complete | failed.
 A claimed row with an expired lease is eligible for replay (up to _EPR_MAX_ATTEMPTS).
@@ -22,6 +22,6 @@ class EventProcessingRecord(Base):
     completed_at     = Column(DateTime(timezone=True), nullable=True)
     attempt_count    = Column(Integer, nullable=False, default=1)
     error            = Column(Text, nullable=True)
-    # F1: recovery dispatch lease — set before publishing to RabbitMQ, committed before
+    # F1: recovery dispatch lease - set before publishing to RabbitMQ, committed before
     # any network I/O. Scheduler excludes rows where recovery_lease_expires_at > now.
     recovery_lease_expires_at = Column(DateTime(timezone=True), nullable=True)

@@ -15,6 +15,7 @@ from app.core.database import get_db
 from app.models.incident import IncidentCase, IncidentStatus
 from app.models.user import User
 from app.api.v1.endpoints.auth import get_current_user
+from app.services.access import require_roles, STAFF_ROLES
 
 logger = logging.getLogger("bti.incidents")
 router = APIRouter(tags=["M6 - Incidents"])
@@ -32,6 +33,7 @@ class IncidentCreateIn(BaseModel):
 @router.post("", status_code=201)
 def create_incident(data: IncidentCreateIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Manually create an incident case."""
+    require_roles(current_user, STAFF_ROLES)
     import uuid
     from datetime import timezone
     case_num = f"INC-{uuid.uuid4().hex[:8].upper()}"
@@ -69,6 +71,7 @@ def list_incidents(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    require_roles(current_user, STAFF_ROLES)
     try:
         q = db.query(IncidentCase)
         if status and status.upper() != "ALL":
@@ -108,6 +111,7 @@ def list_incidents(
 
 @router.get("/metrics", status_code=200)
 def get_incident_metrics(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_roles(current_user, STAFF_ROLES)
     try:
         from sqlalchemy import func, text
         from app.models.alert import Alert
@@ -142,6 +146,7 @@ def get_incident_metrics(db: Session = Depends(get_db), current_user: User = Dep
 
 @router.get("/{incident_id}", status_code=200)
 def get_incident(incident_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_roles(current_user, STAFF_ROLES)
     r = db.query(IncidentCase).filter(IncidentCase.id == incident_id).first()
     if not r:
         raise HTTPException(status_code=404, detail=f"Incident #{incident_id} not found in database.")
@@ -165,6 +170,7 @@ def get_incident(incident_id: int, db: Session = Depends(get_db), current_user: 
 
 @router.get("/{incident_id}/timeline", status_code=200)
 def get_incident_timeline(incident_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_roles(current_user, STAFF_ROLES)
     from app.models.audit import AuditLog
     r = db.query(IncidentCase).filter(IncidentCase.id == incident_id).first()
     if not r:
@@ -201,6 +207,7 @@ def get_incident_timeline(incident_id: int, db: Session = Depends(get_db), curre
 @router.get("/{incident_id}/notes", status_code=200)
 def get_incident_notes(incident_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Returns notes stored as INCIDENT_NOTE audit log entries."""
+    require_roles(current_user, STAFF_ROLES)
     from app.models.audit import AuditLog
     notes = (
         db.query(AuditLog)
@@ -228,6 +235,7 @@ def get_incident_notes(incident_id: int, db: Session = Depends(get_db), current_
 @router.post("/{incident_id}/notes", status_code=200)
 def add_incident_note(incident_id: int, data: dict, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Persists an analyst note as an audit log entry."""
+    require_roles(current_user, STAFF_ROLES)
     from app.services.audit_service import write_audit as _write_audit
     author = current_user.full_name or current_user.email
     note   = (data.get("note") or data.get("content") or "").strip()
@@ -245,6 +253,7 @@ def add_incident_note(incident_id: int, data: dict, db: Session = Depends(get_db
 
 @router.put("/{incident_id}/status", status_code=200)
 def update_incident_status(incident_id: int, data: IncidentStatusUpdate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_roles(current_user, STAFF_ROLES)
     r = db.query(IncidentCase).filter(IncidentCase.id == incident_id).first()
     if not r:
         raise HTTPException(status_code=404, detail="Incident not found")
@@ -278,6 +287,7 @@ def update_incident_status(incident_id: int, data: IncidentStatusUpdate, db: Ses
 
 @router.put("/{incident_id}/assign", status_code=200)
 def assign_incident(incident_id: int, data: dict, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_roles(current_user, STAFF_ROLES)
     r = db.query(IncidentCase).filter(IncidentCase.id == incident_id).first()
     if not r:
         raise HTTPException(status_code=404, detail="Incident not found")
@@ -291,6 +301,7 @@ def assign_incident(incident_id: int, data: dict, db: Session = Depends(get_db),
 @router.get("/{incident_id}/export", status_code=200)
 def export_incident_pdf(incident_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Forensic PDF report for a single incident case."""
+    require_roles(current_user, STAFF_ROLES)
     r = db.query(IncidentCase).filter(IncidentCase.id == incident_id).first()
     if not r:
         raise HTTPException(status_code=404, detail=f"Incident #{incident_id} not found.")
@@ -434,7 +445,7 @@ def export_incident_pdf(incident_id: int, db: Session = Depends(get_db), current
     elements.append(meta_tbl)
     elements.append(Spacer(1, 18))
 
-    # ── Fetch explanation data (DB only — no synthetic fallback) ─────────────
+    # ── Fetch explanation data (DB only - no synthetic fallback) ─────────────
     exec_summary = None
     top_features = []
     mitre_ttps   = []

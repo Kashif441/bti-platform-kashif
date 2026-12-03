@@ -1,4 +1,4 @@
-# BTI Platform — FYP Demonstration Guide
+# BTI Platform - FYP Demonstration Guide
 
 ## Pre-demonstration checklist
 
@@ -13,7 +13,7 @@
 
 ## Demo sequence
 
-### Step 1 — Start the platform
+### Step 1 - Start the platform
 
 ```bash
 docker compose up --build
@@ -21,7 +21,7 @@ docker compose up --build
 
 Expected: 8 services start. Backend takes ~30 seconds to load ML models.
 
-### Step 2 — Log in as Admin
+### Step 2 - Log in as Admin
 
 1. Open http://localhost:3000
 2. Email: `admin@bti.local` / Password: `password`
@@ -31,7 +31,7 @@ Expected: 8 services start. Backend takes ~30 seconds to load ML models.
 
 **What to show:** The dashboard pulls live data from the ML pipeline. Even before ingesting events, the system shows the risk baseline and system health.
 
-### Step 3 — Show IT Head workflows
+### Step 3 - Show IT Head workflows
 
 1. Log out from Admin.
 2. Log in as `ithead@bti.local` / `password`.
@@ -45,7 +45,7 @@ Expected: 8 services start. Backend takes ~30 seconds to load ML models.
 - **Connectors**: Integration status (VPN, GitLab, Google Drive, Jira, Slack).
 - **Audit log**: Immutable record of all platform actions.
 
-### Step 4 — Show Analyst workflows
+### Step 4 - Show Analyst workflows
 
 1. Log out from IT Head.
 2. Log in as `analyst@bti.local` / `password`.
@@ -59,9 +59,9 @@ Expected: 8 services start. Backend takes ~30 seconds to load ML models.
 - **Incidents**: Case management for high-risk events.
 - **Hunt**: Natural-language threat hunting queries.
 
-**Key point:** Click any user profile to see the SHAP waterfall chart — this explains which features drove the risk score (e.g., after-hours logins, unusual file access counts).
+**Key point:** Click any user profile to see the SHAP waterfall chart - this explains which features drove the risk score (e.g., after-hours logins, unusual file access counts).
 
-### Step 5 — Show Employee access restrictions
+### Step 5 - Show Employee access restrictions
 
 1. Log out from Analyst.
 2. Log in as `employee@bti.local` / `password`.
@@ -69,11 +69,11 @@ Expected: 8 services start. Backend takes ~30 seconds to load ML models.
 **Expected outcome:** Employee lands on `/storage` automatically. The sidebar shows only Storage, Agent, and Scans.
 
 **What to show:**
-- Try navigating directly to `/dashboard` — PrivateRoute redirects back to `/storage`.
-- Try navigating to `/alerts` — same redirect behavior.
+- Try navigating directly to `/dashboard` - PrivateRoute redirects back to `/storage`.
+- Try navigating to `/alerts` - same redirect behavior.
 - **What to explain:** Backend enforces the same restrictions independently of the frontend. Even a direct API call with an employee JWT returns 403 for management endpoints.
 
-### Step 6 — Ingest synthetic events
+### Step 6 - Ingest synthetic events
 
 Re-login as Admin, then use the backend Swagger UI:
 
@@ -98,9 +98,9 @@ Re-login as Admin, then use the backend Swagger UI:
 **What to explain:**
 - The event is persisted to PostgreSQL and published to RabbitMQ atomically via the transactional outbox.
 - If RabbitMQ is down, the outbox scheduler retries automatically every 30 seconds.
-- Duplicate events (same event_id) are idempotent — the pipeline returns the existing record.
+- Duplicate events (same event_id) are idempotent - the pipeline returns the existing record.
 
-### Step 7 — Show event processing
+### Step 7 - Show event processing
 
 After ingesting events:
 
@@ -117,7 +117,7 @@ After ingesting events:
 - Signal D (weight 0.1): Asset tier (how sensitive the accessed resources are).
 - Final score: sigmoid-normalized to 0–100 for display.
 
-### Step 8 — Show anomaly detection
+### Step 8 - Show anomaly detection
 
 1. Navigate to the Alerts page.
 2. If alerts were generated: show severity (LOW / MEDIUM / HIGH / CRITICAL), trigger reason, and dispatch status (email, Slack).
@@ -130,7 +130,7 @@ After ingesting events:
 - Auto-escalation: If an alert is not acknowledged within `ALERT_ESCALATION_MINUTES` (default 10), severity is promoted.
 - Auto-suspend: Users with sustained CRITICAL risk are automatically suspended after `AUTO_SUSPEND_MINUTES`.
 
-### Step 9 — Demonstrate the Electron Agent
+### Step 9 - Demonstrate the Electron Agent
 
 1. Find `bti-agent.exe` in `backend/agent_bundle/` (or download from the Agent page).
 2. Create `agent-config.json` in the same directory, or download it from the Agent page:
@@ -153,22 +153,22 @@ After ingesting events:
 
 **What to explain:**
 - Each file event creates a `NormalizedEvent` via the backend ingestion API.
-- The agent uses HMAC-SHA256 token authentication — the token is stored as a digest; the plaintext is returned only once at provisioning time.
+- The agent uses HMAC-SHA256 token authentication - the token is stored as a digest; the plaintext is returned only once at provisioning time.
 - The agent bundle distributed from the platform includes a per-user token; the exe itself contains no credentials.
 
-### Step 10 — Demonstrate access control enforcement (backend)
+### Step 10 - Demonstrate access control enforcement (backend)
 
 Using the Swagger UI at http://localhost:8000/docs:
 
 1. Log in as an employee via `POST /api/v1/auth/login`.
 2. Use the returned JWT Bearer token.
-3. Try `GET /api/v1/incidents` — returns **403 Forbidden**.
-4. Try `GET /api/v1/alerts` — returns **403 Forbidden**.
-5. Try `GET /api/v1/storage/browse` — returns **200 OK** (employees have storage access).
+3. Try `GET /api/v1/incidents` - returns **403 Forbidden**.
+4. Try `GET /api/v1/alerts` - returns **403 Forbidden**.
+5. Try `GET /api/v1/storage/browse` - returns **200 OK** (employees have storage access).
 
-**What to explain:** RBAC is enforced at the backend by `require_roles()` decorators on each endpoint — the frontend route guards are UI convenience, not the security boundary.
+**What to explain:** RBAC is enforced at the backend by `require_roles()` decorators on each endpoint - the frontend route guards are UI convenience, not the security boundary.
 
-### Step 11 — Explain the architecture
+### Step 11 - Explain the architecture
 
 Draw or point to the architecture diagram and explain the data flow:
 
@@ -207,8 +207,8 @@ React Frontend (admin, it_head, analyst, employee views)
 1. Stop the backend: `docker compose stop backend`
 2. Run the Electron Agent and create new files.
 3. The agent retries up to 4 times with 1s, 2s, 4s backoff.
-4. After exhaustion: `done.outcome = 'completed_no_backup'` (delivery still safe — no data lost).
-5. Restart: `docker compose start backend` — subsequent files upload successfully.
+4. After exhaustion: `done.outcome = 'completed_no_backup'` (delivery still safe - no data lost).
+5. Restart: `docker compose start backend` - subsequent files upload successfully.
 
 ### Duplicate event handling
 
@@ -221,15 +221,15 @@ curl -X POST http://localhost:8000/api/v1/ingestion/events \
   -d '{"event_type":"file_access","event_id":"demo-dedup-001","user_id":"analyst@bti.local"}'
 ```
 
-Send it twice — the second call returns the existing event ID, no duplicate in the database.
+Send it twice - the second call returns the existing event ID, no duplicate in the database.
 
 ### Outbox retry
 
 1. Stop RabbitMQ: `docker compose stop rabbitmq`
-2. Ingest an event — it's saved to PostgreSQL but RabbitMQ publish fails.
+2. Ingest an event - it's saved to PostgreSQL but RabbitMQ publish fails.
 3. The event stays in `raw_events_outbox` with status `pending`.
 4. Restart RabbitMQ: `docker compose start rabbitmq`
-5. The scheduler retries within 30 seconds — event is published and status becomes `published`.
+5. The scheduler retries within 30 seconds - event is published and status becomes `published`.
 
 ---
 
@@ -240,7 +240,7 @@ Send it twice — the second call returns the existing event ID, no duplicate in
 | SMTP/Slack not configured | Email and Slack alerts not delivered | Configure in `.env` for real delivery |
 | VirusTotal API key absent | File scans skip VT check (`vt_checked: false`) | Optional feature |
 | Electron Agent requires Windows | Cannot run on Linux/Mac | Built with Electron Builder portable target |
-| scikit-learn version | Local 1.5.2 vs Docker 1.6.1 — calibration differs slightly | Tests pass in Docker (correct env) |
+| scikit-learn version | Local 1.5.2 vs Docker 1.6.1 - calibration differs slightly | Tests pass in Docker (correct env) |
 | No HTTPS | All traffic unencrypted | Add Nginx TLS termination for production |
 | Default credentials in Docker Compose | `minioadmin/minioadminpassword`, `bti_secret_123` | Change in production |
 | Frontend no live reload in Docker | Requires rebuild for code changes | Use `npm run dev` during development |

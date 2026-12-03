@@ -1,4 +1,4 @@
-# BTI Platform — Architecture Reference
+# BTI Platform - Architecture Reference
 
 Detailed system architecture. See `CLAUDE.md` Section 5 for the high-level overview.
 
@@ -12,21 +12,21 @@ publishes them to RabbitMQ. The ML pipeline runs in a separate worker container 
 the HTTP layer never blocks on inference.
 
 ```
-[Windows Endpoint — Electron Agent]
+[Windows Endpoint - Electron Agent]
        │
        │  POST /api/v1/ingestion/events
        │  (hourly heartbeat, JSON body, 13 CERT features)
        │  Auth: Agent token (agent_tokens table)
        ▼
-[FastAPI Backend — bti_backend :8000]
+[FastAPI Backend - bti_backend :8000]
        │
        │  publish → "raw_events" queue
        ▼
-[RabbitMQ — bti_rabbitmq :5672]
+[RabbitMQ - bti_rabbitmq :5672]
        │
        │  consume (bti_worker)
        ▼
-[ML Pipeline Worker — pipeline_worker.py]
+[ML Pipeline Worker - pipeline_worker.py]
        │
        ├──► XGBoost inference (xgboost_service.py)         ─┐
        ├──► LSTM Autoencoder inference (lstm_service.py)    ├─► Signal A = 0.9×LSTM + 0.1×XGB
@@ -47,14 +47,14 @@ the HTTP layer never blocks on inference.
        ├──► Alert dispatch if HIGH/CRITICAL (alert_dispatcher.py)
        │      └──► SMTP email + Slack webhook + dashboard
        ├──► Incident creation if CRITICAL (incident_service.py)
-       └──► Audit log — always (audit_service.py)
+       └──► Audit log - always (audit_service.py)
 
-[APScheduler — bti_scheduler]
+[APScheduler - bti_scheduler]
        ├──► Nightly 00:00 UTC: recompute all user baselines
        └──► Every 60s: SLA escalation
               └──► Auto-suspend user if CRITICAL alert unacked >30 min
 
-[React Frontend — :5173]
+[React Frontend - :5173]
        └──► Axios + JWT Bearer → FastAPI REST API
 ```
 
@@ -148,7 +148,7 @@ Alembic versions `001–020` in `backend/alembic/versions/`
 ### Signal Computation
 
 ```
-Signal A — ML Anomaly Score:
+Signal A - ML Anomaly Score:
   Input: 13 CERT features (standardized)
 
   XGBoost path:
@@ -162,19 +162,19 @@ Signal A — ML Anomaly Score:
     A = 0.9 × lstm_score + 0.1 × xgb_score   (when LSTM available)
     A = xgb_score                              (fallback: <10 days history)
 
-Signal B — Baseline Deviation:
+Signal B - Baseline Deviation:
   14-day rolling mean/std per user per CERT feature
   deviation = Σ |feature_i - mean_i| / std_i  (z-score sum, normalized)
   B = sigmoid(deviation / 13) ∈ [0, 1]
 
-Signal C — Context Indicators (rule-based):
+Signal C - Context Indicators (rule-based):
   after_hrs_ratio > 0.5  → +0.3
   device_events > 0      → +0.2
   exe_file_count > 10    → +0.2
   emails_after_hours > 5 → +0.3
   C = min(sum, 1.0) ∈ [0, 1]
 
-Signal D — Asset Tier:
+Signal D - Asset Tier:
   TIER1: 1.0  |  TIER2: 0.75  |  TIER3: 0.5  |  TIER4: 0.25  |  None: 0.0
 
 Risk Score:
@@ -193,7 +193,7 @@ Risk Band:
 ## 5. Authentication Flow
 
 ```
-Step 1 — Initial Login:
+Step 1 - Initial Login:
   POST /api/v1/auth/login  {email, password}
   → verify bcrypt password hash
   → if TOTP enrolled:
@@ -201,19 +201,19 @@ Step 1 — Initial Login:
   → else:
       return {access_token: <JWT>, refresh_token: <JWT>}
 
-Step 2 — TOTP Verification (if enrolled):
+Step 2 - TOTP Verification (if enrolled):
   POST /api/v1/auth/totp/verify  {temp_token, totp_code}
   → verify TOTP code via pyotp (totp_service.py)
   → return {access_token: <JWT>, refresh_token: <JWT>}
 
-Step 3 — Authenticated Requests:
+Step 3 - Authenticated Requests:
   GET/POST/etc /api/v1/...
   Authorization: Bearer <access_token>
   → JWT middleware verifies signature + expiry (JWT_SECRET_KEY)
   → Injects current_user into route handler
   → Role dependency checked per endpoint
 
-Step 4 — Token Refresh:
+Step 4 - Token Refresh:
   POST /api/v1/auth/refresh  {refresh_token}
   → validate refresh token
   → return new {access_token}

@@ -36,7 +36,7 @@ export default function SecurityChallenge() {
     if (emailParam) fetchQuestions(emailParam)
   }, [emailParam, fetchQuestions])
 
-  // Step 1 — submit security question answers
+  // Step 1 - submit security question answers
   const submitAnswers = async (ev) => {
     ev.preventDefault()
     setError('')
@@ -58,7 +58,7 @@ export default function SecurityChallenge() {
     }
   }
 
-  // Step 2 — verify TOTP
+  // Step 2 - verify TOTP
   const submitTotp = async (ev) => {
     ev.preventDefault()
     setError('')
@@ -76,7 +76,7 @@ export default function SecurityChallenge() {
     }
   }
 
-  // Step 3 — accept consent and reactivate
+  // Step 3 - accept consent and reactivate
   const submitConsent = async () => {
     setError('')
     setLoading(true)

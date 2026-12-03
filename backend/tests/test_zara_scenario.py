@@ -21,7 +21,7 @@ logger = logging.getLogger("test_zara_scenario")
 
 def run_zara_simulation():
     print("=" * 80)
-    print("🎯 BTI PLATFORM — DAY 9 FULL PIPELINE INTEGRATION TEST (ZARA'S SCENARIO)")
+    print("🎯 BTI PLATFORM - DAY 9 FULL PIPELINE INTEGRATION TEST (ZARA'S SCENARIO)")
     print("=" * 80)
 
     from app.core.database import SessionLocal

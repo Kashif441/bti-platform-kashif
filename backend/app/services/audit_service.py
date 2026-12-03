@@ -1,5 +1,5 @@
 """
-Audit Service — single write point for the tamper-evident audit chain.
+Audit Service - single write point for the tamper-evident audit chain.
 Every module MUST call write_audit() instead of inserting AuditLog directly.
 
 Hash chaining:
@@ -87,9 +87,9 @@ def write_audit(
 
     Args:
         db:          SQLAlchemy session
-        actor:       Who acted — "user:<email>" or "system:<module>" or raw email/id
-        action:      What happened — e.g. "USER_SUSPENDED", "INCIDENT_CREATED"
-        entity_type: What was acted on — e.g. "USER", "INCIDENT", "STORAGE"
+        actor:       Who acted - "user:<email>" or "system:<module>" or raw email/id
+        action:      What happened - e.g. "USER_SUSPENDED", "INCIDENT_CREATED"
+        entity_type: What was acted on - e.g. "USER", "INCIDENT", "STORAGE"
         entity_id:   PK of the affected entity (optional)
         detail:      Extra context as a JSON dict (optional)
         before:      State before the action, e.g. {"status": "active"} (optional)
@@ -141,7 +141,7 @@ def write_audit_no_commit(
     Insert a tamper-evident audit record into the chain WITHOUT committing.
 
     The caller owns the transaction and must call db.commit() after.
-    Acquires pg_advisory_xact_lock(_CHAIN_LOCK_KEY) — caller MUST already hold
+    Acquires pg_advisory_xact_lock(_CHAIN_LOCK_KEY) - caller MUST already hold
     the EPR row lock (SELECT FOR UPDATE) before calling this to maintain the
     global lock order: EPR row lock → advisory lock.
     """

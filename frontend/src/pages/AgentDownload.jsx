@@ -3,8 +3,10 @@ import { Download, CheckCircle, AlertCircle, ShieldCheck, Trash2, Monitor } from
 import AppLayout from '../components/layout/AppLayout'
 import { CARD_SHADOW } from '../utils/ui'
 import api from '../api/client'
+import { hasRole } from '../utils/auth'
 
 export default function AgentDownload() {
+  const canDelete = hasRole(['admin', 'it_head'])
   const [tokens, setTokens]           = useState([])
   const [downloading, setDownloading] = useState(false)
   const [result, setResult]           = useState(null)
@@ -37,6 +39,8 @@ export default function AgentDownload() {
       .catch(err => {
         const msg = err?.code === 'ECONNABORTED'
           ? 'Download timed out. Try again on a faster connection.'
+          : err?.response?.status === 401
+          ? 'Your session expired - please log in again.'
           : 'Download failed. Please try again.'
         setResult({ ok: false, msg })
       })
@@ -73,7 +77,7 @@ export default function AgentDownload() {
 
           <div className="space-y-3 mb-5">
             {[
-              { n: '1', title: 'Download the agent', desc: 'Click below — you will receive a small zip with two files: bti-agent.exe and your unique agent-config.json.' },
+              { n: '1', title: 'Download the agent', desc: 'Click below - you will receive a small zip with two files: bti-agent.exe and your unique agent-config.json.' },
               { n: '2', title: 'Extract both files', desc: 'Right-click the zip → Extract All. Place bti-agent.exe and agent-config.json in the same folder.' },
               { n: '3', title: 'Double-click bti-agent.exe', desc: 'No installation needed. The consent screen will confirm your account is ready.' },
               { n: '4', title: 'Click Enable Protection', desc: 'The agent minimises to the system tray and silently monitors in the background.' },
@@ -102,7 +106,7 @@ export default function AgentDownload() {
           {result?.ok && (
             <div className="mt-3 flex items-center gap-2 p-3 rounded-lg bg-risk-low-bg border border-risk-low/30 text-xs text-risk-low">
               <CheckCircle size={13} className="shrink-0" />
-              Agent downloaded. Extract the zip and double-click bti-agent.exe — no installs needed.
+              Agent downloaded. Extract the zip and double-click bti-agent.exe - no installs needed.
             </div>
           )}
           {result?.ok === false && (
@@ -143,7 +147,7 @@ export default function AgentDownload() {
                       Issued {t.issued_at?.slice(0, 10)} · Expires {t.expires_at?.slice(0, 10)}
                     </p>
                   </div>
-                  {t.status === 'active' && (
+                  {canDelete && t.status === 'active' && (
                     <button
                       onClick={() => revokeToken(t.id)}
                       disabled={revoking === t.id}

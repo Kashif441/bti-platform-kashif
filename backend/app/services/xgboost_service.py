@@ -1,7 +1,7 @@
 """
 XGBoost Supervised Classifier Inference Service
 Replaces Isolation Forest for single-day tabular anomaly scoring.
-Trained on CERT v4.2 labeled data — provides significantly higher AUROC (~0.80+)
+Trained on CERT v4.2 labeled data - provides significantly higher AUROC (~0.80+)
 for Day-1 users where LSTM sequence data is unavailable.
 """
 import os
@@ -79,7 +79,7 @@ class XGBoostService:
         Receives daily feature values and returns insider threat probability.
 
         Returns:
-            Float in [0.0, 1.0] — probability of insider threat.
+            Float in [0.0, 1.0] - probability of insider threat.
             Higher = more suspicious.
         """
         if not self.is_loaded:

@@ -1,4 +1,4 @@
-# BTI Platform — CLAUDE.md
+# BTI Platform - CLAUDE.md
 # Permanent Project Memory, Architecture Reference & Governance Rules
 
 > **MANDATORY SESSION START:**
@@ -49,8 +49,8 @@ This is an academic Final Year Project. These rules apply in every session:
 
 | Field | Value |
 |-------|-------|
-| **Project Name** | BTI Platform — Behavioral Threat Intelligence |
-| **Type** | Final Year Project (FYP) — Academic |
+| **Project Name** | BTI Platform - Behavioral Threat Intelligence |
+| **Type** | Final Year Project (FYP) - Academic |
 | **Purpose** | SME-focused insider threat detection and response platform |
 | **Repository** | https://github.com/abdul15x/bti-platform |
 | **Main Branch** | `main` |
@@ -78,12 +78,12 @@ This is an academic Final Year Project. These rules apply in every session:
 |-----------|-----------|---------|
 | Framework | FastAPI + Uvicorn | 0.141 |
 | Language | Python | 3.11 |
-| ORM | SQLAlchemy | — |
+| ORM | SQLAlchemy | - |
 | Migrations | Alembic | 001–020 (verified) |
 | Task Queue | RabbitMQ | 3 |
 | Cache | Redis | 7 |
-| File Storage | MinIO | — |
-| Scheduler | APScheduler | — |
+| File Storage | MinIO | - |
+| Scheduler | APScheduler | - |
 
 ### Frontend
 | Component | Technology | Version |
@@ -92,8 +92,8 @@ This is an academic Final Year Project. These rules apply in every session:
 | Build Tool | Vite | 8 |
 | Styling | Tailwind CSS | 3 |
 | Routing | React Router | 7 |
-| HTTP Client | Axios | — |
-| Charts | Recharts | — |
+| HTTP Client | Axios | - |
+| Charts | Recharts | - |
 
 ### Database
 | Component | Technology |
@@ -109,8 +109,8 @@ This is an academic Final Year Project. These rules apply in every session:
 | `bti_pgadmin` | pgadmin4 | 5050 |
 | `bti_minio` | minio/minio | 9000 / 9001 |
 | `bti_backend` | ./backend | 8000 |
-| `bti_worker` | ./backend | — |
-| `bti_scheduler` | ./backend | — |
+| `bti_worker` | ./backend | - |
+| `bti_scheduler` | ./backend | - |
 
 ---
 
@@ -132,7 +132,7 @@ APScheduler (bti_scheduler)
 
 PostgreSQL 15 + TimescaleDB  ←→  Redis (session cache)  ←→  MinIO (file vault)
 
-React Frontend (port 5173) — role-based SPA
+React Frontend (port 5173) - role-based SPA
 ```
 
 See `docs/ARCHITECTURE.md` for detailed diagrams and flow documentation.
@@ -188,16 +188,16 @@ bti-platform/
 
 ---
 
-## 7. Known Issues & Bugs (Verified — 2026-11-16)
+## 7. Known Issues & Bugs (Verified - 2026-11-16)
 
 | # | Severity | File | Issue |
 |---|----------|------|-------|
-| B1 | **Critical** | `app/api/v1/endpoints/incidents.py:443` | `_synthetic_fallback` bad import — crashes PDF export with `ImportError` |
-| B2 | **Critical** | `app/main.py` | CORS `allow_origins=["*"]` + `allow_credentials=True` simultaneously — violates browser spec |
-| B3 | **Critical** | `app/core/config.py:25` | `JWT_SECRET_KEY = "changeme"` insecure default — must be overridden in every environment |
-| B4 | **High** | `app/api/v1/endpoints/storage.py` | `localhost:9000` hardcoded for MinIO presigned URLs — broken outside local dev |
+| B1 | **Critical** | `app/api/v1/endpoints/incidents.py:443` | `_synthetic_fallback` bad import - crashes PDF export with `ImportError` |
+| B2 | **Critical** | `app/main.py` | CORS `allow_origins=["*"]` + `allow_credentials=True` simultaneously - violates browser spec |
+| B3 | **Critical** | `app/core/config.py:25` | `JWT_SECRET_KEY = "changeme"` insecure default - must be overridden in every environment |
+| B4 | **High** | `app/api/v1/endpoints/storage.py` | `localhost:9000` hardcoded for MinIO presigned URLs - broken outside local dev |
 | B5 | **High** | `app/api/v1/endpoints/risk.py:199` | `is_synthetic: True` fake data returned silently to analyst UI |
-| B6 | **High** | `backend/tests/` | 17+ test files exist — content not yet fully verified |
+| B6 | **High** | `backend/tests/` | 17+ test files exist - content not yet fully verified |
 
 See `docs/KNOWN_ISSUES.md` for full details, impact, and recommended fixes.
 
@@ -207,20 +207,20 @@ See `docs/KNOWN_ISSUES.md` for full details, impact, and recommended fixes.
 
 | Module | Status | Owner |
 |--------|--------|-------|
-| M1 — Ingestion | Complete | Kashif |
-| M2 — Baseline | Complete | Kashif |
-| M3 — Anomaly Detection | Complete | Moueed |
-| M4 — Risk Engine | Complete (synthetic fallback bug B5) | Moueed |
-| M5 — SHAP Explanations | Complete | Moueed |
-| M5.1 — NLP Threat Hunt | Complete | Moueed |
-| M6 — Alert Dispatch | Complete | Hamza |
-| M7 — Audit Trail | Complete | Hamza |
-| M8 — Heatmap | Complete | — |
-| M9 — File Evidence Vault | Complete (presigned URL bug B4) | Hamza |
+| M1 - Ingestion | Complete | Kashif |
+| M2 - Baseline | Complete | Kashif |
+| M3 - Anomaly Detection | Complete | Moueed |
+| M4 - Risk Engine | Complete (synthetic fallback bug B5) | Moueed |
+| M5 - SHAP Explanations | Complete | Moueed |
+| M5.1 - NLP Threat Hunt | Complete | Moueed |
+| M6 - Alert Dispatch | Complete | Hamza |
+| M7 - Audit Trail | Complete | Hamza |
+| M8 - Heatmap | Complete | - |
+| M9 - File Evidence Vault | Complete (presigned URL bug B4) | Hamza |
 | Auth + TOTP/MFA | Complete | Kashif |
-| Retrain Feature | Exists — depth unverified | — |
-| PDF Export | Broken (B1) | — |
-| Test Suite | 17+ files — content unverified | — |
+| Retrain Feature | Exists - depth unverified | - |
+| PDF Export | Broken (B1) | - |
+| Test Suite | 17+ files - content unverified | - |
 
 See `docs/DEVELOPMENT_STATUS.md` for full per-feature breakdown.
 
@@ -231,18 +231,18 @@ See `docs/DEVELOPMENT_STATUS.md` for full per-feature breakdown.
 | Prefix | Purpose | Endpoint File |
 |--------|---------|--------------|
 | `/auth` | JWT auth + TOTP/MFA | `auth.py` |
-| `/ingestion` | M1 — receive endpoint events | `ingestion.py` |
+| `/ingestion` | M1 - receive endpoint events | `ingestion.py` |
 | `/assets` | Crown Jewel asset registry | `assets.py` |
-| `/baseline` | M2 — behavioral baseline | `baseline.py` |
-| `/anomaly` | M3 — ML anomaly scores | `anomaly.py` |
-| `/risk` | M4 — composite risk scores | `risk.py` |
-| `/explain` | M5 — SHAP explanations | `explain.py` |
-| `/hunt` | M5.1 — NLP threat hunting | `hunt.py` |
+| `/baseline` | M2 - behavioral baseline | `baseline.py` |
+| `/anomaly` | M3 - ML anomaly scores | `anomaly.py` |
+| `/risk` | M4 - composite risk scores | `risk.py` |
+| `/explain` | M5 - SHAP explanations | `explain.py` |
+| `/hunt` | M5.1 - NLP threat hunting | `hunt.py` |
 | `/incidents` | SOC incident case management | `incidents.py` |
-| `/alerts` | M6 — alert dispatch and ack | `alerts.py` |
-| `/audit` | M7 — immutable audit trail | `audit.py` |
-| `/heatmap` | M8 — department risk heatmap | `heatmap.py` |
-| `/storage` | M9 — MinIO file evidence vault | `storage.py` |
+| `/alerts` | M6 - alert dispatch and ack | `alerts.py` |
+| `/audit` | M7 - immutable audit trail | `audit.py` |
+| `/heatmap` | M8 - department risk heatmap | `heatmap.py` |
+| `/storage` | M9 - MinIO file evidence vault | `storage.py` |
 | `/users` | User management | `users.py` |
 | `/usb` | USB activity events | `usb.py` |
 | `/connectors` | Third-party integrations | `connector_config.py` |
@@ -256,19 +256,19 @@ See `docs/DEVELOPMENT_STATUS.md` for full per-feature breakdown.
 
 Three models run in sequence per ingested event:
 
-1. **XGBoost** (`xgboost_service.py`) — Supervised, AUROC ~0.80, tabular features
-2. **LSTM Autoencoder** (`lstm_service.py`) — Temporal anomaly, AUROC 0.6293, 10-day window
+1. **XGBoost** (`xgboost_service.py`) - Supervised, AUROC ~0.80, tabular features
+2. **LSTM Autoencoder** (`lstm_service.py`) - Temporal anomaly, AUROC 0.6293, 10-day window
 3. **Signal A fusion**: `A = 0.9 × LSTM + 0.1 × XGB`
-4. **Isolation Forest** (`isolation_forest_service.py`) — Unsupervised, AUROC 0.6065
-5. **Baseline deviation** — 14-day rolling mean/std → Signal B
+4. **Isolation Forest** (`isolation_forest_service.py`) - Unsupervised, AUROC 0.6065
+5. **Baseline deviation** - 14-day rolling mean/std → Signal B
 6. **Context indicators** → Signal C
 7. **Asset tier** (Crown Jewel registry) → Signal D
 8. **Risk Engine**: `R = 0.40A + 0.35B + 0.15C + 0.10D` → sigmoid → band
-9. **SHAP** — TreeExplainer + GradientExplainer
-10. **MITRE ATT&CK mapper** — 13 CERT features → Enterprise TTPs
-11. **AlertDispatcher** — SMTP + Slack + dashboard
-12. **IncidentService** — auto-creates case on CRITICAL
-13. **AuditLog** — immutable pipeline record
+9. **SHAP** - TreeExplainer + GradientExplainer
+10. **MITRE ATT&CK mapper** - 13 CERT features → Enterprise TTPs
+11. **AlertDispatcher** - SMTP + Slack + dashboard
+12. **IncidentService** - auto-creates case on CRITICAL
+13. **AuditLog** - immutable pipeline record
 
 **All 7 ML artifact files are present and verified** in `backend/app/ml_artifacts/`.
 
@@ -283,7 +283,7 @@ Three models run in sequence per ingested event:
 
 - **Method**: JWT Bearer tokens
 - **MFA**: TOTP (verified: `totp_service.py`, `TotpSetup.jsx`, `SecurityChallenge.jsx`, `ResetTotp.jsx`)
-- **Secret**: `JWT_SECRET_KEY` env var — NEVER use the "changeme" default (see Bug B3)
+- **Secret**: `JWT_SECRET_KEY` env var - NEVER use the "changeme" default (see Bug B3)
 
 | Role | Access |
 |------|--------|
@@ -296,7 +296,7 @@ Three models run in sequence per ingested event:
 
 ---
 
-## 12. Environment Variables (Names Only — Never Store Values Here)
+## 12. Environment Variables (Names Only - Never Store Values Here)
 
 ```
 DATABASE_URL           REDIS_URL              RABBITMQ_URL
@@ -317,7 +317,7 @@ See `.env.example` for the full list. Never store actual values in any documenta
 # Start all containers
 docker compose up -d
 
-# Update backend code (Windows — volume mount does NOT auto-reload)
+# Update backend code (Windows - volume mount does NOT auto-reload)
 docker cp backend/. bti_backend:/app/
 docker restart bti_backend
 docker cp backend/. bti_worker:/app/
@@ -376,7 +376,7 @@ See `docs/DECISIONS.md` for all approved and rejected architectural decisions.
 
 ## 16. Pending Approvals
 
-*(None currently — to be updated when changes are proposed)*
+*(None currently - to be updated when changes are proposed)*
 
 ---
 

@@ -1,4 +1,4 @@
-"""025 — event identity: partial unique index for idempotent event processing
+"""025 - event identity: partial unique index for idempotent event processing
 
 Revision ID: 025
 Revises: 024

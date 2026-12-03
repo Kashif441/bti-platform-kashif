@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 _OUTBOX_RETRY_INTERVAL_SECONDS = 30
 _OUTBOX_MAX_ATTEMPTS = 5
 
-# Phase 3 EPR recovery — must match pipeline_worker._EPR_MAX_ATTEMPTS
+# Phase 3 EPR recovery - must match pipeline_worker._EPR_MAX_ATTEMPTS
 _EPR_RECOVERY_INTERVAL_SECONDS = 60
 _EPR_MAX_ATTEMPTS = 2
 # F1: Recovery dispatch lease duration. Scheduler sets recovery_lease_expires_at =
@@ -79,7 +79,7 @@ def retry_pending_outbox() -> None:
 
 def _recover_failed_epr_events() -> None:
     """
-    Phase 3 EPR recovery scheduler job — durable two-phase dispatch protocol (F1).
+    Phase 3 EPR recovery scheduler job - durable two-phase dispatch protocol (F1).
 
     Phase 1 (DB-only, no network I/O):
       - SELECT eligible rows FOR UPDATE SKIP LOCKED (failed/expired-lease, no active
@@ -89,7 +89,7 @@ def _recover_failed_epr_events() -> None:
       - For rows with an outbox: stage UPDATE to set recovery_lease_expires_at =
         now + _EPR_DISPATCH_LEASE_SECONDS (120s). This is committed BEFORE any
         network I/O, releasing row locks before publish_event() is called.
-      - COMMIT — row locks released here.
+      - COMMIT - row locks released here.
 
     Phase 2 (network I/O, no DB locks held):
       - For each eligible row, call publish_event().
@@ -161,12 +161,12 @@ def _recover_failed_epr_events() -> None:
                 )
                 dead_count += 1
                 logger.warning(
-                    "[EPR Recovery] No outbox payload for event_id=%s — marking dead",
+                    "[EPR Recovery] No outbox payload for event_id=%s - marking dead",
                     row.event_id,
                 )
                 continue
 
-            # Set recovery lease BEFORE commit — durable dispatch marker.
+            # Set recovery lease BEFORE commit - durable dispatch marker.
             # Row lock is held until the commit below, then released.
             db.execute(
                 text("""
@@ -178,7 +178,7 @@ def _recover_failed_epr_events() -> None:
             )
             dispatch_items.append((row.event_id, outbox.payload, outbox.queue_name or "raw_events"))
 
-        # Phase 1 commit — persists recovery leases and dead-row updates.
+        # Phase 1 commit - persists recovery leases and dead-row updates.
         # Row locks are released here, BEFORE any network I/O.
         db.commit()
 
@@ -188,7 +188,7 @@ def _recover_failed_epr_events() -> None:
         db.close()
         return
 
-    # Phase 2: publish to RabbitMQ — no DB locks held.
+    # Phase 2: publish to RabbitMQ - no DB locks held.
     # F1: try/finally ensures db is closed even if logger or publish raises unexpectedly.
     recovered = 0
     failed_publish = 0
@@ -254,7 +254,7 @@ def start_scheduler(app: FastAPI) -> BackgroundScheduler:
         id="alert_sla_escalation",
         replace_existing=True,
     )
-    # Phase 2 — Outbox retry: re-publishes failed RabbitMQ messages every 30s
+    # Phase 2 - Outbox retry: re-publishes failed RabbitMQ messages every 30s
     scheduler.add_job(
         retry_pending_outbox,
         trigger="interval",
@@ -262,7 +262,7 @@ def start_scheduler(app: FastAPI) -> BackgroundScheduler:
         id="raw_events_outbox_retry",
         replace_existing=True,
     )
-    # Phase 3 — EPR recovery: re-publishes failed/expired-lease events every 60s
+    # Phase 3 - EPR recovery: re-publishes failed/expired-lease events every 60s
     scheduler.add_job(
         _recover_failed_epr_events,
         trigger="interval",

@@ -3,9 +3,9 @@ gmail_poller.py
 Polls Gmail SENT folder and ships email behavioral features to BTI backend.
 
 Features populated:
-  emails_sent          — total emails sent today
-  emails_after_hours   — emails sent before 08:00 or after 18:00
-  avg_attachments      — average attachments per sent email today
+  emails_sent          - total emails sent today
+  emails_after_hours   - emails sent before 08:00 or after 18:00
+  avg_attachments      - average attachments per sent email today
 
 Usage:
     python gmail_poller.py              # run once
@@ -164,7 +164,7 @@ def poll_gmail():
             if sent_time and _after_hours(sent_time):
                 emails_after_hours += 1
 
-            # Count attachments — need full payload for this
+            # Count attachments - need full payload for this
             full_msg = service.users().messages().get(
                 userId="me", id=msg_ref["id"], format="full"
             ).execute()
@@ -207,7 +207,7 @@ def _ship(user_id: str, emails_sent: int, emails_after_hours: int, avg_attachmen
     try:
         r = requests.post(f"{BTI_API}/ingestion/events", json=payload, timeout=8)
         if r.status_code == 202:
-            print(f"  ✅  Shipped to BTI — event_id={r.json().get('event_id')}")
+            print(f"  ✅  Shipped to BTI - event_id={r.json().get('event_id')}")
         else:
             print(f"  ⚠️  BTI returned HTTP {r.status_code}: {r.text[:200]}")
     except Exception as e:

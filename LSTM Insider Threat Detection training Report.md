@@ -1,4 +1,4 @@
-# LSTM Insider Threat Detection — Training Report
+# LSTM Insider Threat Detection - Training Report
 
 *2026-09-25 · BTI Platform FYP*
 
@@ -10,11 +10,11 @@ The BTI platform uses an LSTM Autoencoder to detect insider threats by learning 
 
 ### Why an Autoencoder?
 
-An autoencoder is trained to compress and reconstruct sequences of normal behavior. Because it only sees normal employees during training, it learns what "normal" looks like. When an insider starts behaving abnormally — exfiltrating files, logging in after hours, accessing unusual systems — the model cannot reconstruct their pattern well, producing a high reconstruction error (MSE). This error score becomes the anomaly signal.
+An autoencoder is trained to compress and reconstruct sequences of normal behavior. Because it only sees normal employees during training, it learns what "normal" looks like. When an insider starts behaving abnormally - exfiltrating files, logging in after hours, accessing unusual systems - the model cannot reconstruct their pattern well, producing a high reconstruction error (MSE). This error score becomes the anomaly signal.
 
 ### Why LSTM?
 
-Insider threats are temporal. A single suspicious day rarely tells the full story — the pattern emerges over weeks of gradually escalating behavior. LSTM (Long Short-Term Memory) networks are purpose-built to learn patterns across sequences, making them ideal for 10-day sliding windows of employee activity.
+Insider threats are temporal. A single suspicious day rarely tells the full story - the pattern emerges over weeks of gradually escalating behavior. LSTM (Long Short-Term Memory) networks are purpose-built to learn patterns across sequences, making them ideal for 10-day sliding windows of employee activity.
 
 ### Key Design Decisions
 
@@ -28,7 +28,7 @@ Insider threats are temporal. A single suspicious day rarely tells the full stor
 
 ---
 
-## 2. Dataset — CERT Insider Threat Dataset v4.2
+## 2. Dataset - CERT Insider Threat Dataset v4.2
 
 The model was trained and evaluated on the CERT v4.2 dataset, the standard benchmark for insider threat research.
 
@@ -65,7 +65,7 @@ Each row represents one employee's activity on one day, summarized into 13 featu
 
 ### Class Imbalance
 
-Insiders make up only 4.61% of all sequences. A model that flags every user as normal achieves 95.39% accuracy while catching zero insiders — so accuracy is meaningless here. PR-AUC (Precision-Recall AUC) is the correct metric for this problem.
+Insiders make up only 4.61% of all sequences. A model that flags every user as normal achieves 95.39% accuracy while catching zero insiders - so accuracy is meaningless here. PR-AUC (Precision-Recall AUC) is the correct metric for this problem.
 
 ---
 
@@ -93,7 +93,7 @@ The notebook runs 8 sequential steps from raw data to saved artifacts.
                    |
                    v
 +---------------------------------------+
-|  STEP 4: Split — Normal Only          |
+|  STEP 4: Split - Normal Only          |
 |  306,632 normal sequences for train   |
 +------------------+--------------------+
                    |
@@ -128,28 +128,28 @@ The notebook runs 8 sequential steps from raw data to saved artifacts.
 
 ### Step-by-Step Detail
 
-**Step 1 — Load Data**
+**Step 1 - Load Data**
 Reads `features_v1.csv` produced by the m3-eda-feature-engineering notebook. Contains 330,452 rows across 1,000 users with 13 behavioral features and an `is_insider` ground truth label.
 
-**Step 2 — Per-user Z-score Normalization (v2 improvement)**
+**Step 2 - Per-user Z-score Normalization (v2 improvement)**
 Instead of a global MinMaxScaler, each user's features are normalized relative to their own historical mean and standard deviation. This means an insider's deviation is measured against their own normal behavior, not the company average. A user who doubles their file operations looks unremarkable against the global average, but looks extremely anomalous against their own personal baseline of 3 file ops per day. This single change raised the insider/normal error ratio from 1.69× to 3.83×.
 
-**Step 3 — Build Sliding Windows**
+**Step 3 - Build Sliding Windows**
 For each user, a 10-day sliding window moves across their timeline. Each window produces one sequence of shape (10, 13). A window is labeled as insider if any of its 10 days belongs to an insider. This yields 321,452 sequences total.
 
-**Step 4 — Train/Test Split**
-Only normal sequences (306,632) are used for training. All 321,452 sequences are used for evaluation. This is the core principle of anomaly detection — train on normal only so insider patterns appear as reconstruction failures.
+**Step 4 - Train/Test Split**
+Only normal sequences (306,632) are used for training. All 321,452 sequences are used for evaluation. This is the core principle of anomaly detection - train on normal only so insider patterns appear as reconstruction failures.
 
-**Step 5 — Train LSTM Autoencoder**
+**Step 5 - Train LSTM Autoencoder**
 The model trains for up to 50 epochs with EarlyStopping (patience=5) and ReduceLROnPlateau (factor=0.5, patience=3). Training ran on Kaggle's dual Tesla T4 GPUs and took approximately 12 minutes. Best validation loss: 0.0821.
 
-**Step 6 — Compute Reconstruction Errors**
+**Step 6 - Compute Reconstruction Errors**
 For every sequence in the test set, the model reconstructs it and computes the MSE between input and output. Insiders produce higher errors because their behavior was never seen during training.
 
-**Step 7 — F1-Optimized Threshold (v2 improvement)**
-Version 1 used the 95th percentile of normal errors as threshold — a blind guess with no label awareness. Version 2 uses `precision_recall_curve` on ground truth labels to find the exact threshold that maximizes F1 score.
+**Step 7 - F1-Optimized Threshold (v2 improvement)**
+Version 1 used the 95th percentile of normal errors as threshold - a blind guess with no label awareness. Version 2 uses `precision_recall_curve` on ground truth labels to find the exact threshold that maximizes F1 score.
 
-**Step 8 — Save Artifacts**
+**Step 8 - Save Artifacts**
 Three files are saved to `/kaggle/working/` for download and deployment into the backend.
 
 ---
@@ -160,7 +160,7 @@ The model is an LSTM Autoencoder with a soft attention mechanism. Total trainabl
 
 ```
 INPUT
-shape: (10, 13)  — 10 days, 13 features
+shape: (10, 13)  - 10 days, 13 features
         |
         v
 +---------------------------+
@@ -227,7 +227,7 @@ shape: (10, 13)  — 10 days, 13 features
 
 ### How the Attention Mechanism Works
 
-The attention layer assigns a weight to each of the 10 days in the window. Days with unusual activity receive higher weights, so the bottleneck representation concentrates on the most suspicious time steps. This makes the reconstruction error more sensitive to brief but extreme behavioral spikes — which is how insider exfiltration events typically appear: one or two extreme days within an otherwise normal 10-day window.
+The attention layer assigns a weight to each of the 10 days in the window. Days with unusual activity receive higher weights, so the bottleneck representation concentrates on the most suspicious time steps. This makes the reconstruction error more sensitive to brief but extreme behavioral spikes - which is how insider exfiltration events typically appear: one or two extreme days within an otherwise normal 10-day window.
 
 ### Layer Parameter Count
 
@@ -244,7 +244,7 @@ The attention layer assigns a weight to each of the 10 days in the window. Days 
 
 ---
 
-## 5. Version 1 vs Version 2 — Results Comparison
+## 5. Version 1 vs Version 2 - Results Comparison
 
 Two versions of the model were trained and evaluated. Version 2 introduced per-user z-score normalization and soft attention, producing substantially better results across every metric.
 
@@ -281,7 +281,7 @@ Two versions of the model were trained and evaluated. Version 2 introduced per-u
 
 ### Why the Error Ratio Is the Key Indicator
 
-The insider/normal reconstruction error ratio is the single best indicator of model separability. In Version 1, insider sequences produced only 1.69× higher error than normal — barely distinguishable. In Version 2, this jumped to 3.83×, meaning there is now a clear behavioral gap between insider and normal activity that the threshold can cleanly separate.
+The insider/normal reconstruction error ratio is the single best indicator of model separability. In Version 1, insider sequences produced only 1.69× higher error than normal - barely distinguishable. In Version 2, this jumped to 3.83×, meaning there is now a clear behavioral gap between insider and normal activity that the threshold can cleanly separate.
 
 This improvement comes entirely from per-user z-score normalization. Global normalization hides insider deviations behind population-level variance. Per-user normalization exposes them.
 
@@ -323,7 +323,7 @@ After training completes on Kaggle, three files are downloaded and placed in `bt
 
 ### How Each File Is Used at Runtime
 
-**lstm_threshold.json** is read first at startup by `LSTMService.load()`. It sets the anomaly threshold (0.4353), window size (10), and feature column order. The feature column order is critical — the model expects features in exactly this sequence.
+**lstm_threshold.json** is read first at startup by `LSTMService.load()`. It sets the anomaly threshold (0.4353), window size (10), and feature column order. The feature column order is critical - the model expects features in exactly this sequence.
 
 **lstm_model.h5** is loaded via `model.load_weights()`. Because the backend uses Keras 3 (standalone package) while the model was saved with Keras 2 (bundled inside TensorFlow on Kaggle), directly calling `load_model()` fails with a Lambda layer deserialization error. The fix is to rebuild the architecture in Python code first, then call `load_weights()` to load the trained parameters in.
 
@@ -331,7 +331,7 @@ After training completes on Kaggle, three files are downloaded and placed in `bt
 
 ### Backend Service File
 
-All loading and inference logic lives in `backend/app/services/lstm_service.py`. It uses the singleton pattern — the model loads once on first call and stays in memory for all subsequent inferences.
+All loading and inference logic lives in `backend/app/services/lstm_service.py`. It uses the singleton pattern - the model loads once on first call and stays in memory for all subsequent inferences.
 
 ---
 
@@ -415,7 +415,7 @@ pipeline_worker.py  →  LSTMService.predict_sequence()
 | 3    | Mean and std computed from the 10 rows; all 13 features scaled to z-scores            |
 | 4    | LSTM encodes → attention weights applied → LSTM decodes; output: reconstructed (10,13)|
 | 5    | MSE computed across all 10 days and 13 features                                       |
-| 6    | MSE > 0.4353 → anomalous. Score = min(MSE / 0.8706, 1.0) — 0.5 at threshold          |
+| 6    | MSE > 0.4353 → anomalous. Score = min(MSE / 0.8706, 1.0) - 0.5 at threshold          |
 | 7    | lstm_score feeds into Signal A (weight 1.0), combined with signals B, C, D            |
 | 8    | Final display score 0–100 determines LOW / MEDIUM / HIGH / CRITICAL band              |
 

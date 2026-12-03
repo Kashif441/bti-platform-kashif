@@ -1,6 +1,6 @@
 """
 tests/test_phase4b_outbox.py
-Phase 4B regression tests — bulk ingestion outbox reliability.
+Phase 4B regression tests - bulk ingestion outbox reliability.
 
 All tests are isolated: no live database, no live RabbitMQ.
 External dependencies are mocked or exercised via unit calls.
@@ -39,7 +39,7 @@ def _make_outbox(normalized_event_id=1, state="pending"):
 
 
 # ---------------------------------------------------------------------------
-# 1. JSON upload — event AND outbox record created
+# 1. JSON upload - event AND outbox record created
 # ---------------------------------------------------------------------------
 
 class TestJsonUploadOutbox:
@@ -194,7 +194,7 @@ class TestJsonUploadOutbox:
         # Either publish_event is absent from early JSON loop, or it comes after commit
         # (The fixed code calls publish_event in the best-effort block after commit)
         assert pub_pos == -1 or pub_pos > commit_pos, (
-            "publish_event appears before db.commit in the JSON upload branch — "
+            "publish_event appears before db.commit in the JSON upload branch - "
             "events would be published before they are persisted"
         )
 
@@ -211,7 +211,7 @@ class TestJsonUploadOutbox:
 
 
 # ---------------------------------------------------------------------------
-# 2. CSV / CERT upload — outbox rows created for batch
+# 2. CSV / CERT upload - outbox rows created for batch
 # ---------------------------------------------------------------------------
 
 class TestCsvUploadOutbox:
@@ -243,7 +243,7 @@ class TestCsvUploadOutbox:
         source = inspect.getsource(ing.upload_log_file)
         csv_section = source[source.find('# CSV path'):]
         assert "RawEventsOutbox" in csv_section, (
-            "RawEventsOutbox not found in CSV batch path — outbox not being created"
+            "RawEventsOutbox not found in CSV batch path - outbox not being created"
         )
 
     def test_csv_batch_no_publish_event_before_commit(self):
@@ -258,7 +258,7 @@ class TestCsvUploadOutbox:
         commit_pos = csv_section.find('db.commit()')
         pub_pos    = csv_section.find('publish_event(')
         assert pub_pos > commit_pos, (
-            "publish_event appears before db.commit in CSV batch — events not persisted before publish"
+            "publish_event appears before db.commit in CSV batch - events not persisted before publish"
         )
 
 
@@ -281,7 +281,7 @@ class TestCertImportOutbox:
         import inspect
         source = inspect.getsource(ing.import_cert_dataset)
         assert "RawEventsOutbox" in source, (
-            "RawEventsOutbox not found in CERT import — outbox not being created"
+            "RawEventsOutbox not found in CERT import - outbox not being created"
         )
 
     def test_cert_no_direct_publish_before_commit(self):
@@ -307,7 +307,7 @@ class TestCertImportOutbox:
 
 
 # ---------------------------------------------------------------------------
-# 3. Atomicity — outbox and event in same transaction
+# 3. Atomicity - outbox and event in same transaction
 # ---------------------------------------------------------------------------
 
 class TestOutboxAtomicity:
@@ -350,7 +350,7 @@ class TestOutboxAtomicity:
 
 
 # ---------------------------------------------------------------------------
-# 4. RabbitMQ unavailability — outbox persisted, scheduler can retry
+# 4. RabbitMQ unavailability - outbox persisted, scheduler can retry
 # ---------------------------------------------------------------------------
 
 class TestRabbitMQUnavailability:
@@ -400,7 +400,7 @@ class TestRabbitMQUnavailability:
         import inspect
         source = inspect.getsource(sched.retry_pending_outbox)
         assert "pending" in source, (
-            "retry_pending_outbox does not query for 'pending' state — cannot retry failed publishes"
+            "retry_pending_outbox does not query for 'pending' state - cannot retry failed publishes"
         )
 
 

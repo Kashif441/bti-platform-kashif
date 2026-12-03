@@ -21,7 +21,7 @@ from app.models.event import NormalizedEvent
 from app.services.connector_utils import touch_connector, require_connector_secret
 
 logger = logging.getLogger(__name__)
-router = APIRouter(tags=["Connector — GitLab"])
+router = APIRouter(tags=["Connector - GitLab"])
 
 def _after_hours(dt: datetime) -> bool:
     return dt.hour < 8 or dt.hour >= 18

@@ -21,7 +21,7 @@ except Exception as e:
 
 def run_day13_tests():
     print("=" * 80)
-    print("🚀 BTI PLATFORM — DAY 13 SPRINT VERIFICATION SUITE (KASHIF & HAMZA)")
+    print("🚀 BTI PLATFORM - DAY 13 SPRINT VERIFICATION SUITE (KASHIF & HAMZA)")
     print("=" * 80)
 
     # 1. Kashif: Risk Signal Weight Tuning (GET & PUT /risk/weights)

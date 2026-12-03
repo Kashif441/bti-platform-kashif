@@ -1,6 +1,6 @@
 """
 app/models/anomaly.py
-Anomaly Scores — persistent record of every ML inference result.
+Anomaly Scores - persistent record of every ML inference result.
 """
 from datetime import datetime
 from sqlalchemy import Column, Integer, String, Float, DateTime, JSON, Index
@@ -10,7 +10,7 @@ from app.core.database import Base
 
 class AnomalyScore(Base):
     __tablename__ = "anomaly_scores"
-    # F3: partial unique index on event_id — mirrors migration 028 exactly.
+    # F3: partial unique index on event_id - mirrors migration 028 exactly.
     __table_args__ = (
         Index(
             'ix_anomaly_scores_event_id',

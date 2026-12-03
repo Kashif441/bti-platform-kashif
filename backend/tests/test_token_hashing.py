@@ -1,6 +1,6 @@
 """
 tests/test_token_hashing.py
-Phase 2 — HMAC-SHA256 token storage tests.
+Phase 2 - HMAC-SHA256 token storage tests.
 
 All tests use a disposable in-memory SQLite database (via SQLAlchemy) or
 direct function calls; no live PostgreSQL, no live backend, no real tokens.
@@ -135,7 +135,7 @@ class TestTokenUtils:
 class TestValidateAgentToken:
     """
     Tests for agent.py::validate_agent_token() with HMAC storage.
-    Uses a mock SQLAlchemy session — no real database connection.
+    Uses a mock SQLAlchemy session - no real database connection.
     """
 
     def setup_method(self):
@@ -241,7 +241,7 @@ class TestValidateAgentToken:
             validate_agent_token(secrets.token_hex(32), db)
 
 
-# ── 3. Provision API — digest not returned in response ───────────────────────
+# ── 3. Provision API - digest not returned in response ───────────────────────
 
 class TestProvisionResponse:
     """
@@ -294,7 +294,7 @@ class TestProvisionResponse:
         assert resp.status_code == 201, resp.text
         body = resp.json()
 
-        # The response contains the plaintext agent_token (one-time reveal — expected)
+        # The response contains the plaintext agent_token (one-time reveal - expected)
         returned_token = body["agent_token"]
         assert len(returned_token) == 64
 

@@ -3,12 +3,12 @@ app/services/explanation_formatter.py
 Generates dynamic human-readable explanations from SHAP feature attributions.
 
 Improvements over v1:
-- Multiple sentence variants per feature — randomly selected so output differs each run
+- Multiple sentence variants per feature - randomly selected so output differs each run
 - Handles all three directions: increased_risk, reduced_risk, and neutral
 - LOW risk shows protective features (what's keeping the user safe)
 - MEDIUM shows elevated features with softer language
 - HIGH/CRITICAL shows risk drivers with strong language
-- Context paragraph has 3 variants per band — randomly picked
+- Context paragraph has 3 variants per band - randomly picked
 """
 import random
 from typing import List, Dict, Any
@@ -22,20 +22,20 @@ FEATURE_LABELS = {
     "login_count": (
         "Login Frequency",
         [
-            "User logged in {observed} times — well above their normal session average.",
+            "User logged in {observed} times - well above their normal session average.",
             "{observed} login events recorded in this observation window, a significant spike.",
             "Login count of {observed} is a notable deviation from the user's baseline pattern.",
         ],
         [
             "Login frequency ({observed} sessions) is within the user's normal range.",
-            "Only {observed} logins recorded — consistent with expected daily activity.",
+            "Only {observed} logins recorded - consistent with expected daily activity.",
         ],
     ),
     "after_hours_logins": (
         "After-Hours Logins",
         [
             "User authenticated {observed} times outside business hours (9AM–6PM).",
-            "{observed} after-hours login events detected — a strong temporal anomaly.",
+            "{observed} after-hours login events detected - a strong temporal anomaly.",
             "Late-night or early-morning access recorded {observed} times this session.",
         ],
         [
@@ -47,42 +47,42 @@ FEATURE_LABELS = {
         "Logoff Behaviour",
         [
             "Low logoff count ({observed}) suggests sessions were left open deliberately.",
-            "Only {observed} logoff events — indicates prolonged or persistent session activity.",
+            "Only {observed} logoff events - indicates prolonged or persistent session activity.",
             "Infrequent logoffs ({observed}) may point to an unattended or persistent session.",
         ],
         [
-            "Regular logoff behaviour observed ({observed} events) — sessions properly closed.",
+            "Regular logoff behaviour observed ({observed} events) - sessions properly closed.",
             "Logoff count ({observed}) is consistent with normal end-of-session discipline.",
         ],
     ),
     "file_ops_count": (
         "File Operations",
         [
-            "User performed {observed} file operations — a major spike from their baseline.",
-            "{observed} file read/write/delete events recorded — bulk file activity pattern.",
+            "User performed {observed} file operations - a major spike from their baseline.",
+            "{observed} file read/write/delete events recorded - bulk file activity pattern.",
             "File operation volume ({observed}) is far above this user's 14-day rolling average.",
         ],
         [
             "File operation count ({observed}) is within the user's normal working range.",
-            "Only {observed} file operations — no bulk access pattern detected.",
+            "Only {observed} file operations - no bulk access pattern detected.",
         ],
     ),
     "exe_file_count": (
         "Executable Access",
         [
-            "User accessed {observed} executable files — possible privilege escalation attempt.",
+            "User accessed {observed} executable files - possible privilege escalation attempt.",
             "{observed} .exe/.sh file accesses detected, which is unusual for this user's role.",
             "Executable file touch count ({observed}) significantly exceeds the user's norm.",
         ],
         [
             "Executable file access ({observed}) is within expected bounds for this role.",
-            "Only {observed} executable accesses — no privilege escalation signal.",
+            "Only {observed} executable accesses - no privilege escalation signal.",
         ],
     ),
     "http_count": (
         "HTTP Request Volume",
         [
-            "User made {observed} HTTP requests — far above normal browsing activity.",
+            "User made {observed} HTTP requests - far above normal browsing activity.",
             "{observed} outbound HTTP events suggest automated or scripted data transfer.",
             "HTTP request volume ({observed}) is consistent with data staging behaviour.",
         ],
@@ -94,55 +94,55 @@ FEATURE_LABELS = {
     "unique_urls": (
         "Unique URLs Visited",
         [
-            "User visited {observed} unique URLs — suggests data staging or cloud exfiltration.",
-            "{observed} distinct web destinations accessed — atypical browsing breadth.",
+            "User visited {observed} unique URLs - suggests data staging or cloud exfiltration.",
+            "{observed} distinct web destinations accessed - atypical browsing breadth.",
             "URL diversity of {observed} unique endpoints is abnormally high for this user.",
         ],
         [
             "URL diversity ({observed} unique sites) is within expected browsing norms.",
-            "Only {observed} unique URLs — focused, normal web usage pattern.",
+            "Only {observed} unique URLs - focused, normal web usage pattern.",
         ],
     ),
     "device_events": (
         "Device Events",
         [
-            "User triggered {observed} device events — possible USB or external media usage.",
+            "User triggered {observed} device events - possible USB or external media usage.",
             "{observed} hardware device interactions recorded, including potential removable media.",
-            "Device event count ({observed}) is elevated — review for USB data transfer.",
+            "Device event count ({observed}) is elevated - review for USB data transfer.",
         ],
         [
             "Device event count ({observed}) is within acceptable limits.",
-            "Only {observed} device interactions — no removable media concern.",
+            "Only {observed} device interactions - no removable media concern.",
         ],
     ),
     "emails_sent": (
         "Emails Sent",
         [
-            "User sent {observed} emails — significantly above normal communication volume.",
-            "{observed} outbound emails in this window — a bulk forwarding pattern.",
+            "User sent {observed} emails - significantly above normal communication volume.",
+            "{observed} outbound emails in this window - a bulk forwarding pattern.",
             "Email send volume ({observed}) deviates sharply from the user's baseline.",
         ],
         [
             "Email send count ({observed}) is within normal communication patterns.",
-            "Only {observed} emails sent — no bulk forwarding signal detected.",
+            "Only {observed} emails sent - no bulk forwarding signal detected.",
         ],
     ),
     "emails_after_hours": (
         "After-Hours Emails",
         [
-            "User sent {observed} emails outside working hours — highly unusual.",
-            "{observed} after-hours email events detected — potential covert communication.",
+            "User sent {observed} emails outside working hours - highly unusual.",
+            "{observed} after-hours email events detected - potential covert communication.",
             "Late-night email activity ({observed} messages) is a strong behavioural anomaly.",
         ],
         [
             "After-hours email activity ({observed} messages) is negligible.",
-            "No meaningful after-hours email pattern — only {observed} events.",
+            "No meaningful after-hours email pattern - only {observed} events.",
         ],
     ),
     "avg_attachments": (
         "Email Attachments",
         [
-            "Average of {observed} attachments per email — a potential data leakage indicator.",
+            "Average of {observed} attachments per email - a potential data leakage indicator.",
             "High attachment rate ({observed} per email) suggests deliberate data packaging.",
             "Email attachment density ({observed} avg) is above the safe threshold for data egress.",
         ],
@@ -156,7 +156,7 @@ FEATURE_LABELS = {
         [
             "Session activity ratio of {observed} indicates a sustained high-intensity session.",
             "User's session-to-idle ratio ({observed}) points to prolonged focused activity.",
-            "High session ratio ({observed}) — user was continuously active without normal breaks.",
+            "High session ratio ({observed}) - user was continuously active without normal breaks.",
         ],
         [
             "Session activity ratio ({observed}) reflects normal work rhythm.",
@@ -166,19 +166,19 @@ FEATURE_LABELS = {
     "after_hrs_ratio": (
         "After-Hours Ratio",
         [
-            "{observed} of all activity occurred outside business hours — a major red flag.",
+            "{observed} of all activity occurred outside business hours - a major red flag.",
             "Over {observed} of this user's session time was logged after hours.",
             "After-hours ratio of {observed} places this user in the highest-risk temporal band.",
         ],
         [
             "After-hours activity ratio ({observed}) is within acceptable bounds.",
-            "Only {observed} of activity falls outside business hours — no temporal anomaly.",
+            "Only {observed} of activity falls outside business hours - no temporal anomaly.",
         ],
     ),
     # Legacy keys kept for backward compatibility
     "file_copy_count": (
         "File Copy Count",
-        ["User copied {observed} files — consistent with a bulk exfiltration pattern."],
+        ["User copied {observed} files - consistent with a bulk exfiltration pattern."],
         ["File copy activity ({observed} files) is within normal operational limits."],
     ),
     "http_upload_bytes": (
@@ -188,7 +188,7 @@ FEATURE_LABELS = {
     ),
     "download_volume_mb": (
         "Data Download Volume",
-        ["Downloaded {observed} MB — substantial deviation from the user's baseline."],
+        ["Downloaded {observed} MB - substantial deviation from the user's baseline."],
         ["Download volume ({observed} MB) is within expected usage for this role."],
     ),
     "usb_connect_count": (
@@ -203,37 +203,37 @@ FEATURE_LABELS = {
     ),
     "external_share_count": (
         "External File Sharing",
-        ["{observed} files shared externally — outside the corporate domain boundary."],
+        ["{observed} files shared externally - outside the corporate domain boundary."],
         ["External sharing activity ({observed} events) is within policy limits."],
     ),
     "bulk_op_flag": (
         "Bulk File Operations",
-        ["Rapid bulk file operations detected — {observed} events within a short window."],
+        ["Rapid bulk file operations detected - {observed} events within a short window."],
         ["No bulk file operation pattern detected ({observed} flag)."],
     ),
     "is_after_hours_access": (
         "After-Hours Access",
         ["Authentication event occurred outside scheduled working hours."],
-        ["Access timing is within standard business hours — no temporal anomaly."],
+        ["Access timing is within standard business hours - no temporal anomaly."],
     ),
     "is_new_device": (
         "Unrecognised Device",
         ["Login initiated from a device not previously associated with this user account."],
-        ["User authenticated from a known, registered device — no new device flag."],
+        ["User authenticated from a known, registered device - no new device flag."],
     ),
     "asset_tier_max": (
         "Crown Jewel Asset Access",
-        ["Activity targeted a Tier 1 Critical Asset — highest sensitivity classification."],
-        ["Asset access remained within Tier 2/3 — no crown jewel systems touched."],
+        ["Activity targeted a Tier 1 Critical Asset - highest sensitivity classification."],
+        ["Asset access remained within Tier 2/3 - no crown jewel systems touched."],
     ),
 }
 
-# 3 context paragraph variants per band — randomly selected each call
+# 3 context paragraph variants per band - randomly selected each call
 CONTEXT_VARIANTS = {
     "CRITICAL": [
         "This user's behavioral signals converge on a known insider threat exfiltration pattern. The combination of anomalous file activity, temporal deviation, and network behaviour exceeds the critical threshold.",
         "Behavioral analysis across all monitored dimensions places this user at maximum threat level. The signal profile is consistent with a malicious insider acting with deliberate intent to exfiltrate data.",
-        "Multiple correlated anomalies detected simultaneously — a hallmark of coordinated insider threat activity. The risk posture demands immediate containment before further data exposure occurs.",
+        "Multiple correlated anomalies detected simultaneously - a hallmark of coordinated insider threat activity. The risk posture demands immediate containment before further data exposure occurs.",
     ],
     "HIGH": [
         "Multiple behavioral signals are significantly outside this user's established 14-day baseline. The pattern warrants urgent SOC investigation before the threat escalates to critical.",
@@ -242,11 +242,11 @@ CONTEXT_VARIANTS = {
     ],
     "MEDIUM": [
         "Some behavioral indicators are elevated above the user's normal baseline, but have not yet reached critical thresholds. Continued passive monitoring is advised before escalating.",
-        "Partial anomaly signature detected. The user's activity shows selective deviation from baseline — not yet conclusive, but warrants watchlist placement for 48-hour re-evaluation.",
+        "Partial anomaly signature detected. The user's activity shows selective deviation from baseline - not yet conclusive, but warrants watchlist placement for 48-hour re-evaluation.",
         "Risk indicators are above baseline in isolated dimensions. The overall pattern does not yet confirm malicious intent, but the user should remain under enhanced monitoring.",
     ],
     "LOW": [
-        "User's behavioral profile is well within their established baseline across all monitored dimensions. Protective factors — normal session times, expected file activity, and standard communication patterns — all contribute to a low-risk assessment.",
+        "User's behavioral profile is well within their established baseline across all monitored dimensions. Protective factors - normal session times, expected file activity, and standard communication patterns - all contribute to a low-risk assessment.",
         "Activity patterns are consistent with this user's historical profile and peer-group norms. No anomalous signals were detected in this observation window across file, network, or temporal dimensions.",
         "Behavioral signals are stable. The user's session activity, file operations, and communication frequency all fall within acceptable thresholds. No threat indicators present at this time.",
     ],
@@ -255,11 +255,11 @@ CONTEXT_VARIANTS = {
 ACTION_VARIANTS = {
     "CRITICAL": [
         "Immediately isolate the user account and escalate to the incident response team.",
-        "Suspend user access pending forensic investigation — escalate to CISO immediately.",
+        "Suspend user access pending forensic investigation - escalate to CISO immediately.",
         "Contain the account, preserve forensic artefacts, and open a P1 incident case.",
     ],
     "HIGH": [
-        "Escalate to SOC analyst for immediate review — target response within 1 hour.",
+        "Escalate to SOC analyst for immediate review - target response within 1 hour.",
         "Open an investigation case and assign to a Tier 2 analyst for deep-dive review.",
         "Escalate to SOC. Collect endpoint logs and review the user's recent access history.",
     ],
@@ -270,7 +270,7 @@ ACTION_VARIANTS = {
     ],
     "LOW": [
         "No immediate action required. Continue standard monitoring cadence.",
-        "User appears low-risk. No action needed — monitor passively.",
+        "User appears low-risk. No action needed - monitor passively.",
         "Routine observation only. Re-score after the next monitoring cycle.",
     ],
 }
@@ -325,7 +325,7 @@ def generate_plain_language_summary(
                     desc = _pick_template(risk_tmpls, f.get("observed_value"))
                 else:
                     label = name.replace("_", " ").title()
-                    desc = f"Slightly elevated {label.lower()} — above baseline but not critical."
+                    desc = f"Slightly elevated {label.lower()} - above baseline but not critical."
                 indicators.append(f"{label}: {desc}")
             elif f.get("direction") == "reduced_risk" and len(indicators) >= 2:
                 if entry:
@@ -359,7 +359,7 @@ def generate_plain_language_summary(
                     indicators.append(f"{label}: {desc}")
 
     if not indicators:
-        # Final fallback — should rarely trigger
+        # Final fallback - should rarely trigger
         return (
             f"THREAT SCORE: {display_score}/100 | {band}\n\n"
             f"{context}\n\n"

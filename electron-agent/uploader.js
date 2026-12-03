@@ -11,10 +11,10 @@ const BACKUP_ENDPOINT = `${BTI_API_BASE}/storage/backup`;
 // ── Retry configuration ───────────────────────────────────────────────────────
 // Mutable so _setTestConfig can override them without reloading the module.
 let MAX_UPLOAD_RETRIES  = 3;    // additional attempts after the first (total = 1 + 3 = 4)
-let UPLOAD_BACKOFF_BASE = 1000; // ms — first retry delay
-let UPLOAD_BACKOFF_MAX  = 15000; // ms — maximum retry delay (cap on exponential growth)
+let UPLOAD_BACKOFF_BASE = 1000; // ms - first retry delay
+let UPLOAD_BACKOFF_MAX  = 15000; // ms - maximum retry delay (cap on exponential growth)
 
-// HTTP status codes that signal a permanent client error — do not retry.
+// HTTP status codes that signal a permanent client error - do not retry.
 // 429 is intentionally excluded and handled separately (Retry-After support).
 function _isPermanentClientError(status) {
   return status >= 400 && status < 500 && status !== 429;
@@ -96,7 +96,7 @@ async function uploadBackupFile(filePath, userId, reason = 'Real-time endpoint d
       try {
         await _sleep(delayMs, signal);
       } catch (sleepErr) {
-        // AbortError from signal — stop retrying immediately.
+        // AbortError from signal - stop retrying immediately.
         throw sleepErr;
       }
     }
@@ -128,20 +128,20 @@ async function uploadBackupFile(filePath, userId, reason = 'Real-time endpoint d
       const status = err.response && err.response.status;
       const code   = err.code;
 
-      // Permanent client error — do not retry regardless of remaining attempts.
+      // Permanent client error - do not retry regardless of remaining attempts.
       if (_isPermanentClientError(status)) {
         console.error(
           `[UPLOADER] Permanent failure (HTTP ${status}) for ` +
-          `'${path.basename(filePath)}' — not retrying`
+          `'${path.basename(filePath)}' - not retrying`
         );
         throw err;
       }
 
-      // File gone between attempts — no point retrying.
+      // File gone between attempts - no point retrying.
       if (code === 'ENOENT') {
         console.error(
           `[UPLOADER] File not found (ENOENT) during upload of ` +
-          `'${path.basename(filePath)}' — not retrying`
+          `'${path.basename(filePath)}' - not retrying`
         );
         throw err;
       }

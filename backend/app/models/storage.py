@@ -1,6 +1,6 @@
 """
 app/models/storage.py
-M9 Campus Secure Cloud Storage — SQLAlchemy models.
+M9 Campus Secure Cloud Storage - SQLAlchemy models.
 """
 from datetime import datetime
 import enum
@@ -24,7 +24,7 @@ class RecoveryStatus(str, enum.Enum):
 class StorageBackupEntry(Base):
     """
     Tracks every file backed up to MinIO S3 by the Electron agent.
-    Insert-only (no UPDATE/DELETE) — provides immutable evidence chain.
+    Insert-only (no UPDATE/DELETE) - provides immutable evidence chain.
     """
     __tablename__ = "storage_backup_entries"
 

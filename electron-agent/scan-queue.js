@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * BTI Persistent Scan Queue — Phase 1
+ * BTI Persistent Scan Queue - Phase 1
  *
  * Delivery guarantee: at-least-once.
  *   • A job is re-processed after a restart whenever its done record was not
@@ -20,7 +20,7 @@
  *   original canonical file intact.  If .new is invalid and _queueFile is also
  *   absent, .bak is restored.
  *
- * File parsers — two distinct policies:
+ * File parsers - two distinct policies:
  *
  *   _parseAllRecords (tolerant)
  *     Skips lines that do not parse as JSON.  Used for ordinary JSONL recovery
@@ -78,16 +78,16 @@ function _queueFilePath() {
 
 // ── State ─────────────────────────────────────────────────────────────────────
 let _queueFile        = null;
-let _pendingPaths     = null;  // Set<string> — dedup + capacity guard for ALL outstanding jobs
-let _activePaths      = null;  // Set<string> — paths a worker is actively processing
-let _persistFailPaths = null;  // Set<string> — processor succeeded, done record failed
-let _memQueue         = null;  // Array — MEMORY_PENDING jobs (bounded by MAX_MEMORY_QUEUE)
+let _pendingPaths     = null;  // Set<string> - dedup + capacity guard for ALL outstanding jobs
+let _activePaths      = null;  // Set<string> - paths a worker is actively processing
+let _persistFailPaths = null;  // Set<string> - processor succeeded, done record failed
+let _memQueue         = null;  // Array - MEMORY_PENDING jobs (bounded by MAX_MEMORY_QUEUE)
 let _activeScanCount  = 0;
 let _diskJobCount     = 0;     // bookkeeping only; not authoritative after restart
 let _closed           = false;
 let _noWorkers        = false;
 
-// Notification system — bounded to MAX_SCAN_WORKERS slots
+// Notification system - bounded to MAX_SCAN_WORKERS slots
 let _wakeCount      = 0;
 let _waiters        = [];
 let _drainResolvers = [];
@@ -99,7 +99,7 @@ let _persistErrors  = 0;  // done record writes that failed after processor succ
 // Fault injection for tests only
 let _failDoneRecords = false;  // when true, _appendRecords throws on 'done' records
 
-// Worker generation counter — incremented by _resetForTests so orphaned workers
+// Worker generation counter - incremented by _resetForTests so orphaned workers
 // can detect they belong to a stale session and exit without touching current state.
 let _generation = 0;
 
@@ -129,7 +129,7 @@ function _appendRecords(records) {
 
 /*
  * Tolerant JSONL parser.
- * Skips lines that cannot be parsed as JSON — intentional behaviour for
+ * Skips lines that cannot be parsed as JSON - intentional behaviour for
  * ordinary queue recovery where the last write may have been truncated.
  * NOT used for compact-file validation; see _isValidCompactFileStrict below.
  */
@@ -165,7 +165,7 @@ function _parseAllRecords(filePath) {
     fs.closeSync(fd);
   }
 
-  // Decode once — safe across multibyte boundaries
+  // Decode once - safe across multibyte boundaries
   const combined = Buffer.concat(rawBuffers).toString('utf8');
   const lines = combined.split('\n').filter(l => l.trim() !== '');
 
@@ -176,7 +176,7 @@ function _parseAllRecords(filePath) {
   return records;
 }
 
-// ── Compact-file validation — tolerant (kept for reference) ──────────────────
+// ── Compact-file validation - tolerant (kept for reference) ──────────────────
 /*
  * Tolerant check: last parseable record must be the sentinel.
  * Does NOT guarantee that records before the sentinel are well-formed.
@@ -190,17 +190,17 @@ function _isValidCompactFile(filePath) {
   return last && last.type === COMPACT_SENTINEL;
 }
 
-// ── Compact-file validation — strict ─────────────────────────────────────────
+// ── Compact-file validation - strict ─────────────────────────────────────────
 /*
  * Strict check used by _repairQueueFile and _compact.
  *
- * Supported record types (allowlist — unknown types are rejected):
- *   enqueue         — one per pending job; fields: jobId, filePath, fileSize,
+ * Supported record types (allowlist - unknown types are rejected):
+ *   enqueue         - one per pending job; fields: jobId, filePath, fileSize,
  *                     fileMtime, enqueuedAt, origin (all required, typed)
- *   done            — only for DELIVERY_UNKNOWN audit pairs; fields: jobId,
+ *   done            - only for DELIVERY_UNKNOWN audit pairs; fields: jobId,
  *                     completedAt, outcome (all required, typed); jobId must
  *                     reference a prior enqueue in this file
- *   compact_complete — sentinel; field: timestamp (number, required); exactly
+ *   compact_complete - sentinel; field: timestamp (number, required); exactly
  *                     one, must be the final record
  *
  * Additional rules:
@@ -213,7 +213,7 @@ function _isValidCompactFile(filePath) {
  *   • Duplicate sentinels are rejected.
  *   • A file with no sentinel fails.
  *
- * Uses fs.readFileSync — compact files are bounded in size
+ * Uses fs.readFileSync - compact files are bounded in size
  * (MAX_TOTAL_JOBS × ~200 bytes ≈ 100 KB at most) so a single synchronous
  * read is acceptable.
  */
@@ -297,22 +297,22 @@ function _repairQueueFile() {
 
   if (fs.existsSync(newPath)) {
     if (_isValidCompactFileStrict(newPath)) {
-      // .new is complete and strictly valid — promote it
+      // .new is complete and strictly valid - promote it
       if (fs.existsSync(_queueFile)) fs.renameSync(_queueFile, bakPath);
       fs.renameSync(newPath, _queueFile);
-      // .bak is now the old canonical — only delete after the new one is in place
+      // .bak is now the old canonical - only delete after the new one is in place
       if (fs.existsSync(bakPath)) fs.unlinkSync(bakPath);
     } else {
-      // .new failed strict validation — discard it; preserve _queueFile
+      // .new failed strict validation - discard it; preserve _queueFile
       try { fs.unlinkSync(newPath); } catch (_) {}
       // If _queueFile is absent (crash after rename _queueFile→.bak, before .new→_queueFile),
-      // .bak is the last known-good copy — restore it.
+      // .bak is the last known-good copy - restore it.
       if (fs.existsSync(bakPath) && !fs.existsSync(_queueFile)) {
         fs.renameSync(bakPath, _queueFile);
       }
     }
   } else if (fs.existsSync(bakPath) && !fs.existsSync(_queueFile)) {
-    // No .new, only .bak — restore it
+    // No .new, only .bak - restore it
     fs.renameSync(bakPath, _queueFile);
   }
   // If both _queueFile and .bak exist with no .new: .bak is an orphan from a
@@ -345,7 +345,7 @@ function _loadFromDisk() {
  * _maybeLoadFromDisk.  Does not modify _memQueue or _activePaths.
  *
  * Existing jobs beyond the configured MAX_TOTAL_JOBS are added to _pendingPaths
- * unchanged — no jobs are dropped to satisfy the limit.  New admissions are
+ * unchanged - no jobs are dropped to satisfy the limit.  New admissions are
  * rejected until the count falls below the limit.
  */
 function _loadAllPathsFromDisk() {
@@ -363,7 +363,7 @@ function _loadAllPathsFromDisk() {
  *      enqueue+done pairs for DELIVERY_UNKNOWN jobs (audit preservation) +
  *      sentinel line.
  *   3. Write to .new.
- *   4. Strictly validate .new — if invalid, delete .new and throw.
+ *   4. Strictly validate .new - if invalid, delete .new and throw.
  *   5. Atomic swap: _queueFile → .bak, .new → _queueFile, delete .bak.
  *
  * A crash at step 3 (partial .new) leaves .new invalid; _repairQueueFile
@@ -408,7 +408,7 @@ function _compact() {
     content += JSON.stringify(done) + '\n';
   }
 
-  // Sentinel — proves this file was fully written
+  // Sentinel - proves this file was fully written
   content += JSON.stringify({ type: COMPACT_SENTINEL, timestamp: Date.now() }) + '\n';
 
   const newPath = _queueFile + '.new';
@@ -416,10 +416,10 @@ function _compact() {
 
   fs.writeFileSync(newPath, content, 'utf8');
 
-  // Strictly validate before promoting — guards against truncated writeFileSync
+  // Strictly validate before promoting - guards against truncated writeFileSync
   if (!_isValidCompactFileStrict(newPath)) {
     try { fs.unlinkSync(newPath); } catch (_) {}
-    throw new Error('compact: .new failed strict validation — original preserved');
+    throw new Error('compact: .new failed strict validation - original preserved');
   }
 
   // Atomic swap: original → .bak, .new → canonical, then remove .bak
@@ -453,7 +453,7 @@ async function _workerLoop() {
     await _waitForNotification();
 
     // If _resetForTests() incremented _generation, this worker belongs to a
-    // stale session — exit without accessing any (now-reset) state.
+    // stale session - exit without accessing any (now-reset) state.
     if (_generation !== myGeneration) break;
     if (_closed && _memQueue.length === 0) break;
 
@@ -478,7 +478,7 @@ async function _workerLoop() {
 
     // --- Write completion record ---
     if (processorError === null) {
-      // Processor succeeded — attempt to write done record.
+      // Processor succeeded - attempt to write done record.
       // If this fails: job outcome is NOT recorded as error; job stays unresolved
       // so at-least-once processing is preserved on restart.
       try {
@@ -493,11 +493,11 @@ async function _workerLoop() {
         // Persistence failed after processor succeeded.
         persistFailed = true;
         _persistErrors++;
-        // Job has no done record — it will be reprocessed on next restart.
+        // Job has no done record - it will be reprocessed on next restart.
         // In this process lifetime it is blocked from re-loading (see below).
       }
     } else {
-      // Processor failed — write done record with error/aborted outcome.
+      // Processor failed - write done record with error/aborted outcome.
       const outcome = (processorError.name === 'AbortError') ? 'aborted' : 'error';
       try {
         _appendRecords([{
@@ -521,11 +521,11 @@ async function _workerLoop() {
     if (persistFailed) {
       // Processor succeeded but done record could not be written.
       // Block re-loading in this process to prevent duplicate processing.
-      // _pendingPaths is NOT cleared — dedup guard stays active.
+      // _pendingPaths is NOT cleared - dedup guard stays active.
       // Job will be recovered and retried on next process start.
       _persistFailPaths.add(job.filePath);
-      // Do NOT decrement _diskJobCount — job is still on disk without a done record.
-      // Do NOT call _maybeLoadFromDisk — no capacity freed.
+      // Do NOT decrement _diskJobCount - job is still on disk without a done record.
+      // Do NOT call _maybeLoadFromDisk - no capacity freed.
     } else {
       _pendingPaths.delete(job.filePath);
       _diskJobCount = Math.max(0, _diskJobCount - 1);
@@ -544,7 +544,7 @@ async function _workerLoop() {
 
 /**
  * Initialize the queue. Must be called once before enqueueFile().
- * Throws if called a second time on the same module instance — call
+ * Throws if called a second time on the same module instance - call
  * _resetForTests() first if re-initialization is required (test use only).
  *
  * @param {object}   opts
@@ -606,7 +606,7 @@ function initQueue(opts) {
  *   _pendingPaths.size ≤ MAX_TOTAL_JOBS (500 paths, ~130 KB worst case).
  *   _memQueue.length   ≤ MAX_MEMORY_QUEUE (50 job objects, ~25 KB typical).
  *   Jobs beyond MAX_MEMORY_QUEUE are PERSISTED_PENDING (disk only).
- *   Jobs beyond MAX_TOTAL_JOBS are rejected (new jobs only — existing jobs
+ *   Jobs beyond MAX_TOTAL_JOBS are rejected (new jobs only - existing jobs
  *   that survive a restart are never dropped to satisfy the limit).
  */
 function enqueueFile(filePath, meta) {
@@ -655,7 +655,7 @@ function enqueueFile(filePath, meta) {
 /**
  * Close the queue.
  * Workers drain current in-memory work, then stop.
- * Disk-only overflow is NOT drained — it is returned as PERSISTED_FOR_RESTART.
+ * Disk-only overflow is NOT drained - it is returned as PERSISTED_FOR_RESTART.
  * Returns { outcome: 'DRAINED' | 'PERSISTED_FOR_RESTART' }.
  */
 async function closeQueue() {
@@ -696,7 +696,7 @@ function _resetForTests() {
   // from its `await _processor(...)` and touch module-level state (_queueFile,
   // _pendingPaths, _memQueue, _activeScanCount) after the reset has nulled it,
   // corrupting both the old and any newly initialised session.
-  // The generation check cannot help here — it only fires at the top of the
+  // The generation check cannot help here - it only fires at the top of the
   // NEXT loop iteration, after the worker has already done its damage.
   // Callers must closeQueue() and await it before calling _resetForTests().
   if (_activeScanCount > 0) {

@@ -69,7 +69,7 @@ console.log(`Start time: ${new Date().toISOString()}`);
 console.log(`TMP_DIR:    ${TMP_DIR}`);
 console.log('');
 
-// ── P0: Static source check — confirm production patterns include our targets ─
+// ── P0: Static source check - confirm production patterns include our targets ─
 console.log('--- [P0] Static source: confirm IGNORE_PATTERNS in watcher.js ---');
 try {
     const watcherSrc = fs.readFileSync(path.join(__dirname, '../watcher.js'), 'utf8');
@@ -79,7 +79,7 @@ try {
     // Each assertion checks for a recognisable fragment of the regex literal.
     assert.ok(/\\\.tmp/i.test(src),       '.tmp pattern must exist in IGNORE_PATTERNS');
     assert.ok(/\\\.part/i.test(src),      '.part pattern must exist in IGNORE_PATTERNS');
-    // Dotfile pattern: /(^|[\/\\])\../ — matches a leading dot after a path sep
+    // Dotfile pattern: /(^|[\/\\])\../ - matches a leading dot after a path sep
     assert.ok(/\\\.\\./.test(src) || /\[\^\\\/\]|\\\/\\\\/.test(src) || /\\\.\./i.test(src),
         'dotfile pattern must exist in IGNORE_PATTERNS');
     assert.ok(/desktop\\.ini/i.test(src), 'desktop.ini pattern must exist in IGNORE_PATTERNS');
@@ -95,7 +95,7 @@ async function run() {
     const { scanWatcher } = startWatcher([TMP_DIR], []);
 
     if (!scanWatcher) {
-        fail('T1', `scanWatcher is null — TMP_DIR may not exist: ${TMP_DIR}`);
+        fail('T1', `scanWatcher is null - TMP_DIR may not exist: ${TMP_DIR}`);
         return;
     }
     await new Promise(resolve => scanWatcher.once('ready', resolve));
@@ -105,9 +105,9 @@ async function run() {
     console.log('');
     console.log('--- [T2-T6] Writing test files ---');
 
-    // Positive control — must be enqueued
+    // Positive control - must be enqueued
     fs.writeFileSync(path.join(TMP_DIR, 'normal_file.txt'),  'positive control content');
-    // Ignored patterns — must NOT be enqueued
+    // Ignored patterns - must NOT be enqueued
     fs.writeFileSync(path.join(TMP_DIR, 'report.tmp'),       'tmp content');
     fs.writeFileSync(path.join(TMP_DIR, 'download.part'),    'part content');
     fs.writeFileSync(path.join(TMP_DIR, '.hidden_bti_file'), 'dotfile content');

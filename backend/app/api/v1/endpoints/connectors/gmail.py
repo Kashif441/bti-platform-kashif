@@ -1,6 +1,6 @@
 """
 connectors/gmail.py
-Gmail connector — activity feed endpoint for frontend panels.
+Gmail connector - activity feed endpoint for frontend panels.
 """
 import logging
 from fastapi import APIRouter, Depends
@@ -12,7 +12,7 @@ from app.api.v1.endpoints.auth import get_current_user
 from app.services.access import require_activity_viewer
 
 logger = logging.getLogger(__name__)
-router = APIRouter(tags=["Connector — Gmail"])
+router = APIRouter(tags=["Connector - Gmail"])
 
 
 @router.get("/gmail/activity/{user_id}")

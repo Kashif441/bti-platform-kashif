@@ -1,6 +1,6 @@
 """
 app/models/raw_event.py
-Raw Events table — stores unprocessed events before normalization.
+Raw Events table - stores unprocessed events before normalization.
 """
 from datetime import datetime
 from sqlalchemy import Column, Integer, String, DateTime, Text, JSON

@@ -16,7 +16,7 @@ const CARD_SHADOW = '0 2px 8px rgba(15,23,42,0.07), 0 12px 32px rgba(15,23,42,0.
 const DUMMY_INCIDENT = {
   id: 1, case_number: 'INC-20261130-001', user_id: 'JTM0223', severity: 'CRITICAL', status: 'OPEN',
   risk_score: 91, assigned_to: 'analyst@bti.local', created_at: '2026-11-30T08:14:00Z',
-  title: 'Exfiltration attempt via USB — Large data transfer detected',
+  title: 'Exfiltration attempt via USB - Large data transfer detected',
   summary: 'Signal A=0.91. User copied 2.3 GB of sensitive files to an unregistered USB device during after-hours period. Baseline deviation 3.1× above department average.',
 }
 const DUMMY_NOTES = [

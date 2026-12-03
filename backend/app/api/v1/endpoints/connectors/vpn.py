@@ -1,16 +1,16 @@
 """
 connectors/vpn.py
-VPN connector — two endpoints:
+VPN connector - two endpoints:
 
-  POST /connectors/vpn               — direct from agent scripts (OpenVPN, WireGuard hooks, etc.)
-  POST /connectors/vpn/webhook       — generic webhook receiver for cloud VPN providers
+  POST /connectors/vpn               - direct from agent scripts (OpenVPN, WireGuard hooks, etc.)
+  POST /connectors/vpn/webhook       - generic webhook receiver for cloud VPN providers
 
 Supported webhook providers (auto-detected from payload shape):
-  • Tailscale    — events[] array with type like "user.login.success"
-  • Cloudflare Zero Trust (logpush) — JSON lines with UserEmail + Action fields
-  • Perimeter81  — "event_type" field with "vpn.session.start/end"
-  • NordLayer    — "type": "USER_CONNECTED" / "USER_DISCONNECTED"
-  • Generic      — any payload with user/action/ip fields
+  • Tailscale    - events[] array with type like "user.login.success"
+  • Cloudflare Zero Trust (logpush) - JSON lines with UserEmail + Action fields
+  • Perimeter81  - "event_type" field with "vpn.session.start/end"
+  • NordLayer    - "type": "USER_CONNECTED" / "USER_DISCONNECTED"
+  • Generic      - any payload with user/action/ip fields
 
 Admin setup:
   1. Point VPN webhook URL to: https://<ngrok>/api/v1/connectors/vpn/webhook?provider=<name>
@@ -34,10 +34,10 @@ from app.services.connector_utils import touch_connector, require_connector_secr
 from app.services.access import require_activity_viewer, agent_identity
 
 logger = logging.getLogger(__name__)
-router = APIRouter(tags=["Connector — VPN"])
+router = APIRouter(tags=["Connector - VPN"])
 
 
-# Known internal IP ranges — connections from outside these are flagged
+# Known internal IP ranges - connections from outside these are flagged
 _INTERNAL_PREFIXES = ("10.", "192.168.", "172.16.", "172.17.", "172.18.",
                       "172.19.", "172.20.", "172.21.", "172.22.", "172.23.",
                       "172.24.", "172.25.", "172.26.", "172.27.", "172.28.",

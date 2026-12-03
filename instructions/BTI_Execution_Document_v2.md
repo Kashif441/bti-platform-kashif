@@ -1,9 +1,9 @@
 # BEHAVIORAL THREAT INTELLIGENCE (BTI)
-## Engineering Execution Document — Version 2.0
+## Engineering Execution Document - Version 2.0
 **SME-Focused Risk, Threat and Detection Platform**
 Prepared by: Product Management
 For: Engineering Team (M. Kashif Saleem · Abdul Moueed Ahmad · Hamza Irshad)
-Version 2.0 — September 2026
+Version 2.0 - September 2026
 
 ---
 
@@ -31,7 +31,7 @@ This document translates the BTI Final Year Project proposal into a build-ready 
 | M6 | Smart Alert Hub | Hamza Irshad | Sprint 4 |
 | M8 | Departmental Risk Heatmap | M. Kashif Saleem | Sprint 4 |
 | M9 | Campus Secure Cloud Storage | Hamza Irshad + M. Kashif Saleem | Sprint 5 |
-| — | Incident Case Management | All three | Sprint 4 |
+| - | Incident Case Management | All three | Sprint 4 |
 
 ---
 
@@ -199,7 +199,7 @@ Create migrations in `backend/alembic/versions/` in the order listed. Time-serie
 | `risk_scores` | `id (PK)`, `user_id FK`, `event_id FK`, `signal_a`, `signal_b`, `signal_c`, `signal_d`, `alpha`, `beta`, `gamma`, `delta`, `raw_score_r`, `probability_p`, `risk_band enum(low/medium/high/critical)`, `computed_at (hypertable)` |
 | `incident_cases` | `id (PK)`, `user_id FK`, `triggering_risk_score_id FK`, `title`, `description`, `status enum(open/investigating/closed/false_positive)`, `assigned_to FK users`, `mitre_ttp_ids text[]`, `opened_at`, `closed_at` |
 | `alerts` | `id (PK)`, `incident_case_id FK`, `channel enum(email/slack)`, `risk_score_id FK`, `sent_at`, `acknowledged_at`, `acknowledged_by FK users` |
-| `audit_log` | `id (PK, insert-only)`, `actor`, `action`, `entity_type`, `entity_id`, `detail jsonb`, `created_at` — NO UPDATE/DELETE |
+| `audit_log` | `id (PK, insert-only)`, `actor`, `action`, `entity_type`, `entity_id`, `detail jsonb`, `created_at` - NO UPDATE/DELETE |
 | `storage_backup_log` | `id (PK, insert-only)`, `user_id FK`, `file_name`, `department_id FK`, `action enum(backup/access/failed_access)`, `s3_key`, `created_at` |
 
 **Relational rule:** `Users → Events → Anomalies → Risk Scores → Incident Cases`. Every `risk_scores` row must trace back to a `normalized_events` row.
@@ -208,7 +208,7 @@ Create migrations in `backend/alembic/versions/` in the order listed. Time-serie
 
 ---
 
-## 0.2 Authentication & RBAC (Build First — Sprint 1)
+## 0.2 Authentication & RBAC (Build First - Sprint 1)
 
 **Files:**
 ```
@@ -218,10 +218,10 @@ backend/app/models/user.py
 ```
 
 **Roles:**
-- `analyst` — read events, anomalies, risk scores, raise incidents, submit feedback
-- `manager` — analyst + acknowledge alerts, close incidents, suspend accounts
-- `team_lead / hod` — manager + M9 restricted storage access
-- `admin` — full access, asset registry, model weight tuning
+- `analyst` - read events, anomalies, risk scores, raise incidents, submit feedback
+- `manager` - analyst + acknowledge alerts, close incidents, suspend accounts
+- `team_lead / hod` - manager + M9 restricted storage access
+- `admin` - full access, asset registry, model weight tuning
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -240,7 +240,7 @@ Response: { "id": 12, "full_name": "Bilal Ahmed", "role": "manager", "department
 
 ---
 
-## M1 — Log Ingestion & Identity Monitor
+## M1 - Log Ingestion & Identity Monitor
 **Owner: M. Kashif Saleem · Sprint 1**
 
 **Files to create:**
@@ -310,7 +310,7 @@ Response: {
 
 ---
 
-## M1.1 — Internal Asset Intelligence Layer
+## M1.1 - Internal Asset Intelligence Layer
 **Owner: M. Kashif Saleem · Sprint 1**
 
 **Files to create:**
@@ -325,10 +325,10 @@ frontend/app/assets/page.tsx
 
 | Tier | Examples | D-score |
 |------|----------|---------|
-| Tier 1 — Critical | Payroll DB, source code, customer PII | 1.0 |
-| Tier 2 — Confidential | Project plans, HR records, financial reports | 0.7 |
-| Tier 3 — Internal (default for unmatched) | Comms, wikis, shared drives | 0.4 |
-| Tier 4 — Public | Docs, marketing materials | 0.1 |
+| Tier 1 - Critical | Payroll DB, source code, customer PII | 1.0 |
+| Tier 2 - Confidential | Project plans, HR records, financial reports | 0.7 |
+| Tier 3 - Internal (default for unmatched) | Comms, wikis, shared drives | 0.4 |
+| Tier 4 - Public | Docs, marketing materials | 0.1 |
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -356,7 +356,7 @@ Response: { "id": 5, "resource_identifier": "db:payroll", "d_score": 1.0, "sensi
 
 ---
 
-## M2 — Behavioral Baseline Engine
+## M2 - Behavioral Baseline Engine
 **Owner: M. Kashif Saleem · Sprint 2**
 
 Builds and maintains a dynamic profile of normal user behavior. Computes 50 behavioral dimensions using 14-day rolling windows. Produces **Signal B** (statistical deviation score) for M4.
@@ -375,7 +375,7 @@ frontend/app/users/[userId]/page.tsx   (baseline section)
 Stored in `baseline_dimensions` JSONB column. Each dimension has an `avg_` and `stddev_` value.
 
 **Identity & Session (10):**
-1. `avg_login_hour` — mean hour-of-day at login
+1. `avg_login_hour` - mean hour-of-day at login
 2. `stddev_login_hour`
 3. `avg_session_duration_min`
 4. `stddev_session_duration_min`
@@ -495,7 +495,7 @@ Response: { "cold_start_users": [ { "user_id": 91, "days_of_history": 1 } ] }
 
 **Task checklist:**
 - [ ] Step 1: Create `user_baselines` table; use `baseline_dimensions` JSONB for extended dimensions
-- [ ] Step 2: Implement `baseline_service.recompute_baseline(user_id)` — SQL rolling 14-day AVG + STDDEV
+- [ ] Step 2: Implement `baseline_service.recompute_baseline(user_id)` - SQL rolling 14-day AVG + STDDEV
 - [ ] Step 3: Schedule `recompute_baseline` as a nightly APScheduler job
 - [ ] Step 4: Implement `compute_deviation(user_id, event)` returning Signal B in [0,1]
 - [ ] Step 5: Implement cold-start detection and 0.5x down-weighting flag
@@ -505,7 +505,7 @@ Response: { "cold_start_users": [ { "user_id": 91, "days_of_history": 1 } ] }
 
 ---
 
-## M3 — AI Anomaly Detection Core
+## M3 - AI Anomaly Detection Core
 **Owner: Abdul Moueed Ahmad · Sprint 2**
 
 Two ML models trained **offline** on CERT Insider Threat Dataset v4.2. Runtime = **prediction-only mode**. Produces **Signal A**.
@@ -527,7 +527,7 @@ ml/notebooks/M3_EDA_Feature_Engineering.ipynb
 ml/evaluation/M3_precision_recall_report.md
 ```
 
-### 3.1 Feature Vector (15 Dimensions — Isolation Forest)
+### 3.1 Feature Vector (15 Dimensions - Isolation Forest)
 
 Extracted per user per 30-minute tumbling session window:
 
@@ -551,21 +551,21 @@ Extracted per user per 30-minute tumbling session window:
 
 **Normalization:** `sklearn.preprocessing.StandardScaler` fitted on CERT v4.2, saved to `scaler.pkl`.
 
-### 3.2 Isolation Forest — Training Script
+### 3.2 Isolation Forest - Training Script
 
 ```python
-# train_isolation_forest.py (run offline — NOT a web endpoint)
+# train_isolation_forest.py (run offline - NOT a web endpoint)
 # 1. Load CERT v4.2 CSVs from data/cert_dataset/
 # 2. Build 15-dim feature vectors
 # 3. Fit StandardScaler → save scaler.pkl
 # 4. Train IsolationForest(n_estimators=200, contamination=0.05, random_state=42)
-# 5. Evaluate on held-out CERT scenarios — target: precision > 0.80
+# 5. Evaluate on held-out CERT scenarios - target: precision > 0.80
 # 6. Save model → isolation_forest.pkl
 ```
 
 ### 3.3 LSTM Architecture & Training
 
-Input shape: `(batch, 10, 15)` — sliding window of last 10 events, 15 features each.
+Input shape: `(batch, 10, 15)` - sliding window of last 10 events, 15 features each.
 
 ```
 LSTM(128, return_sequences=True) → Dropout(0.2)
@@ -649,7 +649,7 @@ Response: { "total_reviewed": 148, "true_positives": 119, "false_positives": 29,
 ```
 
 **Task checklist:**
-- [ ] Step 1: EDA notebook — validate all 15 features derivable from CERT v4.2 CSVs
+- [ ] Step 1: EDA notebook - validate all 15 features derivable from CERT v4.2 CSVs
 - [ ] Step 2: Run `train_isolation_forest.py` offline; validate precision > 0.80; save `.pkl` + `scaler.pkl`
 - [ ] Step 3: Run `train_lstm.py` offline; validate AUROC > 0.85; save `.h5` + `lstm_threshold.json`
 - [ ] Step 4: Implement `isolation_forest_service.py` as startup singleton
@@ -662,7 +662,7 @@ Response: { "total_reviewed": 148, "true_positives": 119, "false_positives": 29,
 
 ---
 
-## M4 — Dynamic Risk Scoring Engine
+## M4 - Dynamic Risk Scoring Engine
 **Owner: Abdul Moueed Ahmad · Sprint 3**
 
 **Files to create:**
@@ -694,7 +694,7 @@ Worked example:
   R = 0.368 + 0.255 + 0.140 + 0.100 = 0.863
 ```
 
-### 4.2 Signal C — Contextual Risk Score
+### 4.2 Signal C - Contextual Risk Score
 
 Computed entirely in M4 from binary contextual indicators:
 
@@ -777,13 +777,13 @@ Response: { "user_id": 45, "is_suspended": false }
 - [ ] Step 5: Implement `GET /risk/scores/{user_id}`, `/latest`, `/trend`
 - [ ] Step 6: Implement `PUT /risk/weights` with sum=1.0 validation; write change to `audit_log`
 - [ ] Step 7: Implement `PUT /users/{id}/suspend` and `/reinstate` with audit logging
-- [ ] Step 8: Wire auto-suspension into `pipeline_worker.py` — 30-min APScheduler job on Critical scores
+- [ ] Step 8: Wire auto-suspension into `pipeline_worker.py` - 30-min APScheduler job on Critical scores
 - [ ] Step 9: Regression tests: `fuse_signals(0.92, 0.85, 0.70, 1.0)` → 0.863 ±0.001
 - [ ] Step 10: Weight validation test: alpha=0.6+beta=0.3+gamma=0.2+delta=0.1 (sum=1.2) → 400
 
 ---
 
-## M4.2 — Probabilistic Risk Interpretation
+## M4.2 - Probabilistic Risk Interpretation
 **Owner: Abdul Moueed Ahmad · Sprint 3**
 
 Converts raw score R to calibrated probability P via sigmoid. Lives in `risk_engine.py`.
@@ -813,7 +813,7 @@ Sigmoid parameters (`scale`, `shift`) tunable via `PUT /risk/weights` request bo
 
 ---
 
-## M5 — Explainable AI Interpreter (SHAP)
+## M5 - Explainable AI Interpreter (SHAP)
 **Owner: Abdul Moueed Ahmad · Sprint 3**
 
 Answers "Why was this user flagged?" Only triggered when `raw_score_r >= 0.60`.
@@ -826,17 +826,17 @@ backend/app/services/mitre_mapper.py
 frontend/components/charts/SHAPWaterfallChart.tsx
 ```
 
-### 5.1 SHAP Variant Selection — CRITICAL
+### 5.1 SHAP Variant Selection - CRITICAL
 
 > **Using the wrong SHAP variant produces incorrect explanations.**
 
 | Model | SHAP Variant | Reason |
 |-------|-------------|--------|
-| Isolation Forest | `shap.TreeExplainer` | Tree-based ensemble — TreeSHAP gives exact values in polynomial time |
-| LSTM Autoencoder | `shap.GradientExplainer` (preferred) or `shap.KernelExplainer` (fallback) | Deep model — GradientExplainer uses backpropagation attribution |
+| Isolation Forest | `shap.TreeExplainer` | Tree-based ensemble - TreeSHAP gives exact values in polynomial time |
+| LSTM Autoencoder | `shap.GradientExplainer` (preferred) or `shap.KernelExplainer` (fallback) | Deep model - GradientExplainer uses backpropagation attribution |
 
 ```python
-# shap_explainer.py — initialized at startup alongside models
+# shap_explainer.py - initialized at startup alongside models
 import shap
 
 if_explainer   = shap.TreeExplainer(isolation_forest_model)
@@ -870,7 +870,7 @@ REASON_TEMPLATES = {
     "is_off_hours":        "User logged in outside normal working hours",
     "file_access_count":   "User accessed {observed} files vs normal {avg} per session",
     "is_new_device":       "Login from a device never seen before for this user",
-    "download_volume_mb":  "Downloaded {observed} MB — {x}x above baseline of {avg} MB",
+    "download_volume_mb":  "Downloaded {observed} MB - {x}x above baseline of {avg} MB",
     "asset_tier_max":      "Activity involved a Tier {tier} Critical asset ({asset_name})",
     "bulk_op_flag":        "More than 20 files accessed in under 5 minutes",
     "access_entropy":      "Unusually erratic access pattern across unrelated resources",
@@ -882,7 +882,7 @@ REASON_TEMPLATES = {
 ### 5.3 MITRE ATT&CK Static Mapping (NEW)
 
 ```python
-# mitre_mapper.py — no API call, static lookup at runtime
+# mitre_mapper.py - no API call, static lookup at runtime
 FEATURE_TO_TTP = {
     "bulk_op_flag":              "T1005",      # Data from Local System
     "external_share_count":      "T1048",      # Exfiltration Over Alternative Protocol
@@ -918,7 +918,7 @@ Response: {
     ]
   },
   "lstm_explanation": { "top_reasons": [ "..." ] },
-  "plain_language_summary": "Zara logged in at 2 AM from an unrecognised device and downloaded 210 MB of payroll data in bulk — 20x above her normal activity. Pattern matches credential theft followed by data exfiltration.",
+  "plain_language_summary": "Zara logged in at 2 AM from an unrecognised device and downloaded 210 MB of payroll data in bulk - 20x above her normal activity. Pattern matches credential theft followed by data exfiltration.",
   "mitre_ttps": [
     { "technique_id": "T1078", "technique_name": "Valid Accounts" },
     { "technique_id": "T1005", "technique_name": "Data from Local System" }
@@ -938,19 +938,19 @@ Response: {
 - [ ] Step 1: Install `shap` library; confirm `TreeExplainer` works with `isolation_forest.pkl`
 - [ ] Step 2: Implement `explain_isolation_forest()` using `shap.TreeExplainer`
 - [ ] Step 3: Prepare background tensor (100 normal CERT v4.2 sequences); init `GradientExplainer`
-- [ ] Step 4: Implement `explain_lstm()` — average SHAP values across 10 timesteps
+- [ ] Step 4: Implement `explain_lstm()` - average SHAP values across 10 timesteps
 - [ ] Step 5: Implement `format_top5()` and plain-language summary generator
 - [ ] Step 6: Implement `mitre_mapper.map_to_ttps()` static lookup
-- [ ] Step 7: Implement `POST /explain/event` — called by pipeline only for `raw_score_r >= 0.60`
+- [ ] Step 7: Implement `POST /explain/event` - called by pipeline only for `raw_score_r >= 0.60`
 - [ ] Step 8: Implement `GET /explain/{risk_score_id}` and `/mitre`
-- [ ] Step 9: Build `SHAPWaterfallChart.tsx` — horizontal bar chart of top-5 SHAP features
+- [ ] Step 9: Build `SHAPWaterfallChart.tsx` - horizontal bar chart of top-5 SHAP features
 - [ ] Step 10: Unit test: `bulk_op_flag=1` → SHAP value > 0 (direction sanity check)
 
 ---
 
-## M5.1 — Natural Language Threat Hunt Interface (Scope-Limited)
+## M5.1 - Natural Language Threat Hunt Interface (Scope-Limited)
 
-> **Proposal scope says "natural-language query interface." This is implemented as a keyword-based structured search using spaCy — not a full LLM integration — to remain within FYP feasibility. Full LLM engine is marked as future work.**
+> **Proposal scope says "natural-language query interface." This is implemented as a keyword-based structured search using spaCy - not a full LLM integration - to remain within FYP feasibility. Full LLM engine is marked as future work.**
 
 **Files:**
 ```
@@ -971,7 +971,7 @@ Query: "show all users who accessed payroll after midnight last week"
 
 ---
 
-## Incident Case Management (Cross-Cutting — Sprint 4)
+## Incident Case Management (Cross-Cutting - Sprint 4)
 
 **Was completely missing from v1.0.**
 
@@ -1000,7 +1000,7 @@ POST /api/v1/incidents
 Request: {
   "user_id": 45,
   "triggering_risk_score_id": 3302,
-  "title": "Potential data exfiltration — Zara Ahmed (Finance)",
+  "title": "Potential data exfiltration - Zara Ahmed (Finance)",
   "description": "User accessed payroll DB at 2 AM from unrecognised device and downloaded 210 MB."
 }
 Response: {
@@ -1028,12 +1028,12 @@ Request:  { "status": "closed", "resolution": "Confirmed. Account disabled. Evid
 Response: { "incident_id": 77, "status": "closed", "closed_at": "2026-09-10T14:00:00Z" }
 
 GET /api/v1/incidents/77/export
-Response: Binary PDF stream — forensic case file
+Response: Binary PDF stream - forensic case file
 ```
 
 ---
 
-## M6 — Smart Alert Hub
+## M6 - Smart Alert Hub
 **Owner: Hamza Irshad · Sprint 4**
 
 **Files to create:**
@@ -1064,7 +1064,7 @@ frontend/app/alerts/page.tsx
 
 ```json
 POST /api/v1/alerts/{alert_id}/acknowledge
-Request:  { "note": "Contacted Zara — confirmed legitimate late-night deployment." }
+Request:  { "note": "Contacted Zara - confirmed legitimate late-night deployment." }
 Response: { "alert_id": 201, "acknowledged_at": "2026-09-10T02:22:00Z", "acknowledged_by": "Bilal Ahmed" }
 ```
 
@@ -1074,12 +1074,12 @@ Response: { "alert_id": 201, "acknowledged_at": "2026-09-10T02:22:00Z", "acknowl
 - [ ] Step 3: Implement `send_slack()` via requests.post() webhook
 - [ ] Step 4: Implement `/alerts/dispatch` routing per risk band; create incident via `incident_service`
 - [ ] Step 5: Build `alert_escalation_worker.py` (APScheduler every 60s)
-- [ ] Step 6: Implement `/alerts/{id}/acknowledge` — cancel escalation, audit-log
+- [ ] Step 6: Implement `/alerts/{id}/acknowledge` - cancel escalation, audit-log
 - [ ] Step 7: Build alert inbox page polling `/alerts` every 15s
 
 ---
 
-## M7 — Audit & Compliance Engine
+## M7 - Audit & Compliance Engine
 **Owner: Hamza Irshad · Sprint 1 (foundational) → Sprint 4 (query/export)**
 
 **Files to create:**
@@ -1120,14 +1120,14 @@ Response: Binary PDF stream
 
 **Task checklist:**
 - [ ] Step 1: Create `audit_log` table; apply REVOKE/GRANT in same migration
-- [ ] Step 2: Implement `audit_service.write_audit()` — every other module depends on this
+- [ ] Step 2: Implement `audit_service.write_audit()` - every other module depends on this
 - [ ] Step 3: Implement `GET /audit` with pagination
 - [ ] Step 4: Implement PDF export (shared utility with M8) and CSV via `pandas.to_csv()`
 - [ ] Step 5: Build read-only viewer restricted to `compliance_officer/admin`
 
 ---
 
-## M8 — Departmental Risk Heatmap
+## M8 - Departmental Risk Heatmap
 **Owner: M. Kashif Saleem · Sprint 4**
 
 **Files to create:**
@@ -1163,7 +1163,7 @@ Response: [
 
 ---
 
-## M9 — Campus Secure Cloud Storage
+## M9 - Campus Secure Cloud Storage
 **Owner: Hamza Irshad (backend + S3) · M. Kashif Saleem (Electron) · Sprint 5**
 
 **Files to create:**
@@ -1203,7 +1203,7 @@ Response: { "download_url": "https://s3.amazonaws.com/...&X-Amz-Expires=300" }
 - [ ] Step 4: Build Electron consent screen (`main.js`) on first install
 - [ ] Step 5: Implement `watcher.js` with chokidar on Downloads/Desktop/shared folders
 - [ ] Step 6: Implement `uploader.js` posting file + metadata to `/storage/backup`
-- [ ] Step 7: Implement `/storage/backup` — stream to S3, write audit log
+- [ ] Step 7: Implement `/storage/backup` - stream to S3, write audit log
 - [ ] Step 8: Implement `require_role(['team_lead','manager','hod'])` dependency
 - [ ] Step 9: Build restricted storage dashboard page
 - [ ] Step 10: E2E test: Sara drops file → S3 within 5s → Bilal access logged immutably
@@ -1234,7 +1234,7 @@ Every event flows through modules in this exact order via `pipeline_worker.py`:
 
 **Build order:**
 - Sprint 1: Auth → M7 `write_audit()` → M1 → M1.1
-- Sprint 2: M2 and M3 (parallel — independent signal producers)
+- Sprint 2: M2 and M3 (parallel - independent signal producers)
 - Sprint 3: M4 → M4.2 → M5
 - Sprint 4: Incident Management → M6 → M8
 - Sprint 5: M9
@@ -1254,7 +1254,7 @@ POSTGRES_PASSWORD=changeme
 # RabbitMQ
 RABBITMQ_URL=amqp://guest:guest@localhost:5672/
 
-# Redis (NEW — LSTM sequence buffers + heatmap cache)
+# Redis (NEW - LSTM sequence buffers + heatmap cache)
 REDIS_URL=redis://localhost:6379/0
 
 # Auth
@@ -1281,7 +1281,7 @@ SLACK_WEBHOOK_URL=https://hooks.slack.com/services/...
 ALERT_ESCALATION_MINUTES=10
 AUTO_SUSPEND_MINUTES=30
 
-# M9 Secure Storage — backend only, NEVER exposed to frontend
+# M9 Secure Storage - backend only, NEVER exposed to frontend
 AWS_ACCESS_KEY_ID=changeme
 AWS_SECRET_ACCESS_KEY=changeme
 AWS_BUCKET_NAME=bti-secure-storage
@@ -1299,8 +1299,8 @@ AWS_REGION=eu-west-1
 | `redis` | `redis:7-alpine`, port 6379 (NEW) |
 | `backend` | `uvicorn app.main:app --reload`, port 8000 |
 | `frontend` | `next dev`, port 3000 |
-| `worker` | Same backend image — `log_consumer.py` + `pipeline_worker.py` |
-| `scheduler` | Same backend image — APScheduler for baseline recompute + alert escalation + auto-suspension |
+| `worker` | Same backend image - `log_consumer.py` + `pipeline_worker.py` |
+| `scheduler` | Same backend image - APScheduler for baseline recompute + alert escalation + auto-suspension |
 
 ---
 

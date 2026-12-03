@@ -15,14 +15,14 @@ export function getApiError(err, fallback = 'An unexpected error occurred.') {
 const toUtc = (iso) => (iso && !iso.endsWith('Z') && !iso.match(/[+-]\d{2}:\d{2}$/) ? iso + 'Z' : iso)
 
 export const formatDate = (iso) => {
-  if (!iso) return '—'
+  if (!iso) return '-'
   return new Date(toUtc(iso)).toLocaleString('en-US', {
     month: 'short', day: 'numeric', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
   })
 }
 export const formatDateOnly = (iso) => {
-  if (!iso) return '—'
+  if (!iso) return '-'
   return new Date(toUtc(iso)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 export const formatBytes = (bytes) => {

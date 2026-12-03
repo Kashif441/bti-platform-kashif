@@ -1,4 +1,4 @@
-# Electron Agent Data Flow — BTI Platform
+# Electron Agent Data Flow - BTI Platform
 
 ## Overview
 
@@ -34,7 +34,7 @@ flowchart TD
 
     subgraph NETWORK["🌐 Network Layer"]
         API1["POST /api/v1/ingestion/events\n(heartbeat + file events)"]
-        API2["POST /api/v1/storage/backup\n(file upload — multipart)"]
+        API2["POST /api/v1/storage/backup\n(file upload - multipart)"]
     end
 
     subgraph BACKEND["⚙️ BTI Backend (FastAPI + Docker)"]
@@ -103,12 +103,12 @@ flowchart TD
 
 ## Step-by-Step Real World Deployment
 
-### Step 1 — Agent Installed on Employee Machine
+### Step 1 - Agent Installed on Employee Machine
 - IT deploys the Electron `.exe` installer on every campus Windows machine
 - On first launch, the **consent screen** appears asking the user to agree to monitoring
-- User clicks **"I Agree"** — agent minimizes to system tray and starts silently
+- User clicks **"I Agree"** - agent minimizes to system tray and starts silently
 
-### Step 2 — Monitors Start Simultaneously
+### Step 2 - Monitors Start Simultaneously
 
 | Monitor | What It Watches | How Often |
 |---|---|---|
@@ -118,21 +118,21 @@ flowchart TD
 | Gmail Poller | Gmail SENT folder | Every 5 minutes |
 | Feature Collector | Windows Event Log (4624, 4634, 4663, 4688) | Every 60 seconds (cached) |
 
-### Step 3 — Feature Collection (PowerShell)
+### Step 3 - Feature Collection (PowerShell)
 
 The Feature Collector runs a PowerShell script against the **Windows Security Event Log** to extract 13 behavioral features matching the CERT v4.2 insider threat dataset:
 
-- **Login/logoff counts** — Event IDs 4624 and 4634
-- **After-hours logins** — logins before 08:00 or after 18:00
-- **File operations** — Event ID 4663 (File System Object Access)
-- **Executable launches** — Event ID 4688 (Process Creation)
-- **USB/device events** — DriverFrameworks Operational log
-- **Browser activity** — Chrome/Edge history SQLite (http_count, unique_urls)
-- **Email activity** — Gmail Poller Python script (emails_sent, after_hours, attachments)
+- **Login/logoff counts** - Event IDs 4624 and 4634
+- **After-hours logins** - logins before 08:00 or after 18:00
+- **File operations** - Event ID 4663 (File System Object Access)
+- **Executable launches** - Event ID 4688 (Process Creation)
+- **USB/device events** - DriverFrameworks Operational log
+- **Browser activity** - Chrome/Edge history SQLite (http_count, unique_urls)
+- **Email activity** - Gmail Poller Python script (emails_sent, after_hours, attachments)
 
 Fallback: if Security log is not accessible (no admin rights), a non-admin fallback collects partial data from process list and uptime.
 
-### Step 4 — Heartbeat Sent to Backend (Every 60 Seconds)
+### Step 4 - Heartbeat Sent to Backend (Every 60 Seconds)
 
 ```json
 POST /api/v1/ingestion/events
@@ -156,7 +156,7 @@ POST /api/v1/ingestion/events
 }
 ```
 
-### Step 5 — File Detected: Two Things Happen
+### Step 5 - File Detected: Two Things Happen
 
 When a new file appears in Downloads/Desktop/Documents:
 
@@ -167,7 +167,7 @@ When a new file appears in Downloads/Desktop/Documents:
 
 Executables (`.exe`, `.bat`, `.ps1`, etc.) are flagged as `TIER1` (higher risk).
 
-### Step 6 — Backend ML Pipeline
+### Step 6 - Backend ML Pipeline
 
 ```
 RabbitMQ (raw_events queue)
@@ -189,14 +189,14 @@ RabbitMQ (raw_events queue)
 
 If `signal_a >= threshold` → **Alert created automatically**
 
-### Step 7 — Admin Sees It in the Panel
+### Step 7 - Admin Sees It in the Panel
 
 - **Dashboard** shows live alert count, at-risk users, model precision
 - **User Profile** shows risk score timeline, anomaly breakdown, peer comparison
-- **Alerts Page** lists all generated alerts — analyst clicks **Acknowledge** to start investigation
+- **Alerts Page** lists all generated alerts - analyst clicks **Acknowledge** to start investigation
 - Acknowledged alert → **Incident created** (OPEN status)
 
-### Step 8 — Incident Lifecycle
+### Step 8 - Incident Lifecycle
 
 ```
 OPEN → INVESTIGATING → CONTAINED → RESOLVED
@@ -206,7 +206,7 @@ OPEN → INVESTIGATING → CONTAINED → RESOLVED
 - Every status change writes an **audit log** (who changed it, when, what case)
 - Auto-suspension timer runs while status is OPEN; pauses at INVESTIGATING
 
-### Step 9 — Analyst Feedback Loop
+### Step 9 - Analyst Feedback Loop
 
 - On the User Profile page, analyst marks the risk verdict:
   - **True Positive** → confirmed insider threat
@@ -215,13 +215,13 @@ OPEN → INVESTIGATING → CONTAINED → RESOLVED
 - The **Dashboard** shows live model precision based on all verdicts
 - When ML retrain runs → analyst verdicts override pseudo-labels (highest-quality labels)
 
-### Step 10 — ML Retrain (Closes the Loop)
+### Step 10 - ML Retrain (Closes the Loop)
 
 - Triggered manually from Settings page OR automatically every **Sunday at 02:00 UTC**
 - Collects recent feature data + analyst verdict overrides
 - Retrains XGBoost and LSTM on combined data
-- Evaluates new AUROC — only swaps model if AUROC improves
-- Logs result to `retrain_log` table — admin can rollback to previous version
+- Evaluates new AUROC - only swaps model if AUROC improves
+- Logs result to `retrain_log` table - admin can rollback to previous version
 
 ---
 
@@ -240,7 +240,7 @@ Synchronous curl POST /ingestion/events
 }
 ```
 
-Uses synchronous `execSync` because Windows gives very little time on session-end — async would be killed before completing.
+Uses synchronous `execSync` because Windows gives very little time on session-end - async would be killed before completing.
 
 ---
 

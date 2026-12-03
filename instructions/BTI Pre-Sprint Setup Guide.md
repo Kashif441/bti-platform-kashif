@@ -1,12 +1,12 @@
-# BTI — Pre-Sprint Setup Guide
+# BTI - Pre-Sprint Setup Guide
 **Complete environment setup before Day 1 begins**
 All three developers follow this guide individually on their own machines.
 
 ---
 
-## PART 1 — Install Prerequisites
+## PART 1 - Install Prerequisites
 
-### 1.1 — Git
+### 1.1 - Git
 
 Check if installed:
 ```powershell
@@ -17,7 +17,7 @@ Use all default options during install.
 
 ---
 
-### 1.2 — Python 3.11
+### 1.2 - Python 3.11
 
 Check if installed:
 ```powershell
@@ -37,7 +37,7 @@ pip --version
 
 ---
 
-### 1.3 — Node.js (LTS)
+### 1.3 - Node.js (LTS)
 
 Check if installed:
 ```powershell
@@ -58,7 +58,7 @@ npm --version    # Should say 10.x.x
 
 ---
 
-### 1.4 — Docker Desktop
+### 1.4 - Docker Desktop
 
 Check if installed:
 ```powershell
@@ -81,7 +81,7 @@ docker run hello-world   # Should print "Hello from Docker!"
 
 ---
 
-### 1.5 — VS Code + Extensions
+### 1.5 - VS Code + Extensions
 
 Download VS Code: https://code.visualstudio.com/
 
@@ -102,15 +102,15 @@ Install these extensions (press `Ctrl+Shift+X` in VS Code):
 
 ---
 
-## PART 2 — GitHub Repository Setup
+## PART 2 - GitHub Repository Setup
 
-### 2.1 — Create the Repo (Kashif does this, others fork/clone)
+### 2.1 - Create the Repo (Kashif does this, others fork/clone)
 
 1. Go to https://github.com and log in
 2. Click **"New repository"**
 3. Settings:
    - Repository name: `bti-platform`
-   - Description: `Behavioral Threat Intelligence — SME-Focused Risk, Threat and Detection Platform`
+   - Description: `Behavioral Threat Intelligence - SME-Focused Risk, Threat and Detection Platform`
    - Visibility: **Private**
    - ✅ Add a README file
    - ✅ Add .gitignore → select **Python**
@@ -118,7 +118,7 @@ Install these extensions (press `Ctrl+Shift+X` in VS Code):
 
 ---
 
-### 2.2 — Branch Protection (Kashif sets this up)
+### 2.2 - Branch Protection (Kashif sets this up)
 
 1. In the repo, go to **Settings → Branches**
 2. Click **"Add branch ruleset"** (or "Add rule")
@@ -131,7 +131,7 @@ Install these extensions (press `Ctrl+Shift+X` in VS Code):
 
 ---
 
-### 2.3 — Add All Three Developers as Collaborators
+### 2.3 - Add All Three Developers as Collaborators
 
 1. Go to **Settings → Collaborators and teams**
 2. Click **"Add people"**
@@ -140,7 +140,7 @@ Install these extensions (press `Ctrl+Shift+X` in VS Code):
 
 ---
 
-### 2.4 — Add `.gitignore` entries
+### 2.4 - Add `.gitignore` entries
 
 The Python `.gitignore` from GitHub misses a few things. Add these to it:
 
@@ -157,7 +157,7 @@ venv/
 .venv/
 *.egg-info/
 
-# ML artifacts (too large for git — use git-lfs or share via drive)
+# ML artifacts (too large for git - use git-lfs or share via drive)
 backend/app/ml_artifacts/*.pkl
 backend/app/ml_artifacts/*.h5
 backend/app/ml_artifacts/*.json
@@ -184,7 +184,7 @@ Thumbs.db
 
 ---
 
-### 2.5 — Clone the Repo (Everyone does this)
+### 2.5 - Clone the Repo (Everyone does this)
 
 ```powershell
 # Navigate to where you want the project
@@ -199,7 +199,7 @@ cd bti-platform
 
 ---
 
-### 2.6 — Git Branching Strategy
+### 2.6 - Git Branching Strategy
 
 Each developer works on their own branch:
 
@@ -225,7 +225,7 @@ Merge into `main` via Pull Request once a feature is stable and another person h
 
 ---
 
-## PART 3 — Create Project Folder Structure
+## PART 3 - Create Project Folder Structure
 
 Run this PowerShell script from inside the cloned `bti-platform/` folder:
 
@@ -371,7 +371,7 @@ Write-Host "   Next: initialize frontend with Next.js (Part 4)" -ForegroundColor
 
 ---
 
-## PART 4 — Initialize Next.js Frontend
+## PART 4 - Initialize Next.js Frontend
 
 Run this from inside `bti-platform/`:
 
@@ -415,7 +415,7 @@ Open http://localhost:3000 → should show the default Next.js page. Press `Ctrl
 
 ---
 
-## PART 5 — Set Up Python Backend (Local + Virtual Env)
+## PART 5 - Set Up Python Backend (Local + Virtual Env)
 
 You need a local Python environment for running the FastAPI server **outside Docker** during development (faster reload), and for running the Jupyter notebooks.
 
@@ -449,7 +449,7 @@ python -c "import alembic; print('Alembic OK:', alembic.__version__)"
 
 ---
 
-### 5.1 — Install spaCy Language Model
+### 5.1 - Install spaCy Language Model
 
 ```powershell
 # Still inside backend/ with venv activated
@@ -458,7 +458,7 @@ python -m spacy download en_core_web_sm
 
 ---
 
-### 5.2 — Separate ML Requirements (for Moueed's machine)
+### 5.2 - Separate ML Requirements (for Moueed's machine)
 
 TensorFlow is large (~500MB). If the standard requirements.txt install fails, try installing ML packages separately:
 
@@ -475,7 +475,7 @@ pip install spacy && python -m spacy download en_core_web_sm
 
 ---
 
-## PART 6 — Initialize Alembic
+## PART 6 - Initialize Alembic
 
 ```powershell
 # Inside backend/ with venv activated
@@ -502,11 +502,11 @@ Change it to:
 ```
 sqlalchemy.url = postgresql://bti_app:bti_secret_123@localhost:5432/bti
 ```
-(or leave it — we override it in env.py using `config.settings.DATABASE_URL`)
+(or leave it - we override it in env.py using `config.settings.DATABASE_URL`)
 
 ---
 
-## PART 7 — Fill in `.env` File (Root of project)
+## PART 7 - Fill in `.env` File (Root of project)
 
 Copy `.env.example` content and fill in your `.env`:
 
@@ -564,7 +564,7 @@ AWS_REGION=eu-west-1
 
 ---
 
-## PART 8 — Add `docker-compose.yml` and `.env.example`
+## PART 8 - Add `docker-compose.yml` and `.env.example`
 
 Add these two files now so the repo is runnable from day one.
 
@@ -674,11 +674,11 @@ EXPOSE 8000
 
 ---
 
-## PART 9 — First Docker Run (Verify Everything Works)
+## PART 9 - First Docker Run (Verify Everything Works)
 
 ```powershell
 # From bti-platform/ root
-# Start only the infrastructure services (not the app yet — app code isn't written)
+# Start only the infrastructure services (not the app yet - app code isn't written)
 docker-compose up postgres rabbitmq redis -d
 
 # Check all 3 are running
@@ -697,7 +697,7 @@ Verify each:
 # Test PostgreSQL
 docker exec -it bti_postgres psql -U bti_app -d bti -c "SELECT version();"
 
-# Test RabbitMQ — open in browser
+# Test RabbitMQ - open in browser
 # http://localhost:15672  (login: guest / guest)
 
 # Test Redis
@@ -707,7 +707,7 @@ docker exec -it bti_redis redis-cli ping
 
 ---
 
-## PART 10 — Download CERT Dataset (Moueed does this)
+## PART 10 - Download CERT Dataset (Moueed does this)
 
 The CERT Insider Threat Dataset v4.2 is required for training M3.
 
@@ -740,7 +740,7 @@ bti-platform/
 
 ---
 
-## PART 11 — VS Code Workspace Setup
+## PART 11 - VS Code Workspace Setup
 
 Create a workspace file so all three developers open the project the same way:
 
@@ -790,7 +790,7 @@ Open VS Code with: `code bti.code-workspace`
 
 ---
 
-## PART 12 — Verify Jupyter Notebooks Work (Moueed)
+## PART 12 - Verify Jupyter Notebooks Work (Moueed)
 
 ```powershell
 # Inside backend/ with venv activated
@@ -814,11 +814,11 @@ print("tensorflow:", tf.__version__)
 ```
 All should print version numbers without errors. Press `Ctrl+C` to stop Jupyter.
 
-Alternatively, use **VS Code's Jupyter support** — just open the `.ipynb` file in VS Code and select your venv as the kernel.
+Alternatively, use **VS Code's Jupyter support** - just open the `.ipynb` file in VS Code and select your venv as the kernel.
 
 ---
 
-## PART 13 — Final Pre-Sprint Verification Checklist
+## PART 13 - Final Pre-Sprint Verification Checklist
 
 Run through this checklist before Day 1. All items must be ✅.
 
@@ -826,7 +826,7 @@ Run through this checklist before Day 1. All items must be ✅.
 - [ ] Git installed and configured (`git config --global user.name "Your Name"`)
 - [ ] GitHub account created and repo cloned
 - [ ] Feature branch created (`feature/yourname-modules`)
-- [ ] Docker Desktop running — `docker run hello-world` passes
+- [ ] Docker Desktop running - `docker run hello-world` passes
 - [ ] `docker-compose up postgres rabbitmq redis -d` starts 3 containers
 - [ ] RabbitMQ management UI accessible at http://localhost:15672
 - [ ] Redis responding to `ping` with `PONG`
@@ -843,7 +843,7 @@ Run through this checklist before Day 1. All items must be ✅.
 - [ ] `venv` created inside `backend/` and activated
 - [ ] `tensorflow`, `scikit-learn`, `shap`, `pandas` all import successfully
 - [ ] Jupyter notebook opens and all libraries load
-- [ ] CERT v4.2 dataset requested/downloaded — CSVs in `data/cert_dataset/`
+- [ ] CERT v4.2 dataset requested/downloaded - CSVs in `data/cert_dataset/`
 - [ ] VS Code Jupyter extension installed
 
 ### Hamza
@@ -859,19 +859,19 @@ Run through this checklist before Day 1. All items must be ✅.
 
 ---
 
-## PART 14 — Communication Setup
+## PART 14 - Communication Setup
 
 Before Day 1, set up your team communication:
 
 1. **Create a WhatsApp/Discord group** called "BTI Dev Team"
-2. **Create a shared Google Drive folder** called "BTI Project" — share with all three
+2. **Create a shared Google Drive folder** called "BTI Project" - share with all three
    - Upload CERT dataset here once downloaded so everyone can access it
 3. **Set up a shared Notion or Google Doc** for daily standup notes
-4. **Agree on daily standup time** — suggest 9:00 AM every day (15 min max)
+4. **Agree on daily standup time** - suggest 9:00 AM every day (15 min max)
 
 ---
 
-## Pre-Sprint Done — You Are Ready for Day 1 When:
+## Pre-Sprint Done - You Are Ready for Day 1 When:
 
 ```
 ✅ bti-platform/ folder exists on everyone's machine

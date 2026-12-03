@@ -32,9 +32,9 @@ api_router.include_router(agent.router,      prefix="/agent",      tags=["Agent 
 api_router.include_router(connector_config.router, prefix="/connectors", tags=["Connector Management"])
 
 # ── Real service connectors ───────────────────────────────────────────────────
-api_router.include_router(gitlab.router,     prefix="/connectors",  tags=["Connector — GitLab"])
-api_router.include_router(slack.router,      prefix="/connectors",  tags=["Connector — Slack"])
-api_router.include_router(jira.router,       prefix="/connectors",  tags=["Connector — Jira"])
-api_router.include_router(gdrive.router,     prefix="/connectors",  tags=["Connector — Google Drive"])
-api_router.include_router(vpn.router,        prefix="/connectors",  tags=["Connector — VPN"])
-api_router.include_router(gmail.router,      prefix="/connectors",  tags=["Connector — Gmail"])
+api_router.include_router(gitlab.router,     prefix="/connectors",  tags=["Connector - GitLab"])
+api_router.include_router(slack.router,      prefix="/connectors",  tags=["Connector - Slack"])
+api_router.include_router(jira.router,       prefix="/connectors",  tags=["Connector - Jira"])
+api_router.include_router(gdrive.router,     prefix="/connectors",  tags=["Connector - Google Drive"])
+api_router.include_router(vpn.router,        prefix="/connectors",  tags=["Connector - VPN"])
+api_router.include_router(gmail.router,      prefix="/connectors",  tags=["Connector - Gmail"])

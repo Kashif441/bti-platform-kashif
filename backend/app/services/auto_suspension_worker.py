@@ -116,7 +116,7 @@ def _notify_it_head(db, user: User, inc: IncidentCase, window_minutes: int):
             it_head_email=it_head.email,
             user_name=user.full_name,
             user_email=user.email,
-            reason=f"Severity: {inc.severity} — {getattr(inc, 'case_number', inc.id)}",
+            reason=f"Severity: {inc.severity} - {getattr(inc, 'case_number', inc.id)}",
             minutes=window_minutes,
         )
     write_audit(

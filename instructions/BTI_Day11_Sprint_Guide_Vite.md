@@ -1,6 +1,6 @@
-# 🚀 BTI Platform — Day 11 Sprint Guide (PATCHED)
+# 🚀 BTI Platform - Day 11 Sprint Guide (PATCHED)
 **Date:** 2026-09-23 (Day 11 of 15)
-**Phase:** Phase 4 — Frontend Development (React + Vite)
+**Phase:** Phase 4 - Frontend Development (React + Vite)
 **Theme:** Project Setup + Auth & Session + Executive Threat Dashboard + UBA View + Incident Management
 **Branch:** `feature/frontend-core`
 
@@ -9,7 +9,7 @@
 
 ---
 
-## ⚡ One-Time Project Bootstrap (All Developers — Do This First)
+## ⚡ One-Time Project Bootstrap (All Developers - Do This First)
 
 ```bash
 npm create vite@latest frontend -- --template react
@@ -123,7 +123,7 @@ export default function App() {
 
 ---
 
-## 👤 Moueed's Tasks — UBA Page & Visualizations
+## 👤 Moueed's Tasks - UBA Page & Visualizations
 
 ### Task 1: Risk Score Gauge (`src/components/charts/RiskScoreGauge.jsx`)
 
@@ -226,7 +226,7 @@ export default function SHAPWaterfallChart({ features }) {
 }
 ```
 
-### Task 4: Baseline Bar Chart — NEW ✅ (`src/components/charts/BaselineBarChart.jsx`)
+### Task 4: Baseline Bar Chart - NEW ✅ (`src/components/charts/BaselineBarChart.jsx`)
 
 > **What is this?** Compares the user's observed behavior against their 14-day peer/personal baseline (Signal B dimensions from M2). This is the "baseline dimensions bar chart" required by the master plan.
 
@@ -367,7 +367,7 @@ export default function UserProfile() {
           </div>
         )}
 
-        {/* Charts Row 2: Baseline Bar Chart — M2 Signal B visualization */}
+        {/* Charts Row 2: Baseline Bar Chart - M2 Signal B visualization */}
         <BaselineBarChart baselineData={baselineData} />
 
       </div>
@@ -378,7 +378,7 @@ export default function UserProfile() {
 
 ---
 
-## 👤 Kashif's Tasks — Auth, Sidebar & Dashboard
+## 👤 Kashif's Tasks - Auth, Sidebar & Dashboard
 
 ### Task 1: Login Page (`src/pages/Login.jsx`)
 
@@ -414,7 +414,7 @@ export default function Login() {
           🛡 BTI Platform
         </h1>
         <p style={{ color:'#94a3b8',textAlign:'center',marginBottom:'2rem',fontSize:'13px' }}>
-          Behavioral Threat Intelligence — Analyst Login
+          Behavioral Threat Intelligence - Analyst Login
         </p>
         {error && (
           <div style={{ background:'rgba(239,68,68,0.1)',border:'1px solid rgba(239,68,68,0.3)',
@@ -517,7 +517,7 @@ export default function Sidebar() {
 }
 ```
 
-### Task 3: Executive Dashboard (`src/pages/Dashboard.jsx`) — with Top-5 Users & live MTTD ✅
+### Task 3: Executive Dashboard (`src/pages/Dashboard.jsx`) - with Top-5 Users & live MTTD ✅
 
 ```jsx
 import React, { useEffect, useState } from 'react';
@@ -586,7 +586,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Top-5 At-Risk Users — from master plan */}
+          {/* Top-5 At-Risk Users - from master plan */}
           <div className="card">
             <h2 style={{ fontSize:'16px',fontWeight:700,marginBottom:'1rem' }}>🔴 Top 5 At-Risk Users</h2>
             {topUsers.length===0 ? (
@@ -631,7 +631,7 @@ export default function Dashboard() {
 
 ---
 
-## 👤 Hamza's Tasks — Incident UI (PATCHED)
+## 👤 Hamza's Tasks - Incident UI (PATCHED)
 
 ### Task 1: Incident List (`src/pages/Incidents.jsx`)
 
@@ -691,9 +691,9 @@ export default function Incidents() {
 }
 ```
 
-### Task 2: Incident Detail — PATCHED ✅ (`src/pages/IncidentDetail.jsx`)
+### Task 2: Incident Detail - PATCHED ✅ (`src/pages/IncidentDetail.jsx`)
 
-> **Patched:** Added risk score display, SHAP explanation section, and investigation notes thread — all missing from original guide.
+> **Patched:** Added risk score display, SHAP explanation section, and investigation notes thread - all missing from original guide.
 
 ```jsx
 import React, { useEffect, useState } from 'react';
@@ -777,12 +777,12 @@ export default function IncidentDetail() {
               ['Severity',         incident.severity],
               ['Status',           incident.status],
               ['Assigned Analyst', incident.assigned_to || 'Unassigned'],
-              ['Risk Score',       incident.display_score ? `${incident.display_score} (${incident.risk_band?.toUpperCase()})` : '—'],
+              ['Risk Score',       incident.display_score ? `${incident.display_score} (${incident.risk_band?.toUpperCase()})` : '-'],
             ].map(([k,v]) => (
               <div key={k} style={{ display:'flex',justifyContent:'space-between',
                 padding:'8px 0',borderBottom:'1px solid #1e293b',fontSize:'13px' }}>
                 <span style={{ color:'#94a3b8' }}>{k}</span>
-                <span style={{ color: k==='Risk Score' ? '#ef4444' : '#e2e8f0',fontWeight:600 }}>{v||'—'}</span>
+                <span style={{ color: k==='Risk Score' ? '#ef4444' : '#e2e8f0',fontWeight:600 }}>{v||'-'}</span>
               </div>
             ))}
           </div>
@@ -794,15 +794,15 @@ export default function IncidentDetail() {
               <div key={ttp} style={{ padding:'8px 12px',
                 background:'rgba(168,85,247,0.1)',border:'1px solid rgba(168,85,247,0.3)',
                 borderRadius:'8px',marginBottom:'8px',fontSize:'13px',color:'#c084fc' }}>
-                🎯 {ttp === 'T1078' ? 'T1078 — Valid Accounts' :
-                    ttp === 'T1005' ? 'T1005 — Data from Local System' :
-                    ttp === 'T1048.003' ? 'T1048.003 — Exfiltration over HTTPS' : ttp}
+                🎯 {ttp === 'T1078' ? 'T1078 - Valid Accounts' :
+                    ttp === 'T1005' ? 'T1005 - Data from Local System' :
+                    ttp === 'T1048.003' ? 'T1048.003 - Exfiltration over HTTPS' : ttp}
               </div>
             ))}
           </div>
         </div>
 
-        {/* SHAP Explanation — patched from master plan */}
+        {/* SHAP Explanation - patched from master plan */}
         {(explainData || incident.triggering_risk_score_id) && (
           <div style={{ marginBottom:'1.5rem' }}>
             <SHAPWaterfallChart features={explainData?.top_reasons || [
@@ -813,7 +813,7 @@ export default function IncidentDetail() {
           </div>
         )}
 
-        {/* Investigation Notes Thread — patched from master plan */}
+        {/* Investigation Notes Thread - patched from master plan */}
         <div className="card">
           <h2 style={{ fontSize:'15px',fontWeight:700,marginBottom:'1rem' }}>📝 Investigation Notes</h2>
           <div style={{ marginBottom:'1rem',maxHeight:'200px',overflowY:'auto' }}>
@@ -849,9 +849,9 @@ export default function IncidentDetail() {
 
 ---
 
-## 🗄️ M9 — Campus Secure Cloud Storage: Where Is It?
+## 🗄️ M9 - Campus Secure Cloud Storage: Where Is It?
 
-> **Question answered:** The Electron agent (M9) is the **"Campus Secure Cloud Storage"** module owned by **Hamza (backend) + Kashif (Electron agent)**. It is NOT a frontend React page — it is a **standalone Electron desktop app** installed on campus computers.
+> **Question answered:** The Electron agent (M9) is the **"Campus Secure Cloud Storage"** module owned by **Hamza (backend) + Kashif (Electron agent)**. It is NOT a frontend React page - it is a **standalone Electron desktop app** installed on campus computers.
 
 ### M9 Architecture Overview
 
@@ -882,7 +882,7 @@ React Frontend (browser)
 |---|---|
 | **Day 3** (Hamza + Kashif) | S3 bucket provisioned, `s3_service.py` implemented, Electron `main.js` consent screen + `watcher.js` built |
 | **Day 8** (Hamza) | `uploader.js` implemented, `/storage/backup` endpoint streaming to S3, role-gating added |
-| **Day 12** (Hamza) | `Storage.jsx` React page — vault browser with presigned download links |
+| **Day 12** (Hamza) | `Storage.jsx` React page - vault browser with presigned download links |
 | **Day 13** (Hamza) | Electron agent status indicator on Dashboard (`GET /storage/agent/status`) |
 | **Day 14** (All) | M9 E2E test: Sara drops file → Electron detects → uploads → Bilal sees it in Storage page → audit log records both events |
 

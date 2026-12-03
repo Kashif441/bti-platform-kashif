@@ -9,14 +9,14 @@
  *   POST /api/v1/ingestion/events → 202  (confirmed backend delivery)
  *   POST /api/v1/storage/backup   → 500  (storage failure after delivery)
  *
- * uploader.js is NOT mocked — the real module is loaded with BTI_API_URL pointed
+ * uploader.js is NOT mocked - the real module is loaded with BTI_API_URL pointed
  * at the mock server so the actual multipart upload logic runs and fails on the
  * 500 response.
  *
  * Strategy:
  *   1. Start mock server; set BTI_API_URL to its address.
  *   2. Inject mock scan-queue (captures scanProcessor), mock file-scanner
- *      (valid scan result — pipeline must reach HTTP step), mock feature-collector.
+ *      (valid scan result - pipeline must reach HTTP step), mock feature-collector.
  *   3. Delete uploader.js from cache so it reloads fresh with the new BTI_API_URL.
  *   4. Load watcher.js fresh; call startWatcher([], []) to capture scanProcessor.
  *   5. Remove mock scan-queue from cache; initialize real scan-queue with a
@@ -91,7 +91,7 @@ async function run() {
                         res.writeHead(500, { 'Content-Type': 'application/json' });
                         res.end(JSON.stringify({ detail: 'mock 500 storage error' }));
                     } else {
-                        // Unexpected endpoint — 404 so the test fails loudly
+                        // Unexpected endpoint - 404 so the test fails loudly
                         res.writeHead(404, { 'Content-Type': 'application/json' });
                         res.end(JSON.stringify({ detail: `unexpected: ${req.url}` }));
                     }
@@ -112,7 +112,7 @@ async function run() {
         // ── Set BTI_API_URL before loading any electron-agent modules ─────────
         process.env.BTI_API_URL = API_URL;
 
-        // ── Inject mocks (uploader is NOT mocked — real module used) ──────────
+        // ── Inject mocks (uploader is NOT mocked - real module used) ──────────
 
         // scan-queue mock: initQueue() captures the real scanProcessor closure.
         capturedProcessor = null;
@@ -215,7 +215,7 @@ async function run() {
         // AGENT_START_TIME = Date.now() was captured inside startWatcher.
         // The file must have birthtimeMs >= AGENT_START_TIME - 1000ms.
         const testFile = path.join(TMP_DIR, 'ti17_target.txt');
-        fs.writeFileSync(testFile, 'TI-17 backup failure test file — no personal data.', 'utf8');
+        fs.writeFileSync(testFile, 'TI-17 backup failure test file - no personal data.', 'utf8');
 
         const admit = realQueue.enqueueFile(testFile, { origin: 'test' });
 
@@ -263,7 +263,7 @@ async function run() {
         // not 'completed_no_backup'.  Also confirmed by processor reaching backup step.
         try {
             assert.ok(backupRequests.length >= 1,
-                `backup mock received no requests — processor did not reach backup step; ` +
+                `backup mock received no requests - processor did not reach backup step; ` +
                 `done.outcome=${doneRec?.outcome}`);
             ok('T3: processor reached backup step (ingestion returned 202, not error)');
         } catch (e) { fail('T3: processor reached backup', e.message); }
@@ -277,13 +277,13 @@ async function run() {
             ok('T4: backup mock received upload request to /storage/backup');
         } catch (e) { fail('T4: backup request received', e.message); }
 
-        // T5: Backup returned 500 — confirmed by processor returning completed_no_backup
+        // T5: Backup returned 500 - confirmed by processor returning completed_no_backup
         //   (uploader.js's axios.post throws on 500; processor catches and returns the string)
         try {
             assert.strictEqual(doneRec?.outcome, 'completed_no_backup',
                 `expected 'completed_no_backup' proving backup 500 was caught; ` +
                 `got '${doneRec?.outcome}'`);
-            ok('T5: backup returned 500 — axios threw, caught by processor backup try/catch');
+            ok('T5: backup returned 500 - axios threw, caught by processor backup try/catch');
         } catch (e) { fail('T5: backup 500 caught', e.message); }
 
         // T6: Terminal done record exists
@@ -315,7 +315,7 @@ async function run() {
         try {
             assert.strictEqual(ingestionRequests.length, 1,
                 `exactly 1 ingestion request expected; got ${ingestionRequests.length}`);
-            ok('T9: exactly 1 ingestion request — no retry or duplication');
+            ok('T9: exactly 1 ingestion request - no retry or duplication');
         } catch (e) { fail('T9: no duplicate ingestion', e.message); }
 
         // T10: No external service contacted (all requests hit 127.0.0.1 only)
@@ -323,14 +323,14 @@ async function run() {
             const allRequests = [...ingestionRequests, ...backupRequests];
             const externalHit = allRequests.find(r =>
                 !r.url.startsWith('/'));  // relative paths from mock server are always /…
-            // The mock server only records requests it received — any request not hitting
+            // The mock server only records requests it received - any request not hitting
             // 127.0.0.1:PORT would not appear in either array.
             // We verify by confirming no request used an external hostname.
             assert.strictEqual(externalHit, undefined,
                 `unexpected external request: ${JSON.stringify(externalHit)}`);
             assert.ok(API_URL.startsWith('http://127.0.0.1:'),
                 `API_URL must be localhost: ${API_URL}`);
-            ok('T10: all HTTP traffic stayed on 127.0.0.1 — no external service contacted');
+            ok('T10: all HTTP traffic stayed on 127.0.0.1 - no external service contacted');
         } catch (e) { fail('T10: no external requests', e.message); }
 
     } finally {

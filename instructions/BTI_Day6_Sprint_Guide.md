@@ -1,6 +1,6 @@
-# 🚀 BTI Platform — Day 6 Sprint Guide
+# 🚀 BTI Platform - Day 6 Sprint Guide
 **Date:** 2026-09-18 (Day 6 of 15)  
-**Phase:** Phase 2 — Core ML Pipeline  
+**Phase:** Phase 2 - Core ML Pipeline  
 **Theme:** M4 Risk Formula + Signal C + Alert Lifecycle + M8 Heatmap SQL  
 **Branch:** `feature/moueed-m3-m4-m5`  
 
@@ -39,7 +39,7 @@ By the end of Day 6, the BTI Platform will have:
 
 ---
 
-## 👤 Moueed's Tasks (M4 — Risk Engine Core)
+## 👤 Moueed's Tasks (M4 - Risk Engine Core)
 
 ### Prerequisites Check
 - `POST /api/v1/anomaly/predict` working and writing to `anomaly_scores` ✅
@@ -55,7 +55,7 @@ The risk engine computes Signal C, fuses all four signals into raw score R, tran
 ```python
 """
 app/services/risk_engine.py
-M4 Risk Engine — Signal C computation, signal fusion, risk band classification.
+M4 Risk Engine - Signal C computation, signal fusion, risk band classification.
 
 Formula:
     R = α·A + β·B + γ·C + δ·D
@@ -74,10 +74,10 @@ from typing import Dict, Any
 logger = logging.getLogger(__name__)
 
 # ── Fusion weights (must sum to 1.0) ─────────────────────────────────────────
-ALPHA = 0.40   # Signal A weight — ML anomaly
-BETA  = 0.35   # Signal B weight — behavioural baseline
-GAMMA = 0.15   # Signal C weight — context indicators
-DELTA = 0.10   # Signal D weight — asset tier
+ALPHA = 0.40   # Signal A weight - ML anomaly
+BETA  = 0.35   # Signal B weight - behavioural baseline
+GAMMA = 0.15   # Signal C weight - context indicators
+DELTA = 0.10   # Signal D weight - asset tier
 
 # ── Risk band thresholds ──────────────────────────────────────────────────────
 RISK_THRESHOLDS = [
@@ -98,7 +98,7 @@ CONTEXT_INDICATORS = [
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Signal C — Context Score
+# Signal C - Context Score
 # ─────────────────────────────────────────────────────────────────────────────
 
 def compute_context_score(context_indicators: Dict[str, bool]) -> float:
@@ -203,7 +203,7 @@ SQLAlchemy model for the `risk_scores` table:
 ```python
 """
 app/models/risk.py
-Risk Scores — composite risk record written by /risk/compute endpoint.
+Risk Scores - composite risk record written by /risk/compute endpoint.
 """
 from datetime import datetime
 from sqlalchemy import Column, Integer, String, Float, DateTime, JSON
@@ -290,7 +290,7 @@ class RiskComputeResponse(BaseModel):
 
 ---
 
-### Task 4: Alembic Migration 010 — `risk_scores`
+### Task 4: Alembic Migration 010 - `risk_scores`
 
 Create `backend/alembic/versions/010_risk_scores.py`:
 
@@ -369,7 +369,7 @@ from app.services.risk_engine import (
 )
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/risk", tags=["Risk Engine — M4"])
+router = APIRouter(prefix="/risk", tags=["Risk Engine - M4"])
 
 
 @router.post("/compute", response_model=RiskComputeResponse, status_code=status.HTTP_200_OK)
@@ -435,7 +435,7 @@ def compute_risk(
 
 @router.get("/scores/{user_id}", status_code=status.HTTP_200_OK)
 def get_risk_scores(user_id: str, limit: int = 50, db: Session = Depends(get_db)):
-    """GET /api/v1/risk/scores/{user_id} — latest risk score records for a user."""
+    """GET /api/v1/risk/scores/{user_id} - latest risk score records for a user."""
     records = (
         db.query(RiskScore)
         .filter(RiskScore.user_id == user_id)
@@ -450,7 +450,7 @@ def get_risk_scores(user_id: str, limit: int = 50, db: Session = Depends(get_db)
 
 ---
 
-### Task 6: Moueed Verification — Worked Example
+### Task 6: Moueed Verification - Worked Example
 
 ```powershell
 cd backend
@@ -475,7 +475,7 @@ curl -X POST http://localhost:8000/api/v1/risk/compute \
   }'
 ```
 
-Expected response — must match sprint plan:
+Expected response - must match sprint plan:
 ```json
 {
   "user_id": "TEST_USER_M",
@@ -508,7 +508,7 @@ Create or update `backend/app/services/pipeline_worker.py` to call Signal B as p
 ```python
 """
 app/services/pipeline_worker.py
-Pipeline Worker — wires all signals and calls risk_engine to produce final score.
+Pipeline Worker - wires all signals and calls risk_engine to produce final score.
 
 Called after each event is normalised in normalized_events.
 """
@@ -547,7 +547,7 @@ def process_event_risk(
         signal_b = baseline_svc.compute_deviation(user_id)
         logger.debug("Signal B for %s: %.4f", user_id, signal_b)
     except Exception as exc:
-        logger.warning("Signal B failed for %s (%s) — defaulting to 0.0", user_id, exc)
+        logger.warning("Signal B failed for %s (%s) - defaulting to 0.0", user_id, exc)
         signal_b = 0.0
 
     # ── Signal C: Context score ───────────────────────────────────────────
@@ -572,14 +572,14 @@ def process_event_risk(
 
 ---
 
-### Task 2: M8 Heatmap SQL — `aggregate_by_department()`
+### Task 2: M8 Heatmap SQL - `aggregate_by_department()`
 
 Add to `backend/app/services/heatmap_service.py`:
 
 ```python
 """
 app/services/heatmap_service.py
-M8 Risk Heatmap — department-level aggregated risk averages.
+M8 Risk Heatmap - department-level aggregated risk averages.
 """
 import logging
 from typing import List, Dict, Any
@@ -645,7 +645,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.services.heatmap_service import aggregate_by_department
 
-router = APIRouter(prefix="/heatmap", tags=["Heatmap — M8"])
+router = APIRouter(prefix="/heatmap", tags=["Heatmap - M8"])
 
 
 @router.get("/department", status_code=200)
@@ -677,7 +677,7 @@ Expected:
 
 ---
 
-## 👤 Hamza's Tasks (M6 — Alert Lifecycle + Incident Notes)
+## 👤 Hamza's Tasks (M6 - Alert Lifecycle + Incident Notes)
 
 ### Prerequisites Check
 - `alerts` and `alert_channel_log` tables exist (migration 009) ✅
@@ -703,7 +703,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.models.alert import Alert, AlertStatus
 
-# (router already defined in Day 5 — just add the new routes below)
+# (router already defined in Day 5 - just add the new routes below)
 
 
 class AcknowledgeRequest(BaseModel):
@@ -734,7 +734,7 @@ def acknowledge_alert(
     # Store acknowledgement in message field
     alert.message = (
         f"{alert.message or ''} | ACK by {payload.acknowledged_by}"
-        f"{' — ' + payload.notes if payload.notes else ''}"
+        f"{' - ' + payload.notes if payload.notes else ''}"
     )
     db.commit()
     db.refresh(alert)
@@ -756,7 +756,7 @@ curl -X POST http://localhost:8000/api/v1/alerts/dispatch \
 # Then acknowledge alert id=1
 curl -X POST http://localhost:8000/api/v1/alerts/1/acknowledge \
   -H "Content-Type: application/json" \
-  -d '{"acknowledged_by": "analyst_hamza", "notes": "Reviewed — false positive"}'
+  -d '{"acknowledged_by": "analyst_hamza", "notes": "Reviewed - false positive"}'
 ```
 
 ---
@@ -768,7 +768,7 @@ APScheduler job polling every 60 seconds. Any alert that is still `pending` afte
 ```python
 """
 app/services/alert_escalation_worker.py
-Alert Escalation Worker — APScheduler job running every 60 seconds.
+Alert Escalation Worker - APScheduler job running every 60 seconds.
 
 SLA Rule: If an alert with band HIGH or CRITICAL is still 'pending'
            (not acknowledged) after 10 minutes → escalate severity,
@@ -809,14 +809,14 @@ def check_and_escalate_alerts() -> None:
 
         if overdue:
             logger.warning(
-                "[Escalation] %d alert(s) past %d-min SLA — escalating.",
+                "[Escalation] %d alert(s) past %d-min SLA - escalating.",
                 len(overdue), SLA_MINUTES,
             )
 
         dispatcher = AlertDispatcher(db)
         for alert in overdue:
             logger.warning(
-                "[Escalation] Alert id=%d user=%s band=%s — created=%s",
+                "[Escalation] Alert id=%d user=%s band=%s - created=%s",
                 alert.id, alert.user_id, alert.risk_band, alert.created_at,
             )
             # Re-dispatch to force another notification
@@ -839,10 +839,10 @@ def check_and_escalate_alerts() -> None:
         db.close()
 ```
 
-Now add this to `backend/app/services/scheduler.py` — patch `start_scheduler()`:
+Now add this to `backend/app/services/scheduler.py` - patch `start_scheduler()`:
 
 ```python
-# In scheduler.py — add this import at the top:
+# In scheduler.py - add this import at the top:
 from app.services.alert_escalation_worker import check_and_escalate_alerts
 
 # Inside start_scheduler(), add after the existing nightly job:
@@ -955,7 +955,7 @@ Test:
 # Add a note
 curl -X POST http://localhost:8000/api/v1/incidents/1/notes \
   -H "Content-Type: application/json" \
-  -d '{"author": "hamza_analyst", "content": "Reviewed logs — USB transfer confirmed."}'
+  -d '{"author": "hamza_analyst", "content": "Reviewed logs - USB transfer confirmed."}'
 
 # Export report
 curl http://localhost:8000/api/v1/incidents/1/export

@@ -1,7 +1,7 @@
 """
 live_windows_shipper.py
 ================================================================================
-BTI Platform — Real-World Windows & Enterprise Telemetry Log Shipper
+BTI Platform - Real-World Windows & Enterprise Telemetry Log Shipper
 ================================================================================
 Demonstrates and executes real-world log collection on a live Windows machine:
 1. Live Windows OS Logon/Authentication Event (Event ID 4624 simulation)
@@ -345,7 +345,7 @@ def check_connectors_status():
 def interactive_menu():
     while True:
         print("\n" + "=" * 70)
-        print("🌐 BTI PLATFORM — LIVE REAL-WORLD LOG INGESTION SHIPPERS")
+        print("🌐 BTI PLATFORM - LIVE REAL-WORLD LOG INGESTION SHIPPERS")
         print(f"Host: {HOSTNAME} | Active Windows User: {CURRENT_USER} | Target: {API_BASE}")
         print("=" * 70)
         print(" [1] Stream Real Windows Logon Event (Active Directory / VPN)")

@@ -1,6 +1,6 @@
 """
 app/api/v1/endpoints/usb.py
-USB Activity Log — returns insert/eject events and file copy log per user.
+USB Activity Log - returns insert/eject events and file copy log per user.
 Includes an SSE stream so the frontend gets instant push updates.
 """
 import asyncio
@@ -10,6 +10,9 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.models.user import User
+from app.api.v1.endpoints.auth import get_current_user
+from app.services.access import require_activity_viewer
 
 router = APIRouter(tags=["USB Activity"])
 
@@ -24,8 +27,9 @@ def notify_usb_event(user_id: str, event: dict):
 
 
 @router.get("/stream/{user_id}")
-async def stream_usb(user_id: str):
-    """SSE endpoint — frontend connects once and receives instant USB event pushes."""
+async def stream_usb(user_id: str, current_user: User = Depends(get_current_user)):
+    """SSE endpoint - frontend connects once and receives instant USB event pushes."""
+    require_activity_viewer(current_user, user_id)
     q: asyncio.Queue = asyncio.Queue()
     _usb_subscribers.setdefault(user_id, []).append(q)
 
@@ -51,11 +55,13 @@ async def stream_usb(user_id: str):
 
 
 @router.get("/activity/{user_id}")
-def get_usb_activity(user_id: str, db: Session = Depends(get_db)):
+def get_usb_activity(user_id: str, db: Session = Depends(get_db),
+                      current_user: User = Depends(get_current_user)):
     """
     Returns USB sessions for a user grouped by drive letter.
     Each session shows: inserted_at, files copied in/out, ejected_at.
     """
+    require_activity_viewer(current_user, user_id)
     rows = db.execute(text("""
         SELECT
             event_type,

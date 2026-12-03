@@ -52,8 +52,8 @@ export default function Login() {
         full_name: fullName, totp_enabled: data.totp_enabled,
         security_questions_set: data.security_questions_set,
       })
-      if (!data.security_questions_set)         navigate('/setup-security-questions')
-      else if (data.role === 'employee' && !data.totp_enabled) navigate('/setup-totp')
+      if (!data.security_questions_set) navigate('/setup-security-questions')
+      else if (!data.totp_enabled)      navigate('/setup-totp')
       else navigate(data.role === 'employee' ? '/storage' : '/dashboard')
     } catch (err) {
       const detail = getApiError(err, '')
@@ -84,8 +84,8 @@ export default function Login() {
         full_name: fullName, totp_enabled: data.totp_enabled,
         security_questions_set: data.security_questions_set,
       })
-      if (!data.security_questions_set)         navigate('/setup-security-questions')
-      else if (data.role === 'employee' && !data.totp_enabled) navigate('/setup-totp')
+      if (!data.security_questions_set) navigate('/setup-security-questions')
+      else if (!data.totp_enabled)      navigate('/setup-totp')
       else navigate(data.role === 'employee' ? '/storage' : '/dashboard')
     } catch (err) {
       setError('Demo login failed. Please use the form above.')
@@ -133,7 +133,7 @@ export default function Login() {
       <div className="bti-login">
 
         {/* ════════════════════════════════════
-            LEFT — Product Identity Panel
+            LEFT - Product Identity Panel
         ════════════════════════════════════ */}
         <aside className="bti-left" style={{
           width: 460, flexShrink: 0, flexDirection: 'column',
@@ -149,7 +149,7 @@ export default function Login() {
             backgroundImage: 'radial-gradient(rgba(255,255,255,0.028) 1px, transparent 1px)',
             backgroundSize: '20px 20px',
           }} />
-          {/* Cyan glow — anchored bottom-left */}
+          {/* Cyan glow - anchored bottom-left */}
           <div style={{
             position: 'absolute', bottom: -100, left: -80, width: 400, height: 400,
             background: 'radial-gradient(circle, rgba(14,165,233,0.09) 0%, transparent 65%)',
@@ -208,7 +208,7 @@ export default function Login() {
               Three ML models, one fused behavioral signal. SOC-grade case management, self-hosted.
             </p>
 
-            {/* Spacer — pushes stats+preview to vertical center */}
+            {/* Spacer - pushes stats+preview to vertical center */}
             <div style={{ flex: 1 }} />
 
             {/* ── Stats strip ── */}
@@ -291,14 +291,14 @@ export default function Login() {
               </div>
             </div>
 
-            {/* Spacer — balances bottom */}
+            {/* Spacer - balances bottom */}
             <div style={{ flex: 1 }} />
 
           </div>
         </aside>
 
         {/* ════════════════════════════════════
-            RIGHT — Authentication
+            RIGHT - Authentication
         ════════════════════════════════════ */}
         <div style={{
           flex: 1, display: 'flex', flexDirection: 'column',
@@ -331,7 +331,7 @@ export default function Login() {
 
           </header>
 
-          {/* Auth form — vertically centered */}
+          {/* Auth form - vertically centered */}
           <main className="bti-form-wrap" style={{
             flex: 1, minHeight: 0, overflowY: 'auto',
             display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
@@ -458,7 +458,7 @@ export default function Login() {
 
                 </div>
 
-                {/* Sign In button — CYAN */}
+                {/* Sign In button - CYAN */}
                 <button
                   type="submit"
                   disabled={loading}

@@ -29,9 +29,9 @@ let sessionFileOpsCount = 0;
 /**
  * Start file monitoring with user-chosen folders.
  *
- * scanDirs   — watched for new files; each file is enqueued for scanning,
+ * scanDirs   - watched for new files; each file is enqueued for scanning,
  *              backend reporting, and MinIO backup via the persistent scan queue.
- * backupDirs — folders backed up silently to MinIO without a scan.
+ * backupDirs - folders backed up silently to MinIO without a scan.
  *              Folders already in scanDirs are automatically deduped.
  *
  * Returns { scanWatcher, backupWatcher } for shutdown use.
@@ -47,9 +47,9 @@ function startWatcher(scanDirs, backupDirs) {
     console.log(`[WATCHER] Backup-only dirs: ${normBackup.join(', ') || '(none)'}`);
     console.log(`[WATCHER] User: ${USERNAME}`);
 
-    // ── Processor — runs inside the queue worker for each admitted file ────────
+    // ── Processor - runs inside the queue worker for each admitted file ────────
     async function scanProcessor(job /*, signal unused */) {
-        // 1. Async stat — do not throw on ENOENT; file may have been deleted
+        // 1. Async stat - do not throw on ENOENT; file may have been deleted
         let stat;
         try {
             stat = await fs.promises.stat(job.filePath);
@@ -58,13 +58,13 @@ function startWatcher(scanDirs, backupDirs) {
             throw e;   // unexpected error → outcome=error
         }
 
-        // 2. Age filter — matches existing watcher behavior: use max of all three
+        // 2. Age filter - matches existing watcher behavior: use max of all three
         //    timestamps so recently-copied files (new birthtimeMs, old mtimeMs)
         //    are not silently skipped.  On Windows, ctimeMs === birthtimeMs.
         const fileTime = Math.max(stat.birthtimeMs || 0, stat.ctimeMs || 0, stat.mtimeMs || 0);
         if (fileTime < (AGENT_START_TIME - 1000)) return 'skipped_old';
 
-        // 3. Scan — fallback to extension-only if scanner fails; scan_error:true
+        // 3. Scan - fallback to extension-only if scanner fails; scan_error:true
         //    is mandatory in the fallback so the backend can distinguish a failed
         //    scan from a confirmed clean scan.
         let scanResult = null;
@@ -94,7 +94,7 @@ function startWatcher(scanDirs, backupDirs) {
             };
         }
 
-        // 4. Feature collection — failure degrades gracefully to empty baseline
+        // 4. Feature collection - failure degrades gracefully to empty baseline
         const isCritical  = scanResult.final_risk_tier === 'CRITICAL';
         const isMalicious = scanResult.is_malicious || false;
         const isDisguised = scanResult.is_disguised || false;
@@ -107,10 +107,10 @@ function startWatcher(scanDirs, backupDirs) {
             features = { ...raw, file_ops_count: fileOps, exe_file_count: exeCnt };
         } catch (featErr) {
             console.error(`[PROCESSOR] Feature collection failed (${featErr.message}): ${job.filePath}`);
-            // features stays {} — pipeline uses zero-value baseline features
+            // features stays {} - pipeline uses zero-value baseline features
         }
 
-        // 5. Backend POST — two-category error handling
+        // 5. Backend POST - two-category error handling
         try {
             await axios.post(`${BTI_API_BASE}/ingestion/events`, {
                 user_id:            USER_EMAIL,
@@ -155,7 +155,7 @@ function startWatcher(scanDirs, backupDirs) {
 
             if (noConnection || preCommitRejection) {
                 console.error(`[PROCESSOR] Definitive non-delivery (${code || status}): ${job.filePath}`);
-                throw err;   // outcome = 'error' — job terminal, no row written
+                throw err;   // outcome = 'error' - job terminal, no row written
             }
 
             // All other failures: delivery state unknown (ECONNRESET, ETIMEDOUT,
@@ -164,18 +164,18 @@ function startWatcher(scanDirs, backupDirs) {
             return 'delivery_unknown';
         }
 
-        // 6. Backup upload — best-effort; backend delivery already confirmed by 202.
+        // 6. Backup upload - best-effort; backend delivery already confirmed by 202.
         //    Never return delivery_unknown here: the backend event exists regardless.
         try {
             const reason = isMalicious
-                ? `MALICIOUS FILE — ${scanResult.vt_threat_name || 'unknown threat'}`
+                ? `MALICIOUS FILE - ${scanResult.vt_threat_name || 'unknown threat'}`
                 : isDisguised
-                ? `DISGUISED FILE — claims ${scanResult.extension} is actually ${scanResult.real_extension}`
+                ? `DISGUISED FILE - claims ${scanResult.extension} is actually ${scanResult.real_extension}`
                 : 'Real-time endpoint file scan';
             await uploadBackupFile(job.filePath, USER_EMAIL, reason);
         } catch (uploadErr) {
             if (uploadErr.code === 'ENOENT') {
-                console.warn(`[PROCESSOR] Backup skipped — file gone after scan: ${job.filePath}`);
+                console.warn(`[PROCESSOR] Backup skipped - file gone after scan: ${job.filePath}`);
             } else {
                 console.error(`[PROCESSOR] Backup upload failed (${uploadErr.code || uploadErr.message}): ${job.filePath}`);
             }
@@ -204,7 +204,7 @@ function startWatcher(scanDirs, backupDirs) {
         scanWatcher.on('ready', () => console.log('[WATCHER] Scan watcher ARMED.'));
         scanWatcher.on('error', err => console.error(`[WATCHER] Scan error: ${err.message}`));
 
-        // Chokidar does not await async handlers — enqueueFile is synchronous,
+        // Chokidar does not await async handlers - enqueueFile is synchronous,
         // so the handler is synchronous and there is no unbounded concurrency here.
         scanWatcher.on('add', (filePath) => {
             sessionFileOpsCount++;
@@ -233,7 +233,7 @@ function startWatcher(scanDirs, backupDirs) {
             const filename = path.basename(filePath);
             console.log(`\n[WATCHER] NEW FILE (backup only): ${filename}`);
             try {
-                const result = await uploadBackupFile(filePath, USER_EMAIL, 'Scheduled backup — no scan');
+                const result = await uploadBackupFile(filePath, USER_EMAIL, 'Scheduled backup - no scan');
                 console.log(`[WATCHER] Backed up: s3://${result.bucket}/${result.s3_key}`);
             } catch (err) { console.error(`[WATCHER] Backup failed: ${err.message}`); }
         });

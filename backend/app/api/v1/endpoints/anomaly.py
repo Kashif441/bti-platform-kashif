@@ -15,14 +15,16 @@ from app.models.anomaly import AnomalyScore
 from app.models.feedback import AnalystFeedback
 from app.models.user import User
 from app.api.v1.endpoints.auth import get_current_user
+from app.services.access import require_roles, require_activity_viewer, STAFF_ROLES
 from app.services.risk_engine import sigmoid_transform, to_display_score, classify_band
 
 logger = logging.getLogger(__name__)
-router = APIRouter(tags=["Anomaly Scoring — M3"])
+router = APIRouter(tags=["Anomaly Scoring - M3"])
 
 
 @router.get("/scores/{user_id}", status_code=200)
 def get_anomaly_score(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_activity_viewer(current_user, user_id)
     try:
         r = db.query(AnomalyScore).filter(AnomalyScore.user_id == user_id).order_by(AnomalyScore.id.desc()).first()
         if r:
@@ -52,6 +54,7 @@ def get_anomaly_score(user_id: str, db: Session = Depends(get_db), current_user:
 @router.get("/scores/{user_id}/timeline", status_code=200)
 def get_anomaly_timeline(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Return real anomaly score history from DB; fallback to synthetic curve if empty."""
+    require_activity_viewer(current_user, user_id)
     try:
         records = (
             db.query(AnomalyScore)
@@ -114,9 +117,10 @@ class PredictIn(BaseModel):
 @router.post("/predict", status_code=200)
 def predict_anomaly(body: PredictIn, current_user: User = Depends(get_current_user)):
     """
-    POST /anomaly/predict — on-demand ML inference.
+    POST /anomaly/predict - on-demand ML inference.
     Runs Isolation Forest + LSTM without writing to DB.
     """
+    require_roles(current_user, STAFF_ROLES)
     try:
         from app.workers.pipeline_worker import perform_ml_inference
         ml_result = perform_ml_inference(body.features, body.sequence)
@@ -145,6 +149,7 @@ class FeedbackIn(BaseModel):
 @router.get("/feedback/report", status_code=200)
 def get_feedback_report(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Precision/recall summary from analyst feedback labels."""
+    require_roles(current_user, STAFF_ROLES)
     try:
         all_fb = db.query(AnalystFeedback).all()
         total = len(all_fb)
@@ -165,6 +170,7 @@ def get_feedback_report(db: Session = Depends(get_db), current_user: User = Depe
 
 @router.post("/feedback", status_code=200)
 def record_feedback(data: FeedbackIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_roles(current_user, STAFF_ROLES)
     try:
         verdict = "false_positive" if data.is_false_positive else "true_positive"
         fb = AnalystFeedback(
@@ -185,6 +191,7 @@ def record_feedback(data: FeedbackIn, db: Session = Depends(get_db), current_use
 
 @router.get("/feedback/user/{user_id}", status_code=200)
 def get_user_feedback(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_activity_viewer(current_user, user_id)
     rows = (db.query(AnalystFeedback).filter(AnalystFeedback.user_id == user_id)
             .order_by(AnalystFeedback.id.desc()).limit(20).all())
     return [

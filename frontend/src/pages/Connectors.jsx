@@ -169,7 +169,7 @@ function ConnectorRow({ connector, config, onChanged, onError }) {
               <div className="grid grid-cols-3 gap-2">
                 {[['Last event', config.last_event_at ? formatDate(config.last_event_at) : 'None yet'],
                   ['Events today', config.events_today ?? 0],
-                  ['Enabled', config.connected_at ? formatDate(config.connected_at) : '—']].map(([k, v]) => (
+                  ['Enabled', config.connected_at ? formatDate(config.connected_at) : '-']].map(([k, v]) => (
                   <div key={k} className="rounded-xl px-3 py-2" style={{ background: '#fff', border: '1px solid #f1f5f9' }}>
                     <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: '#94a3b8' }}>{k}</p>
                     <p className="text-xs font-semibold" style={{ color: '#0f172a' }}>{v}</p>
@@ -302,8 +302,8 @@ export default function Connectors() {
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <StatTile label="Connectors enabled" value={`${enabled}/${CONNECTORS.length}`} loading={loading} icon={Plug} />
-          <StatTile label="Events today" value={status?.events_processed_today ?? '—'} loading={loading} color="#0ea5e9" bg="#f0f9ff" icon={Activity} />
-          <StatTile label="Events stored" value={status?.total_events ?? '—'} loading={loading} icon={Server} />
+          <StatTile label="Events today" value={status?.events_processed_today ?? '-'} loading={loading} color="#0ea5e9" bg="#f0f9ff" icon={Activity} />
+          <StatTile label="Events stored" value={status?.total_events ?? '-'} loading={loading} icon={Server} />
           <StatTile label="ML pipeline" value={pipeTile.value} sub={pipeTile.sub} color={pipeTile.color} bg={pipeTile.bg} loading={loading} icon={Wifi} />
         </div>
 

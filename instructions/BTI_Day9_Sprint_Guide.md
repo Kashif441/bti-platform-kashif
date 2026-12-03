@@ -1,6 +1,6 @@
-# 🚀 BTI Platform — Day 9 Sprint Guide
+# 🚀 BTI Platform - Day 9 Sprint Guide
 **Date:** 2026-09-21 (Day 9 of 15)  
-**Phase:** Phase 3 — Full Pipeline Integration  
+**Phase:** Phase 3 - Full Pipeline Integration  
 **Theme:** NLP Threat Hunt + Analyst Feedback + Department Heatmap + Full Pipeline Testing  
 **Branch:** `feature/moueed-m3-m4-m5`  
 
@@ -367,7 +367,7 @@ from app.core.database import get_db
 from app.schemas.hunt import ThreatHuntRequest, ThreatHuntResponse
 from app.services.nlp_service import execute_threat_hunt
 
-router = APIRouter(tags=["Threat Hunting — M5.1"])
+router = APIRouter(tags=["Threat Hunting - M5.1"])
 
 
 @router.post("/query", response_model=ThreatHuntResponse, status_code=status.HTTP_200_OK)
@@ -469,7 +469,7 @@ from sqlalchemy import text
 from app.core.database import get_db
 
 logger = logging.getLogger(__name__)
-router = APIRouter(tags=["Heatmap — M8"])
+router = APIRouter(tags=["Heatmap - M8"])
 
 
 def get_redis_client():

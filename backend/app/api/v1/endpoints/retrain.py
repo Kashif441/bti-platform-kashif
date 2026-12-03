@@ -1,11 +1,11 @@
 """
 app/api/v1/endpoints/retrain.py
-Model Retraining Pipeline — Admin endpoints.
+Model Retraining Pipeline - Admin endpoints.
 
-POST /admin/retrain          — trigger retraining now (runs in background thread)
-GET  /admin/retrain/status   — current run status (is one running?)
-GET  /admin/retrain/history  — list all retrain runs
-POST /admin/retrain/rollback — rollback to previous model
+POST /admin/retrain          - trigger retraining now (runs in background thread)
+GET  /admin/retrain/status   - current run status (is one running?)
+GET  /admin/retrain/history  - list all retrain runs
+POST /admin/retrain/rollback - rollback to previous model
 """
 import logging
 import threading
@@ -21,7 +21,7 @@ from app.api.v1.endpoints.auth import get_current_user
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Model Retraining"])
 
-# Global flag — prevents concurrent retraining runs
+# Global flag - prevents concurrent retraining runs
 _retrain_running = False
 _retrain_lock    = threading.Lock()
 
@@ -35,7 +35,7 @@ def _require_admin(current_user: User):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# POST /admin/retrain — trigger retraining
+# POST /admin/retrain - trigger retraining
 # ─────────────────────────────────────────────────────────────────────────────
 
 @router.post("/retrain", status_code=202)
@@ -45,7 +45,7 @@ def trigger_retrain(
 ):
     """
     Triggers full ML retraining pipeline in a background thread.
-    Returns immediately with log_id — poll /admin/retrain/status to track.
+    Returns immediately with log_id - poll /admin/retrain/status to track.
     """
     _require_admin(current_user)
 

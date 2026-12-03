@@ -1,4 +1,4 @@
-# BTI Platform — Development Status
+# BTI Platform - Development Status
 
 **As of: 2026-11-16**
 **Branch:** `feature/moueed-m3-m4-m5`
@@ -11,30 +11,30 @@ Status legend: ✅ Complete | ⚠️ Complete with issues | 🔧 Partial | ❌ B
 
 | Module | Status | Backend File(s) | Frontend File(s) | Test File(s) | Notes |
 |--------|--------|----------------|-----------------|-------------|-------|
-| **M1 — Ingestion** | ✅ | `ingestion.py`, `ingestion_service.py` | — (agent-side) | `test_ingestion.py` | Kashif |
-| **M2 — Baseline** | ✅ | `baseline.py`, `baseline_service.py` | — | `test_baseline.py` | Kashif |
-| **Auth + JWT** | ✅ | `auth.py`, `security.py` | `Login.jsx` | — | Kashif |
-| **TOTP/MFA** | ✅ | `totp_service.py` | `TotpSetup.jsx`, `SecurityChallenge.jsx`, `ResetTotp.jsx` | — | Verified exists; test depth unverified |
-| **M3 — Anomaly Detection** | ✅ | `anomaly.py`, `xgboost_service.py`, `lstm_service.py`, `isolation_forest_service.py` | `Dashboard.jsx` | `test_anomaly.py`, `test_xgboost.py`, `test_ml_inference.py`, `test_anomaly_benchmark.py` | Moueed — all ML artifacts present |
-| **M4 — Risk Engine** | ⚠️ | `risk.py`, `risk_engine.py` | `Dashboard.jsx` | `test_risk.py`, `test_risk_regression.py`, `test_risk_day7.py` | Moueed — synthetic fallback bug (B5) |
-| **M5 — SHAP Explain** | ✅ | `explain.py`, `shap_explainer.py`, `user_explainer.py` | — | `test_explain.py` | Moueed |
-| **M5.1 — NLP Hunt** | ✅ | `hunt.py`, `nlp_service.py` | `Hunt.jsx` | — | Moueed |
-| **M6 — Alerts** | ✅ | `alerts.py`, `alert_dispatcher.py` | `Alerts.jsx` | `test_alerts.py` | Hamza |
-| **M7 — Audit Trail** | ✅ | `audit.py`, `audit_service.py` | `Audit.jsx` | `test_audit.py` | Hamza |
-| **M8 — Heatmap** | ✅ | `heatmap.py`, `heatmap_service.py` | `Heatmap.jsx` | — | — |
-| **M9 — Storage Vault** | ⚠️ | `storage.py`, `s3_service.py` | `Storage.jsx`, `FileScanHistory.jsx` | — | Hamza — presigned URL bug (B4) |
+| **M1 - Ingestion** | ✅ | `ingestion.py`, `ingestion_service.py` | - (agent-side) | `test_ingestion.py` | Kashif |
+| **M2 - Baseline** | ✅ | `baseline.py`, `baseline_service.py` | - | `test_baseline.py` | Kashif |
+| **Auth + JWT** | ✅ | `auth.py`, `security.py` | `Login.jsx` | - | Kashif |
+| **TOTP/MFA** | ✅ | `totp_service.py` | `TotpSetup.jsx`, `SecurityChallenge.jsx`, `ResetTotp.jsx` | - | Verified exists; test depth unverified |
+| **M3 - Anomaly Detection** | ✅ | `anomaly.py`, `xgboost_service.py`, `lstm_service.py`, `isolation_forest_service.py` | `Dashboard.jsx` | `test_anomaly.py`, `test_xgboost.py`, `test_ml_inference.py`, `test_anomaly_benchmark.py` | Moueed - all ML artifacts present |
+| **M4 - Risk Engine** | ⚠️ | `risk.py`, `risk_engine.py` | `Dashboard.jsx` | `test_risk.py`, `test_risk_regression.py`, `test_risk_day7.py` | Moueed - synthetic fallback bug (B5) |
+| **M5 - SHAP Explain** | ✅ | `explain.py`, `shap_explainer.py`, `user_explainer.py` | - | `test_explain.py` | Moueed |
+| **M5.1 - NLP Hunt** | ✅ | `hunt.py`, `nlp_service.py` | `Hunt.jsx` | - | Moueed |
+| **M6 - Alerts** | ✅ | `alerts.py`, `alert_dispatcher.py` | `Alerts.jsx` | `test_alerts.py` | Hamza |
+| **M7 - Audit Trail** | ✅ | `audit.py`, `audit_service.py` | `Audit.jsx` | `test_audit.py` | Hamza |
+| **M8 - Heatmap** | ✅ | `heatmap.py`, `heatmap_service.py` | `Heatmap.jsx` | - | - |
+| **M9 - Storage Vault** | ⚠️ | `storage.py`, `s3_service.py` | `Storage.jsx`, `FileScanHistory.jsx` | - | Hamza - presigned URL bug (B4) |
 | **Incidents** | ⚠️ | `incidents.py`, `incident_service.py` | `Incidents.jsx`, `IncidentDetail.jsx` | `test_incidents.py` | PDF export broken (B1) |
-| **Assets (Crown Jewel)** | ✅ | `assets.py`, `asset_service.py` | `Assets.jsx` | — | — |
-| **Connectors** | ✅ | `connector_config.py`, `connectors/` | `Connectors.jsx`, `connectors/` | — | Slack, Jira, GDrive, VPN, Gmail, GitLab |
-| **User Management** | ✅ | `users.py` | `UserManagement.jsx`, `UserProfile.jsx` | — | — |
-| **USB Events** | ✅ | `usb.py` | — | — | Electron agent side |
-| **Reports** | ❓ | `reports.py` | `Reports.jsx` | — | Files exist; implementation depth unverified |
-| **Model Retrain** | ❓ | `retrain.py`, `retrain_service.py` | — | — | Files exist; implementation depth unverified |
+| **Assets (Crown Jewel)** | ✅ | `assets.py`, `asset_service.py` | `Assets.jsx` | - | - |
+| **Connectors** | ✅ | `connector_config.py`, `connectors/` | `Connectors.jsx`, `connectors/` | - | Slack, Jira, GDrive, VPN, Gmail, GitLab |
+| **User Management** | ✅ | `users.py` | `UserManagement.jsx`, `UserProfile.jsx` | - | - |
+| **USB Events** | ✅ | `usb.py` | - | - | Electron agent side |
+| **Reports** | ❓ | `reports.py` | `Reports.jsx` | - | Files exist; implementation depth unverified |
+| **Model Retrain** | ❓ | `retrain.py`, `retrain_service.py` | - | - | Files exist; implementation depth unverified |
 | **Agent Management** | ❓ | `agent.py` | `AgentDownload.jsx` | `test_electron_agent.py` | Files exist; depth unverified |
-| **Electron Agent** | ✅ | — | — | — | Windows endpoint, 13 CERT features |
-| **Docker Compose** | ✅ | `docker-compose.yml` | — | — | All 8 containers start successfully |
-| **DB Migrations** | ✅ | `alembic/versions/` | — | — | 20 migrations verified (001–020) |
-| **PDF Export** | ❌ | `incidents.py:443` | — | — | ImportError crash — see Bug B1 |
+| **Electron Agent** | ✅ | - | - | - | Windows endpoint, 13 CERT features |
+| **Docker Compose** | ✅ | `docker-compose.yml` | - | - | All 8 containers start successfully |
+| **DB Migrations** | ✅ | `alembic/versions/` | - | - | 20 migrations verified (001–020) |
+| **PDF Export** | ❌ | `incidents.py:443` | - | - | ImportError crash - see Bug B1 |
 
 ---
 
@@ -42,8 +42,8 @@ Status legend: ✅ Complete | ⚠️ Complete with issues | 🔧 Partial | ❌ B
 
 | Page | File | Min. Role | Status | Notes |
 |------|------|-----------|--------|-------|
-| Landing | `Landing.jsx` | Public | ✅ | — |
-| Login | `Login.jsx` | Public | ✅ | — |
+| Landing | `Landing.jsx` | Public | ✅ | - |
+| Login | `Login.jsx` | Public | ✅ | - |
 | Set Password | `SetPassword.jsx` | Post-login | ✅ | First-time setup |
 | Set Security Questions | `SetSecurityQuestions.jsx` | Post-login | ✅ | First-time setup |
 | TOTP Setup | `TotpSetup.jsx` | Post-login | ✅ | MFA enrollment |
@@ -63,8 +63,8 @@ Status legend: ✅ Complete | ⚠️ Complete with issues | 🔧 Partial | ❌ B
 | Settings | `Settings.jsx` | hod | ✅ | Platform settings |
 | User Profile | `UserProfile.jsx` | all | ✅ | Personal profile |
 | User Management | `UserManagement.jsx` | admin | ✅ | Full user CRUD |
-| Agent Download | `AgentDownload.jsx` | — | ❓ | Electron agent download |
-| Reports | `Reports.jsx` | — | ❓ | Depth unverified |
+| Agent Download | `AgentDownload.jsx` | - | ❓ | Electron agent download |
+| Reports | `Reports.jsx` | - | ❓ | Depth unverified |
 
 ---
 

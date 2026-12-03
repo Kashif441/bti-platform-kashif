@@ -1,7 +1,7 @@
-# 📊 BTI Platform — Day 2 Sprint Report
+# 📊 BTI Platform - Day 2 Sprint Report
 **Date:** 2026-09-14  
 **Sprint:** Day 2 of 15  
-**Team Member:** Moueed (ML Engineer — M3 Task)  
+**Team Member:** Moueed (ML Engineer - M3 Task)  
 **Environment:** Kaggle Notebooks (cloud compute)
 
 ---
@@ -56,7 +56,7 @@ Process next CSV
 
 ---
 
-### Phase 3: Feature Engineering — 13 Features Built
+### Phase 3: Feature Engineering - 13 Features Built
 
 We built a **per-user-per-day feature vector** aggregating all 5 data sources.
 
@@ -77,8 +77,8 @@ We built a **per-user-per-day feature vector** aggregating all 5 data sources.
 | 13 | `after_hrs_ratio` | derived | after_hours_logins / (login_count + 1) |
 
 > **Columns Dropped:**  
-> `https_count` and `https_ratio` — all zeros (CERT dataset uses HTTP only).  
-> `removable_uses` — identical values to `device_events`, removed as duplicate.
+> `https_count` and `https_ratio` - all zeros (CERT dataset uses HTTP only).  
+> `removable_uses` - identical values to `device_events`, removed as duplicate.
 
 ---
 
@@ -102,7 +102,7 @@ Class Balance:  315,002 normal rows | 15,450 insider rows (95% / 5%)
 **Type:** Unsupervised anomaly detection (no labels used during training)
 
 **Why Isolation Forest?**
-- Works without labels — discovers anomalies purely from data patterns
+- Works without labels - discovers anomalies purely from data patterns
 - Scales well to 330K rows
 - Produces per-sample anomaly scores (rankable by suspicion)
 - Industry standard for insider threat detection
@@ -142,7 +142,7 @@ Actual Insider          13,560               1,890
 ```
 
 > **⚠️ Note on 0.80 target:** The sprint plan's `> 0.80` precision assumes a supervised model.
-> Isolation Forest is fully **unsupervised** — it never sees labels during training.
+> Isolation Forest is fully **unsupervised** - it never sees labels during training.
 > For unsupervised models on CERT r4.2, Precision@Top-20 of 0.40 is the expected benchmark range.
 > The 0.80 target will be approached by combining IF + LSTM scores (Day 3).
 
@@ -156,19 +156,19 @@ Using **SHAP TreeExplainer** (v0.51.0) on 3,000 sampled rows, we identified whic
 
 | Rank | Feature | Why Important for Insider Threat |
 |------|---------|----------------------------------|
-| 🥇 1 | `after_hrs_ratio` | Insiders work unusual hours — strongest signal |
+| 🥇 1 | `after_hrs_ratio` | Insiders work unusual hours - strongest signal |
 | 🥈 2 | `session_ratio` | Abnormal login/logoff patterns |
 | 🥉 3 | `device_events` | USB usage = potential data exfiltration |
 | 4 | `file_ops_count` | High file access = data theft preparation |
 | 5 | `emails_after_hours` | Late-night emails = data leakage |
-| 6 | `after_hours_logins` | Raw count — corroborates feature #1 |
+| 6 | `after_hours_logins` | Raw count - corroborates feature #1 |
 | 13 | `exe_file_count` | Least important (very rare: mean=0.01) |
 
-**Key finding:** The model independently learned that **after-hours behaviour** is the strongest insider threat signal — consistent with security research literature.
+**Key finding:** The model independently learned that **after-hours behaviour** is the strongest insider threat signal - consistent with security research literature.
 
 ---
 
-### Phase 8: Real Insider Caught — MPM0220
+### Phase 8: Real Insider Caught - MPM0220
 
 **Most anomalous day: 2010-08-05 | Anomaly Score: -0.2122**
 
@@ -181,28 +181,28 @@ Using **SHAP TreeExplainer** (v0.51.0) on 3,000 sampled rows, we identified whic
 | `avg_attachments` | **8.2** | 0.4 | 🔴 19.5× |
 | `after_hrs_ratio` | **0.80** | 0.27 | 🔴 3× |
 
-**What happened:** MPM0220 logged in 14 times (12 after-hours), accessed 28 files, connected 26 USB devices, and sent emails with 8.2 attachments on average — a textbook **data exfiltration** pattern. The model caught it unsupervised.
+**What happened:** MPM0220 logged in 14 times (12 after-hours), accessed 28 files, connected 26 USB devices, and sent emails with 8.2 attachments on average - a textbook **data exfiltration** pattern. The model caught it unsupervised.
 
 ---
 
 ## 📈 Is This Output Good?
 
-### Short Answer: **Yes — strong result for an unsupervised Day 2 model.**
+### Short Answer: **Yes - strong result for an unsupervised Day 2 model.**
 
 | Metric | Our Result | Baseline / Target | Verdict |
 |--------|:----------:|:-----------------:|:-------:|
 | ROC-AUC | 0.6063 | 0.5 (random) | ✅ 21% above random |
-| Precision (all flagged) | 0.1144 | — | ℹ️ Expected for unsupervised |
+| Precision (all flagged) | 0.1144 | - | ℹ️ Expected for unsupervised |
 | Precision @Top-50 users | **22%** | 7% (base rate) | ✅ 3.1× lift |
 | Precision @Top-20 users | **40%** | 7% (base rate) | ✅ **5.7× lift** |
 | Plan precision target | ❌ **Not met** | > 0.80 | ⚠️ Needs IF+LSTM combined (Day 3) |
-| Missing Values | **0** | — | ✅ Clean |
-| Training Time | **~3 sec** | — | ✅ Fast |
-| Explainability | **SHAP** | — | ✅ Interpretable |
+| Missing Values | **0** | - | ✅ Clean |
+| Training Time | **~3 sec** | - | ✅ Fast |
+| Explainability | **SHAP** | - | ✅ Interpretable |
 
 ### Why ROC-AUC 0.60 is acceptable:
 
-> Isolation Forest is **unsupervised** — it never sees labels during training.  
+> Isolation Forest is **unsupervised** - it never sees labels during training.  
 > ROC-AUC of 0.60–0.75 is the published benchmark range for Isolation Forest  
 > on CERT insider threat data (Carnegie Mellon research, 2020).  
 > Our 0.6063 sits right in this expected range.
@@ -211,7 +211,7 @@ Using **SHAP TreeExplainer** (v0.51.0) on 3,000 sampled rows, we identified whic
 
 > Security analysts don't investigate all 330K rows.  
 > They investigate the **top 20–50 most suspicious users**.  
-> Our model puts **40% real insiders** in the top 20 vs **7% base rate** — a **5.7× lift**.  
+> Our model puts **40% real insiders** in the top 20 vs **7% base rate** - a **5.7× lift**.  
 > This is what makes the model useful in production.
 
 ### What needs improvement (Day 3+):
@@ -240,7 +240,7 @@ Using **SHAP TreeExplainer** (v0.51.0) on 3,000 sampled rows, we identified whic
 
 | Task | Owner | Status | Notes |
 |------|-------|--------|-------|
-| Load CERT r4.2 dataset on Kaggle | Moueed | ✅ Done | — |
+| Load CERT r4.2 dataset on Kaggle | Moueed | ✅ Done | - |
 | Memory-safe chunked processing pipeline | Moueed | ✅ Done | 50K chunk size |
 | 13-feature vector → `features_v1.csv` (330K rows) | Moueed | ✅ Done | 13 of 15 (2 dropped: all-zero) |
 | Isolation Forest trained + evaluated | Moueed | ✅ Done | ROC-AUC: 0.6063 |
@@ -260,8 +260,8 @@ Using **SHAP TreeExplainer** (v0.51.0) on 3,000 sampled rows, we identified whic
 | FastAPI `/api/v1/analyze` endpoint | Moueed + Kashif | Load model, score a user in real-time |
 | JWT login endpoint (`POST /auth/login`) | Kashif | Authentication working |
 | Frontend: Risk Dashboard page | Hamza | Show top suspicious users with scores |
-| LSTM temporal model (stretch goal) | Moueed | Colab GPU — sequence modeling |
+| LSTM temporal model (stretch goal) | Moueed | Colab GPU - sequence modeling |
 
 ---
 
-*Report generated: 2026-09-14 00:44 PKT | BTI Platform — 15-Day Sprint*
+*Report generated: 2026-09-14 00:44 PKT | BTI Platform - 15-Day Sprint*

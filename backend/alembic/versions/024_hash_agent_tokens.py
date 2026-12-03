@@ -14,7 +14,7 @@ UPGRADE (safe):
   - DB_HMAC_SECRET must be set in the environment (minimum 32 chars).
   - Run against a backed-up database or a test database; never against live without backup.
 
-DOWNGRADE WARNING — DATA-DESTRUCTIVE:
+DOWNGRADE WARNING - DATA-DESTRUCTIVE:
   HMAC digests cannot be reversed.  Downgrade marks every token as revoked so that
   the application (which no longer hashes on lookup after downgrade) cannot silently
   accept or reject tokens incorrectly.  Agents must be re-provisioned after downgrade.
@@ -78,7 +78,7 @@ def upgrade() -> None:
 
     # Revoked tokens are left as-is (already unusable; no need to hash them).
 
-    # print() is intentional here — Alembic displays it during migration
+    # print() is intentional here - Alembic displays it during migration
     print(f"\n[024] Converted {converted} non-revoked token(s) to HMAC-SHA256 digests.")  # noqa: T201
 
 

@@ -19,7 +19,7 @@ from app.core.rabbitmq import publish_event, commit_with_outbox
 from app.models.event import NormalizedEvent
 
 logger = logging.getLogger(__name__)
-router = APIRouter(tags=["Connector — Jira"])
+router = APIRouter(tags=["Connector - Jira"])
 
 
 def _after_hours() -> bool:

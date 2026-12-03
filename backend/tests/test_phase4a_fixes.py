@@ -93,7 +93,7 @@ class TestJWTStartupValidation:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# B2: CORS — _build_cors_origins() never includes wildcard
+# B2: CORS - _build_cors_origins() never includes wildcard
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestCORSOrigins:
@@ -226,7 +226,7 @@ class TestMinIOPublicEndpoint:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# B1: Incident PDF — no _synthetic_fallback import; missing explanation is safe
+# B1: Incident PDF - no _synthetic_fallback import; missing explanation is safe
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestIncidentPDFExplanationFix:

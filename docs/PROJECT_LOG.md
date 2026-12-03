@@ -1,11 +1,11 @@
-# BTI Platform — Project Log
+# BTI Platform - Project Log
 
 Academic development diary. Each session's work is recorded here for traceability.
 Every entry requires owner approval before being added.
 
 ---
 
-## 2026-11-16 — Full Codebase Audit + Documentation System Setup
+## 2026-11-16 - Full Codebase Audit + Documentation System Setup
 
 **Session type:** Audit + Documentation
 **Branch:** `feature/moueed-m3-m4-m5`
@@ -23,22 +23,22 @@ Every entry requires owner approval before being added.
 - 20+ frontend pages exist vs. 14 documented in original CLAUDE.md
 - TOTP/MFA fully implemented (`totp_service.py`, 3 frontend pages) but completely undocumented
 - Retrain and Reports features exist but were undocumented
-- 17+ test files exist in `backend/tests/` (content not yet fully verified — B6)
+- 17+ test files exist in `backend/tests/` (content not yet fully verified - B6)
 - All 7 ML artifact files confirmed present in `backend/app/ml_artifacts/`
 - `docs/module-implementation-comparison.md` exists but was not referenced anywhere
 
 **Files created/modified:**
-- `bti-platform/CLAUDE.md` — replaced with comprehensive governance version
-- `bti-platform/MEMORY.md` — created (new)
-- `bti-platform/docs/ARCHITECTURE.md` — created (new)
-- `bti-platform/docs/API_DOCUMENTATION.md` — created (new)
-- `bti-platform/docs/DEVELOPMENT_STATUS.md` — created (new)
-- `bti-platform/docs/KNOWN_ISSUES.md` — created (new)
-- `bti-platform/docs/DECISIONS.md` — created (new)
-- `bti-platform/docs/PROJECT_LOG.md` — created (new, this file)
+- `bti-platform/CLAUDE.md` - replaced with comprehensive governance version
+- `bti-platform/MEMORY.md` - created (new)
+- `bti-platform/docs/ARCHITECTURE.md` - created (new)
+- `bti-platform/docs/API_DOCUMENTATION.md` - created (new)
+- `bti-platform/docs/DEVELOPMENT_STATUS.md` - created (new)
+- `bti-platform/docs/KNOWN_ISSUES.md` - created (new)
+- `bti-platform/docs/DECISIONS.md` - created (new)
+- `bti-platform/docs/PROJECT_LOG.md` - created (new, this file)
 
 **Bugs identified (all open):**
-- B1: PDF export crash — bad import in `incidents.py:443`
+- B1: PDF export crash - bad import in `incidents.py:443`
 - B2: CORS wildcard + credentials in `main.py`
 - B3: `JWT_SECRET_KEY = "changeme"` default in `config.py`
 - B4: `localhost:9000` hardcoded in `storage.py`
@@ -55,10 +55,10 @@ Every entry requires owner approval before being added.
 
 ---
 
-## Pre-November 2026 — Sprint Development
+## Pre-November 2026 - Sprint Development
 
 **Verified from git log and file inspection:**
-- Initial commit: `da8daa8` — "Initial commit: BTI platform sprint work"
+- Initial commit: `da8daa8` - "Initial commit: BTI platform sprint work"
 - Branch `feature/moueed-m3-m4-m5`: multiple commits including M3-M4-M5 feature work
 - Large files (Electron bundle) removed from history via git filter
 - Full ML pipeline implemented with 3 models + SHAP + MITRE ATT&CK mapping
@@ -75,7 +75,7 @@ Every entry requires owner approval before being added.
 ## Log Template (for future sessions)
 
 ```markdown
-## YYYY-MM-DD — [Session description]
+## YYYY-MM-DD - [Session description]
 
 **Session type:** Development | Bug fix | Review | Documentation | Testing
 **Branch:** [branch name]
@@ -87,7 +87,7 @@ Every entry requires owner approval before being added.
 - [file paths]
 
 **Bugs fixed:**
-- [reference KNOWN_ISSUES.md IDs, e.g., B1 — fixed by ...]
+- [reference KNOWN_ISSUES.md IDs, e.g., B1 - fixed by ...]
 
 **Decisions made:**
 - [reference DECISIONS.md IDs]

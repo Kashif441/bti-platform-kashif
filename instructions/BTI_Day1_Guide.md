@@ -1,9 +1,9 @@
-# BTI — Day 1 Complete Guide
+# BTI - Day 1 Complete Guide
 **Monorepo Setup + Database + Auth Skeleton + ML EDA**
 
 ---
 
-## STEP 0 — Create Project Structure (Everyone does this together)
+## STEP 0 - Create Project Structure (Everyone does this together)
 
 Open PowerShell and run this script once. It creates every folder and empty placeholder file.
 
@@ -185,7 +185,7 @@ Write-Host "BTI project structure created successfully!" -ForegroundColor Green
 
 ---
 
-## STEP 1 — Foundational Files (Everyone fills these in together)
+## STEP 1 - Foundational Files (Everyone fills these in together)
 
 ### `docker-compose.yml` (Root of project)
 
@@ -270,7 +270,7 @@ volumes:
 
 ---
 
-### `.env.example` (Copy to `.env` and fill in — never commit `.env`)
+### `.env.example` (Copy to `.env` and fill in - never commit `.env`)
 
 ```env
 # Database
@@ -410,7 +410,7 @@ app = FastAPI(
     version="1.0.0",
 )
 
-# CORS — allow Next.js frontend
+# CORS - allow Next.js frontend
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000"],
@@ -540,7 +540,7 @@ class Base(DeclarativeBase):
     pass
 
 def get_db():
-    """FastAPI dependency — yields a DB session and closes it after the request."""
+    """FastAPI dependency - yields a DB session and closes it after the request."""
     db = SessionLocal()
     try:
         yield db
@@ -677,7 +677,7 @@ class AuditLog(Base):
     created_at  = Column(DateTime(timezone=True), server_default=func.now())
 ```
 
-### Alembic Migration 002 — audit_log
+### Alembic Migration 002 - audit_log
 
 ```python
 # backend/alembic/versions/002_create_audit_log.py
@@ -729,7 +729,7 @@ def downgrade():
 
 ```python
 """
-Audit Service — The ONLY place in the codebase that writes to audit_log.
+Audit Service - The ONLY place in the codebase that writes to audit_log.
 Every module MUST call write_audit() instead of inserting directly.
 """
 from sqlalchemy.orm import Session
@@ -814,7 +814,7 @@ def test_audit_log_rejects_delete(db_session):
     )
     record_id = record.id
 
-    # Attempt raw DELETE — this should raise a database error
+    # Attempt raw DELETE - this should raise a database error
     with pytest.raises(Exception):  # ProgrammingError or OperationalError
         db_session.execute(
             f"DELETE FROM audit_log WHERE id = {record_id}"
@@ -847,7 +847,7 @@ def test_audit_log_rejects_update(db_session):
 ### What you need installed first
 
 ```bash
-# In your local Python environment (NOT Docker — you're running notebooks locally)
+# In your local Python environment (NOT Docker - you're running notebooks locally)
 pip install pandas numpy scikit-learn tensorflow jupyter matplotlib seaborn
 
 # Download CERT Insider Threat Dataset v4.2
@@ -863,11 +863,11 @@ pip install pandas numpy scikit-learn tensorflow jupyter matplotlib seaborn
 
 ---
 
-### EDA Notebook — `ml/notebooks/M3_EDA_Feature_Engineering.ipynb`
+### EDA Notebook - `ml/notebooks/M3_EDA_Feature_Engineering.ipynb`
 
 Create this notebook and run cell by cell:
 
-#### Cell 1 — Imports and Load Data
+#### Cell 1 - Imports and Load Data
 ```python
 import pandas as pd
 import numpy as np
@@ -905,7 +905,7 @@ print(email.shape, email.columns.tolist())
 print(email.head(3))
 ```
 
-#### Cell 2 — Understand the Columns (run this, note results)
+#### Cell 2 - Understand the Columns (run this, note results)
 ```python
 # Check date column format
 print("Logon date sample:", logon['date'].iloc[0])
@@ -924,9 +924,9 @@ print("\nUnique users in logon:", logon['user'].nunique())
 print("Unique users in file:",   file['user'].nunique())
 ```
 
-#### Cell 3 — Parse Dates + Add Time Features
+#### Cell 3 - Parse Dates + Add Time Features
 ```python
-# Parse dates — CERT uses a specific format
+# Parse dates - CERT uses a specific format
 logon['date'] = pd.to_datetime(logon['date'])
 file['date']  = pd.to_datetime(file['date'])
 http['date']  = pd.to_datetime(http['date'])
@@ -941,7 +941,7 @@ print("Sample logon with time features:")
 print(logon[['user', 'date', 'hour', 'day_of_week', 'is_off_hours', 'is_weekend']].head(10))
 ```
 
-#### Cell 4 — Define Session Windows and Build Feature Vectors
+#### Cell 4 - Define Session Windows and Build Feature Vectors
 ```python
 def build_feature_vector(user_id, session_start, session_end,
                           logon_df, file_df, http_df, device_df):
@@ -969,7 +969,7 @@ def build_feature_vector(user_id, session_start, session_end,
     # Feature 3: is_weekend
     is_weekend = 1 if (session_start.dayofweek >= 5) else 0
 
-    # Feature 4: is_new_device (simplified — flag if 'connect' in activity)
+    # Feature 4: is_new_device (simplified - flag if 'connect' in activity)
     is_new_device = 1 if (len(u_device) > 0 and 'connect' in str(u_device.get('activity', ''))) else 0
 
     # Feature 5: file_access_count
@@ -1018,7 +1018,7 @@ def build_feature_vector(user_id, session_start, session_end,
     else:
         failed_login_count = 0
 
-    # Feature 14: privilege_escalation_flag (0 for now — not in CERT basic data)
+    # Feature 14: privilege_escalation_flag (0 for now - not in CERT basic data)
     privilege_escalation_flag = 0
 
     # Feature 15: access_entropy (Shannon entropy of file access distribution)
@@ -1057,7 +1057,7 @@ for k, v in fv.items():
     print(f"  {k:35s} = {v}")
 ```
 
-#### Cell 5 — Build Full Feature Matrix from CERT Dataset
+#### Cell 5 - Build Full Feature Matrix from CERT Dataset
 ```python
 from datetime import timedelta
 
@@ -1074,7 +1074,7 @@ users = logon['user'].unique()
 
 print(f"Building feature matrix for {len(users)} users...")
 
-for user_id in users[:50]:  # Start with 50 users for speed — remove [:50] for full training
+for user_id in users[:50]:  # Start with 50 users for speed - remove [:50] for full training
     user_logons = logon[logon['user'] == user_id].sort_values('date')
 
     for _, session_row in user_logons.iterrows():
@@ -1093,7 +1093,7 @@ print(f"\nFeature stats:\n{feature_df[FEATURE_NAMES].describe()}")
 print(f"\nNull values:\n{feature_df[FEATURE_NAMES].isnull().sum()}")
 ```
 
-#### Cell 6 — Verify All 15 Features Are Valid (Your Day 1 deliverable)
+#### Cell 6 - Verify All 15 Features Are Valid (Your Day 1 deliverable)
 ```python
 # Check all 15 features exist
 assert list(feature_df[FEATURE_NAMES].columns) == FEATURE_NAMES, "Missing features!"
@@ -1103,7 +1103,7 @@ for col in FEATURE_NAMES:
     non_zero = (feature_df[col] != 0).sum()
     print(f"{col:35s} | non-zero: {non_zero:5d} | mean: {feature_df[col].mean():.3f}")
 
-print("\n✅ All 15 features validated — ready for model training on Day 2")
+print("\n✅ All 15 features validated - ready for model training on Day 2")
 print(f"   Total rows: {len(feature_df)}")
 print(f"   Ready to save feature_df to: data/cert_dataset/features_v1.csv")
 
@@ -1114,14 +1114,14 @@ print("✅ Feature matrix saved to data/cert_dataset/features_v1.csv")
 
 ---
 
-## END OF DAY 1 — Sync Checklist
+## END OF DAY 1 - Sync Checklist
 
 Before your daily standup, confirm:
 
 | Developer | ✅ Done |
 |-----------|---------|
 | **Kashif (K)** | `docker-compose up` starts all 3 services (postgres, rabbitmq, redis). `alembic upgrade head` creates `users` and `departments` tables. |
-| **Moueed (M) — You** | EDA notebook runs all 6 cells without error. `features_v1.csv` saved with 15 columns. Non-zero values confirmed for all features. Notebook output shared with team. |
+| **Moueed (M) - You** | EDA notebook runs all 6 cells without error. `features_v1.csv` saved with 15 columns. Non-zero values confirmed for all features. Notebook output shared with team. |
 | **Hamza (H)** | `audit_log` table created via migration. `write_audit()` function importable. At least `test_write_audit_inserts_record` passes. |
 
 ---
@@ -1150,7 +1150,7 @@ Fix: Run Cell 2 of the notebook first and note the ACTUAL column names.
 
 **Issue: LSTM training will be slow on CPU**
 ```
-Fix: Don't worry about LSTM today — that's Day 3.
+Fix: Don't worry about LSTM today - that's Day 3.
      For Isolation Forest (Day 2), training on 50 users takes < 2 minutes.
 ```
 

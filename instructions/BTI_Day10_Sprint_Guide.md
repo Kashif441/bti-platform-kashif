@@ -1,6 +1,6 @@
-# 🚀 BTI Platform — Day 10 Sprint Guide
+# 🚀 BTI Platform - Day 10 Sprint Guide
 **Date:** 2026-09-22 (Day 10 of 15)  
-**Phase:** Phase 3 — Full Pipeline Integration & Backend Stabilization  
+**Phase:** Phase 3 - Full Pipeline Integration & Backend Stabilization  
 **Theme:** Postman Collection + API Polish + Mathematical Regression Tests + Audit Export (CSV/PDF)  
 **Branch:** `feature/moueed-m3-m4-m5`  
 
@@ -267,7 +267,7 @@ Create the comprehensive JSON collection file in `docs/` documenting every route
 ```json
 {
   "info": {
-    "name": "BTI Platform — API Collection v1.0",
+    "name": "BTI Platform - API Collection v1.0",
     "description": "Comprehensive REST API collection for Behavioral Threat Intelligence SME Platform.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -409,7 +409,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import text
 from app.core.database import get_db
 
-router = APIRouter(tags=["Audit & Compliance — M7"])
+router = APIRouter(tags=["Audit & Compliance - M7"])
 
 
 @router.get("/export")
@@ -466,7 +466,7 @@ def generate_audit_pdf(rows: list) -> bytes:
         textColor=colors.HexColor('#1E293B'),
         spaceAfter=12
     )
-    story.append(Paragraph("<b>BTI Platform — Forensic Compliance Audit Log</b>", title_style))
+    story.append(Paragraph("<b>BTI Platform - Forensic Compliance Audit Log</b>", title_style))
     story.append(Paragraph(f"<i>Export Generated: {pd.Timestamp.now().isoformat()}</i>", styles['Normal']))
     story.append(Spacer(1, 15))
 
@@ -533,7 +533,7 @@ with TestClient(app) as client:
 
 ---
 
-## ⏩ Next Milestone: Phase 4 — Frontend Development (Days 11–14)
+## ⏩ Next Milestone: Phase 4 - Frontend Development (Days 11–14)
 
 Tomorrow kicks off **Phase 4 (Frontend)**:
 * **Day 11:** Auth Page (`/login`), Executive Threat Dashboard (`/dashboard`), and UBA Page (`/users/[userId]`) using Next.js 14 App Router and Recharts.

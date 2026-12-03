@@ -18,7 +18,7 @@ logger = logging.getLogger("test_day10")
 
 def run_day10_tests():
     print("=" * 80)
-    print("🚀 BTI PLATFORM — DAY 10 SPRINT VERIFICATION SUITE (KASHIF & HAMZA)")
+    print("🚀 BTI PLATFORM - DAY 10 SPRINT VERIFICATION SUITE (KASHIF & HAMZA)")
     print("=" * 80)
 
     c = TestClient(app)

@@ -22,11 +22,11 @@ def check_and_escalate_alerts() -> None:
         )
 
         if overdue:
-            logger.warning("[Escalation] %d alert(s) past %d-min SLA — escalating.", len(overdue), SLA_MINUTES)
+            logger.warning("[Escalation] %d alert(s) past %d-min SLA - escalating.", len(overdue), SLA_MINUTES)
 
         dispatcher = AlertDispatcher(db)
         for alert in overdue:
-            logger.warning("[Escalation] Alert id=%d user=%s band=%s — created=%s", alert.id, alert.user_id, alert.risk_band, alert.created_at)
+            logger.warning("[Escalation] Alert id=%d user=%s band=%s - created=%s", alert.id, alert.user_id, alert.risk_band, alert.created_at)
             dispatcher.dispatch(
                 user_id=alert.user_id,
                 signal_a=alert.signal_a,

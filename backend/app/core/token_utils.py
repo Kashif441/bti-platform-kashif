@@ -4,11 +4,11 @@ HMAC-SHA256 helpers for agent-token storage.
 
 Rules:
 - Never log, print, or return plaintext tokens or their digests.
-- Raise RuntimeError if DB_HMAC_SECRET is absent or too short — never fall back silently.
+- Raise RuntimeError if DB_HMAC_SECRET is absent or too short - never fall back silently.
 - verify_token() uses constant-time comparison (hmac.compare_digest) to prevent timing
   attacks when comparing two digests directly.
 - validate_agent_token() (in the API layer) hashes the incoming token and delegates
-  comparison to a database equality query — it does NOT call hmac.compare_digest.
+  comparison to a database equality query - it does NOT call hmac.compare_digest.
 """
 import hashlib
 import hmac
@@ -60,7 +60,7 @@ _JWT_MIN_LEN = 16
 
 
 def validate_startup_config() -> None:
-    """Eager startup gate — raises RuntimeError if any required secret is missing or unsafe.
+    """Eager startup gate - raises RuntimeError if any required secret is missing or unsafe.
 
     Checks:
       - DB_HMAC_SECRET: must be set and >= 32 characters.
@@ -69,7 +69,7 @@ def validate_startup_config() -> None:
     Call once during application lifespan before serving requests.
     Never logs or returns secret values.
     """
-    _secret_bytes()  # DB_HMAC_SECRET check — raises with a safe message if misconfigured
+    _secret_bytes()  # DB_HMAC_SECRET check - raises with a safe message if misconfigured
 
     jwt_key = os.getenv("JWT_SECRET_KEY", "")
     if jwt_key.lower() in _JWT_UNSAFE_VALUES or len(jwt_key) < _JWT_MIN_LEN:

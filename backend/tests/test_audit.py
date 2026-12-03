@@ -31,7 +31,7 @@ def test_audit_log_rejects_delete(db_session):
     )
     record_id = record.id
 
-    # Attempt raw DELETE — this should raise a database error
+    # Attempt raw DELETE - this should raise a database error
     with pytest.raises(Exception):  # ProgrammingError or OperationalError
         db_session.execute(
             f"DELETE FROM audit_log WHERE id = {record_id}"

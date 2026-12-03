@@ -14,6 +14,7 @@ from app.models.risk import RiskScore
 from app.models.audit import AuditLog
 from app.models.user import User
 from app.api.v1.endpoints.auth import get_current_user
+from app.services.access import require_roles, require_activity_viewer, STAFF_ROLES, MANAGER_ROLES
 from app.services.risk_engine import (
     compute_context_score,
     fuse_signals,
@@ -27,7 +28,7 @@ from app.services.risk_engine import (
 )
 
 logger = logging.getLogger(__name__)
-router = APIRouter(tags=["Risk Engine — M4"])
+router = APIRouter(tags=["Risk Engine - M4"])
 
 
 class WeightsIn(BaseModel):
@@ -39,12 +40,13 @@ class WeightsIn(BaseModel):
 
 @router.get("/weights", status_code=status.HTTP_200_OK)
 def get_weights(current_user: User = Depends(get_current_user)):
+    require_roles(current_user, MANAGER_ROLES)
     return get_current_weights()
 
 
 @router.put("/weights", status_code=status.HTTP_200_OK)
 def update_weights(body: WeightsIn, current_user: User = Depends(get_current_user)):
-    """Admin endpoint — tune α, β, γ, δ. Values must sum to 1.0 (±0.01 tolerance)."""
+    """Admin endpoint - tune α, β, γ, δ. Values must sum to 1.0 (±0.01 tolerance)."""
     if current_user.role.value not in ("admin",):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required to tune weights")
     total = body.alpha + body.beta + body.gamma + body.delta
@@ -70,9 +72,10 @@ class ComputeIn(BaseModel):
 @router.post("/compute", status_code=200)
 def compute_risk(body: ComputeIn, current_user: User = Depends(get_current_user)):
     """
-    POST /risk/compute — on-demand full pipeline: ML → baseline → fusion → persist (optional).
+    POST /risk/compute - on-demand full pipeline: ML → baseline → fusion → persist (optional).
     Returns complete signal breakdown and display score.
     """
+    require_roles(current_user, STAFF_ROLES)
     try:
         from app.workers.pipeline_worker import process_event
         result = process_event({
@@ -90,7 +93,8 @@ def compute_risk(body: ComputeIn, current_user: User = Depends(get_current_user)
 
 @router.get("/scores/top", status_code=status.HTTP_200_OK)
 def get_top_risk_scores(limit: int = 50, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    """GET /api/v1/risk/scores/top — returns distinct top at-risk users from real database."""
+    """GET /api/v1/risk/scores/top - returns distinct top at-risk users from real database."""
+    require_roles(current_user, STAFF_ROLES)
     try:
         records = db.query(RiskScore).order_by(RiskScore.id.desc()).all()
         results = []
@@ -115,6 +119,7 @@ def get_top_risk_scores(limit: int = 50, db: Session = Depends(get_db), current_
 
 @router.get("/scores/{user_id}/history", status_code=status.HTTP_200_OK)
 def get_user_risk_history(user_id: str, limit: int = 60, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_activity_viewer(current_user, user_id)
     rows = (
         db.query(RiskScore)
         .filter(RiskScore.user_id == str(user_id))
@@ -135,7 +140,8 @@ def get_user_risk_history(user_id: str, limit: int = 60, db: Session = Depends(g
 
 @router.get("/scores/{user_id}/latest", status_code=status.HTTP_200_OK)
 def get_user_latest_risk(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    """GET /api/v1/risk/scores/{user_id}/latest — returns latest risk assessment for user."""
+    """GET /api/v1/risk/scores/{user_id}/latest - returns latest risk assessment for user."""
+    require_activity_viewer(current_user, user_id)
     try:
         record = (
             db.query(RiskScore)
@@ -169,7 +175,8 @@ def get_user_latest_risk(user_id: str, db: Session = Depends(get_db), current_us
 
 @router.get("/scores/{user_id}/trend", status_code=status.HTTP_200_OK)
 def get_user_risk_trend(user_id: str, days: int = 7, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    """GET /api/v1/risk/scores/{user_id}/trend — time-series chronological array."""
+    """GET /api/v1/risk/scores/{user_id}/trend - time-series chronological array."""
+    require_activity_viewer(current_user, user_id)
     try:
         records = (
             db.query(RiskScore)
@@ -215,5 +222,6 @@ def get_user_risk_trend(user_id: str, days: int = 7, db: Session = Depends(get_d
 
 @router.get("/scores/{user_id}", status_code=status.HTTP_200_OK)
 def get_risk_scores(user_id: str, limit: int = 50, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_activity_viewer(current_user, user_id)
     records = db.query(RiskScore).filter(RiskScore.user_id == user_id).order_by(RiskScore.id.desc()).limit(limit).all()
     return records

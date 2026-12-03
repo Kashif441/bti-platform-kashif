@@ -21,9 +21,9 @@ class Settings(BaseSettings):
     # Redis
     REDIS_URL: str = "redis://localhost:6379/0"
 
-    # Auth — must be overridden in .env; application refuses to start otherwise.
+    # Auth - must be overridden in .env; application refuses to start otherwise.
     JWT_SECRET_KEY: str = ""
-    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 480  # 8h - a full workday session
     JWT_REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
     # M4 Weights
@@ -51,7 +51,7 @@ class Settings(BaseSettings):
     AWS_BUCKET_NAME: str = ""
     AWS_REGION: str = "eu-west-1"
 
-    # Agent token HMAC secret — required for provisioning and validation.
+    # Agent token HMAC secret - required for provisioning and validation.
     # Must be at least 32 characters. Change this in production.
     DB_HMAC_SECRET: str = ""
 

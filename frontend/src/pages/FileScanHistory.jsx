@@ -9,13 +9,6 @@ import { getUser, hasRole } from '../utils/auth'
 const utcDate = (iso) =>
   iso ? new Date(!iso.endsWith('Z') && !iso.match(/[+-]\d{2}:\d{2}$/) ? iso + 'Z' : iso) : null
 
-const DUMMY_SCANS = [
-  { id: 1, filename: 'Q4_Financials_FINAL.xlsx', final_risk_tier: 'CRITICAL', is_malicious: false, is_disguised: true,  extension: '.xlsx', real_extension: '.exe', timestamp: '2026-11-30T15:44:00Z', event_type: 'file_copy',   sha256: 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3', vt_checked: true,  vt_malicious: 0,  vt_engines_total: 72, vt_suspicious: 0, vt_threat_name: null,                       user_id: 'jtm0223@company.local',  admin_note: null },
-  { id: 2, filename: 'malware_dropper.exe',       final_risk_tier: 'CRITICAL', is_malicious: true,  is_disguised: false, extension: '.exe',  real_extension: null,   timestamp: '2026-11-29T22:14:00Z', event_type: 'file_access', sha256: 'b2c3d4e5f6a7b2c3d4e5f6a7b2c3d4e5f6a7b2c3d4', vt_checked: true,  vt_malicious: 48, vt_engines_total: 72, vt_suspicious: 3, vt_threat_name: 'Trojan.GenericKD.57291024', user_id: 'rkb0871@company.local',  admin_note: 'Quarantined and reported to security team.' },
-  { id: 3, filename: 'employee_data_export.csv',  final_risk_tier: 'HIGH',     is_malicious: false, is_disguised: false, extension: '.csv',  real_extension: null,   timestamp: '2026-11-29T17:03:00Z', event_type: 'usb_file_copy', sha256: 'c3d4e5f6a7b8c3d4e5f6a7b8c3d4e5f6a7b8c3d4e5', vt_checked: false, vt_malicious: 0,  vt_engines_total: 0,  vt_suspicious: 0, vt_threat_name: null,                       user_id: 'slp1142@company.local',  admin_note: null },
-  { id: 4, filename: 'project_specs.pdf',         final_risk_tier: 'LOW',      is_malicious: false, is_disguised: false, extension: '.pdf',  real_extension: null,   timestamp: '2026-11-28T14:22:00Z', event_type: 'file_access', sha256: 'd4e5f6a7b8c9d4e5f6a7b8c9d4e5f6a7b8c9d4e5f6', vt_checked: true,  vt_malicious: 0,  vt_engines_total: 72, vt_suspicious: 0, vt_threat_name: null,                       user_id: 'analyst@bti.local',     admin_note: null },
-]
-
 const TIER_STYLE = {
   CRITICAL: { color: '#dc2626', bg: '#fef2f2', border: '#fecaca', bar: '#dc2626' },
   HIGH:     { color: '#ea580c', bg: '#fff7ed', border: '#fed7aa', bar: '#ea580c' },
@@ -62,16 +55,16 @@ function ScanCard({ scan, canAddNote, onNoteSubmit }) {
               style={{ color: sty.color, background: sty.bg, borderColor: sty.border }}>{tier}</span>
             <span className="text-xs text-text-muted flex items-center gap-1 shrink-0">
               <Clock size={10} />
-              {scan.timestamp ? utcDate(scan.timestamp)?.toLocaleString() : '—'}
+              {scan.timestamp ? utcDate(scan.timestamp)?.toLocaleString() : '-'}
             </span>
           </div>
 
           {/* Verdict line */}
           <p className="text-xs text-text-secondary mt-1">
             {scan.is_malicious
-              ? `Malware detected — ${scan.vt_malicious}/${scan.vt_engines_total} engines flagged${scan.vt_threat_name ? ` · ${scan.vt_threat_name}` : ''}`
+              ? `Malware detected - ${scan.vt_malicious}/${scan.vt_engines_total} engines flagged${scan.vt_threat_name ? ` · ${scan.vt_threat_name}` : ''}`
               : scan.is_disguised
-              ? `Disguised file — claims ${scan.extension} but is actually ${scan.real_extension}`
+              ? `Disguised file - claims ${scan.extension} but is actually ${scan.real_extension}`
               : scan.vt_checked
               ? `Clean · VirusTotal confirmed`
               : `Scanned · No VT check`}
@@ -148,7 +141,7 @@ function ScanCard({ scan, canAddNote, onNoteSubmit }) {
       {/* Expanded detail */}
       {expanded && (
         <div className="border-t border-border px-4 py-3 space-y-1.5 bg-bg-800/30 text-xs">
-          <Row label="Extension"    value={scan.extension || '—'} />
+          <Row label="Extension"    value={scan.extension || '-'} />
           {scan.is_disguised && scan.real_extension && (
             <Row label="Real type"  value={scan.real_extension} highlight="orange" />
           )}
@@ -198,7 +191,7 @@ function UserGroup({ userId, scans, filter, canAddNote, onNoteSubmit, defaultOpe
 
   return (
     <div className="rounded-lg border border-border bg-bg-900 overflow-hidden">
-      {/* User header row — click to expand/collapse */}
+      {/* User header row - click to expand/collapse */}
       <button
         onClick={() => setOpen(o => !o)}
         className="w-full flex items-center gap-3 px-4 py-3 bg-bg-800 hover:bg-bg-700 transition-colors text-left"
@@ -273,8 +266,8 @@ export default function FileScanHistory() {
       ? '/ingestion/file-scans?limit=500'
       : `/ingestion/file-scans?user_id=${encodeURIComponent(user?.email || '')}&limit=200`
     api.get(url)
-      .then(r => setScans(r.data?.length ? r.data : DUMMY_SCANS))
-      .catch(() => setScans(DUMMY_SCANS))
+      .then(r => setScans(r.data || []))
+      .catch(() => setScans([]))
       .finally(() => setLoading(false))
   }
 

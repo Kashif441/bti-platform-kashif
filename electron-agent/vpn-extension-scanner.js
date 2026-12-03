@@ -3,18 +3,18 @@
 // Detects browser VPN/proxy extensions and Chrome proxy configuration.
 //
 // Detection tiers:
-//   1. Manifest permission      — extension declares 'proxy' or 'vpnProvider' API
-//   2. Known VPN ID             — extension ID matches the known-VPN table
-//   3. Proxy port active        — a local proxy port the extension opens is listening
-//   4. Chrome proxy config      — Chrome Preferences show a non-system proxy mode
-//   5. Native messaging events  — companion extension reports real-time proxy changes
+//   1. Manifest permission      - extension declares 'proxy' or 'vpnProvider' API
+//   2. Known VPN ID             - extension ID matches the known-VPN table
+//   3. Proxy port active        - a local proxy port the extension opens is listening
+//   4. Chrome proxy config      - Chrome Preferences show a non-system proxy mode
+//   5. Native messaging events  - companion extension reports real-time proxy changes
 //
 // Event classifications (required by spec):
-//   vpn_extension_detected    — VPN extension is installed
-//   vpn_extension_enabled     — VPN extension is installed and enabled
-//   browser_proxy_configured  — Chrome proxy config is non-direct / non-system
-//   vpn_connection_reported   — companion extension reports extension-controlled proxy
-//   vpn_connection_unverified — proxy active but direction of control unclear
+//   vpn_extension_detected    - VPN extension is installed
+//   vpn_extension_enabled     - VPN extension is installed and enabled
+//   browser_proxy_configured  - Chrome proxy config is non-direct / non-system
+//   vpn_connection_reported   - companion extension reports extension-controlled proxy
+//   vpn_connection_unverified - proxy active but direction of control unclear
 //
 // Events are reported to /ingestion/events (event_type: 'vpn_connection').
 // The old /connectors/vpn endpoint does not exist in this backend.
@@ -35,7 +35,7 @@ const BTI_API_BASE     = process.env.BTI_API_URL || 'http://127.0.0.1:8000/api/v
 const USERNAME         = process.env.BTI_USERNAME || os.userInfo().username;
 const SCAN_INTERVAL_MS = 5 * 60 * 1000;   // every 5 minutes
 
-// Native messaging events file — written by native-host/bti-vpn-host.js when
+// Native messaging events file - written by native-host/bti-vpn-host.js when
 // the companion Chrome extension reports proxy config changes.
 const NATIVE_EVENTS_FILE = path.join(os.tmpdir(), 'bti-vpn-events.jsonl');
 const NATIVE_POLL_MS     = 10 * 1000;   // check for new native events every 10s
@@ -150,7 +150,7 @@ function readExtensionManifest(extDir, extId) {
 
 /**
  * Classify an extension based on manifest permissions and known-VPN table.
- * Uses an evidence-first approach — never labels an extension as VPN based
+ * Uses an evidence-first approach - never labels an extension as VPN based
  * on name alone.
  *
  * @returns {{ classification, evidence, displayName }}
@@ -178,7 +178,7 @@ function classifyExtension(extId, manifest) {
     const knownVpn = VPN_EXTENSIONS[extId];
     if (knownVpn)        evidence.push(`matches known VPN ID: ${knownVpn.name}`);
 
-    // Name heuristic — secondary signal, never sole basis for classification
+    // Name heuristic - secondary signal, never sole basis for classification
     const nameLower  = (manifest.name        || '').toLowerCase();
     const descLower  = (manifest.description || '').toLowerCase();
     const hitKeywords = VPN_NAME_KEYWORDS.filter(k => nameLower.includes(k) || descLower.includes(k));
@@ -195,7 +195,7 @@ function classifyExtension(extId, manifest) {
         // ID matches but we couldn't read the manifest to verify permissions
         classification = 'suspected_vpn';
     } else if (hitKeywords.length) {
-        // Name matches only — weakest signal, label clearly
+        // Name matches only - weakest signal, label clearly
         classification = 'suspected_vpn_name_only';
     } else {
         classification = 'ordinary';
@@ -272,7 +272,7 @@ async function scanAndReport() {
 
             const isEnabled = enabledIds.has(id);
             if (!isEnabled) {
-                console.log(`[BTI VPN-EXT] ${displayName} (${classification}) — DISABLED`);
+                console.log(`[BTI VPN-EXT] ${displayName} (${classification}) - DISABLED`);
                 continue;
             }
 
@@ -378,7 +378,7 @@ async function pollNativeEvents() {
 
         const stat = fs.statSync(NATIVE_EVENTS_FILE);
         if (stat.size <= _nativeEventsOffset) {
-            // File was truncated (host rotated it) — reset offset
+            // File was truncated (host rotated it) - reset offset
             if (stat.size < _nativeEventsOffset) _nativeEventsOffset = 0;
             return;
         }
@@ -397,7 +397,7 @@ async function pollNativeEvents() {
             await processNativeEvent(event);
         }
     } catch (err) {
-        // File may be temporarily locked by the host — retry on next poll
+        // File may be temporarily locked by the host - retry on next poll
         console.warn(`[BTI VPN-EXT] Native events read error: ${err.message}`);
     }
 }
@@ -414,13 +414,13 @@ async function processNativeEvent(event) {
     // Map classification → BTI action type
     let actionType;
     if (cls === 'proxy_direct') {
-        // Proxy turned off — only worth reporting if we previously saw it on
+        // Proxy turned off - only worth reporting if we previously saw it on
         actionType = 'vpn_connection_reported';  // "disconnected"
     } else if (cls === 'vpn_connection_reported') {
-        // Extension-controlled proxy — highest confidence active VPN signal
+        // Extension-controlled proxy - highest confidence active VPN signal
         actionType = 'vpn_connection_reported';
     } else if (cls === 'browser_proxy_configured') {
-        // PAC script or fixed_servers — proxy configured but no VPN confirmed
+        // PAC script or fixed_servers - proxy configured but no VPN confirmed
         actionType = 'browser_proxy_configured';
     } else {
         // Catch-all for unexpected modes

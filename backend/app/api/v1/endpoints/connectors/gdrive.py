@@ -1,6 +1,6 @@
 """
 connectors/gdrive.py
-Google Drive connector — two modes:
+Google Drive connector - two modes:
 
 1. PUSH (webhook): Google Drive sends a notification when a watched file changes.
    Set up via Drive API: files.watch() → points to /connectors/gdrive/push
@@ -27,7 +27,7 @@ from app.models.event import NormalizedEvent
 from app.services.connector_utils import touch_connector, require_connector_secret
 
 logger = logging.getLogger(__name__)
-router = APIRouter(tags=["Connector — Google Drive"])
+router = APIRouter(tags=["Connector - Google Drive"])
 
 _MIME_RISK = {
     "application/vnd.google-apps.spreadsheet": "TIER1",
@@ -54,7 +54,7 @@ async def gdrive_push_notification(
     db: Session = Depends(get_db),
 ):
     """
-    Google Drive sends a minimal notification — no file details included.
+    Google Drive sends a minimal notification - no file details included.
     Use this to trigger a poll from your gdrive_poller.py script.
     The poller then calls /gdrive/activity with full details.
     """

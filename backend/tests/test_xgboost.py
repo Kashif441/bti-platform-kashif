@@ -1,5 +1,5 @@
 """
-Tests for XGBoostService — verifies the model loads and scores correctly.
+Tests for XGBoostService - verifies the model loads and scores correctly.
 Run with: pytest tests/test_xgboost.py -v
 """
 import pytest
@@ -34,7 +34,7 @@ def normal_features():
 
 def suspicious_features():
     # High login_count (model's #2 feature 19.1%) + high device_events (#1 at 32.8%)
-    # + high file_ops_count (#3 at 17.2%) — matches what the trained model actually flags
+    # + high file_ops_count (#3 at 17.2%) - matches what the trained model actually flags
     return {
         "login_count": 12,
         "after_hours_logins": 8,
@@ -78,7 +78,7 @@ def test_output_range(svc):
 def test_normal_user_low_score(svc):
     """Normal daily behaviour scores below 0.5."""
     score = svc.predict(normal_features())
-    assert score < 0.5, f"Normal user scored {score:.4f} — expected < 0.5"
+    assert score < 0.5, f"Normal user scored {score:.4f} - expected < 0.5"
 
 def test_suspicious_user_higher_score(svc):
     """Suspicious behaviour (USB, after-hours, mass email) scores higher than normal."""

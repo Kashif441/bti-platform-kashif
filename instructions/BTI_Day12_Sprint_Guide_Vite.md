@@ -1,6 +1,6 @@
-# 🚀 BTI Platform — Day 12 Sprint Guide (PATCHED)
+# 🚀 BTI Platform - Day 12 Sprint Guide (PATCHED)
 **Date:** 2026-09-24 (Day 12 of 15)
-**Phase:** Phase 4 — Frontend Development (React + Vite)
+**Phase:** Phase 4 - Frontend Development (React + Vite)
 **Theme:** Alert Inbox + Asset Registry + Audit Viewer + NLP Threat Hunt + Recharts Heatmap Grid
 **Branch:** `feature/frontend-core`
 
@@ -55,7 +55,7 @@ Building on Day 11's auth + core pages, Day 12 expands the platform with investi
 
 ---
 
-## 👤 Moueed's Tasks — NLP Threat Hunt & Feedback
+## 👤 Moueed's Tasks - NLP Threat Hunt & Feedback
 
 ### Task 1: NLP Threat Hunt Console (`src/pages/Hunt.jsx`)
 
@@ -225,7 +225,7 @@ const submitFeedback = async (verdict) => {
       color: feedback==='true_positive' ? '#ef4444' : '#10b981',
       border: `1px solid ${feedback==='true_positive' ? 'rgba(239,68,68,0.3)' : 'rgba(16,185,129,0.3)'}`,
       fontSize:'14px', fontWeight:600 }}>
-      ✓ Marked as {feedback==='true_positive' ? 'True Positive — Confirmed Threat' : 'False Positive — Dismissed'}
+      ✓ Marked as {feedback==='true_positive' ? 'True Positive - Confirmed Threat' : 'False Positive - Dismissed'}
     </div>
   ) : (
     <div>
@@ -240,12 +240,12 @@ const submitFeedback = async (verdict) => {
       />
       <div style={{ display:'flex', gap:'10px' }}>
         <button onClick={() => submitFeedback('true_positive')} className="btn btn-danger">
-          🚨 True Positive — Confirm Threat
+          🚨 True Positive - Confirm Threat
         </button>
         <button onClick={() => submitFeedback('false_positive')} className="btn"
           style={{ background:'rgba(16,185,129,0.15)', color:'#10b981',
             border:'1px solid rgba(16,185,129,0.3)' }}>
-          ✅ False Positive — Dismiss Alert
+          ✅ False Positive - Dismiss Alert
         </button>
       </div>
     </div>
@@ -255,9 +255,9 @@ const submitFeedback = async (verdict) => {
 
 ---
 
-## 👤 Kashif's Tasks — Heatmap Grid & Asset Registry
+## 👤 Kashif's Tasks - Heatmap Grid & Asset Registry
 
-### Task 1: Department Risk Heatmap — PATCHED ✅ (`src/pages/Heatmap.jsx`)
+### Task 1: Department Risk Heatmap - PATCHED ✅ (`src/pages/Heatmap.jsx`)
 
 > **Patched:** Uses **Recharts** `ResponsiveContainer + BarChart` for the main grid (master plan requirement) + department **trend drill-down** line chart on click (`GET /heatmap/departments/{dept}/trend`).
 
@@ -329,7 +329,7 @@ export default function Heatmap() {
           </button>
         </div>
 
-        {/* Main Recharts Bar Chart — RiskHeatmapGrid */}
+        {/* Main Recharts Bar Chart - RiskHeatmapGrid */}
         <div className="card" style={{ marginBottom:'1.5rem' }}>
           <h2 style={{ fontSize:'15px', fontWeight:700, marginBottom:'1rem' }}>Risk Heatmap Grid</h2>
           {loading ? (
@@ -363,7 +363,7 @@ export default function Heatmap() {
         {selected && (
           <div className="card">
             <h2 style={{ fontSize:'15px', fontWeight:700, marginBottom:'4px' }}>
-              7-Day Risk Trend — {selected}
+              7-Day Risk Trend - {selected}
               <button onClick={() => { setSelected(null); setTrendData([]); }}
                 style={{ marginLeft:'12px', fontSize:'11px', color:'#64748b',
                   background:'transparent', border:'none', cursor:'pointer' }}>✕ Close</button>
@@ -396,7 +396,7 @@ export default function Heatmap() {
 }
 ```
 
-### Task 2: Asset Registry — PATCHED ✅ (`src/pages/Assets.jsx`)
+### Task 2: Asset Registry - PATCHED ✅ (`src/pages/Assets.jsx`)
 
 > **Patched:** Added **Edit** button and inline edit form (master plan says list/**add/edit**/delete).
 
@@ -445,7 +445,7 @@ export default function Assets() {
         <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'2rem' }}>
           <div>
             <h1 style={{ fontSize:'26px', fontWeight:800 }}>🏛️ Asset Registry</h1>
-            <p style={{ color:'#64748b', fontSize:'13px', marginTop:'4px' }}>Crown Jewel catalog — admin only</p>
+            <p style={{ color:'#64748b', fontSize:'13px', marginTop:'4px' }}>Crown Jewel catalog - admin only</p>
           </div>
           <button onClick={showForm ? ()=>setShowForm(false) : openAdd} className="btn btn-primary">
             {showForm ? 'Cancel' : '+ Add Asset'}
@@ -474,10 +474,10 @@ export default function Assets() {
                 <select value={form.tier} onChange={e=>setForm(f=>({...f,tier:parseInt(e.target.value)}))}
                   style={{ width:'100%', padding:'9px 12px', background:'#0f172a', border:'1px solid #334155',
                     borderRadius:'8px', color:'#f1f5f9', fontSize:'13px', outline:'none' }}>
-                  <option value={1}>Tier 1 — Crown Jewel (D=1.0)</option>
-                  <option value={2}>Tier 2 — Sensitive (D=0.75)</option>
-                  <option value={3}>Tier 3 — Internal (D=0.50)</option>
-                  <option value={4}>Tier 4 — Public (D=0.25)</option>
+                  <option value={1}>Tier 1 - Crown Jewel (D=1.0)</option>
+                  <option value={2}>Tier 2 - Sensitive (D=0.75)</option>
+                  <option value={3}>Tier 3 - Internal (D=0.50)</option>
+                  <option value={4}>Tier 4 - Public (D=0.25)</option>
                 </select>
               </div>
               <div style={{ display:'flex', alignItems:'flex-end' }}>
@@ -539,9 +539,9 @@ export default function Assets() {
 
 ---
 
-## 👤 Hamza's Tasks — Alerts & Audit
+## 👤 Hamza's Tasks - Alerts & Audit
 
-### Task 1: Real-Time Alert Inbox — PATCHED ✅ (`src/pages/Alerts.jsx`)
+### Task 1: Real-Time Alert Inbox - PATCHED ✅ (`src/pages/Alerts.jsx`)
 
 > **Patched:** AlertCard now shows the **SHAP plain-language summary** below the risk score (master plan: "risk score badge + SHAP summary + acknowledge button").
 
@@ -588,7 +588,7 @@ function AlertCard({ alert, onAcknowledge }) {
             <span style={{ color:'#ef4444', fontWeight:700, marginLeft:'4px' }}>{alert.risk_score}</span>
           </div>
 
-          {/* SHAP plain-language summary — patched from master plan */}
+          {/* SHAP plain-language summary - patched from master plan */}
           {shap && (
             <div style={{ fontSize:'12px', color:'#94a3b8', background:'rgba(168,85,247,0.06)',
               border:'1px solid rgba(168,85,247,0.15)', borderRadius:'8px', padding:'8px 10px',
@@ -650,7 +650,7 @@ export default function Alerts() {
         ) : alerts.length === 0 ? (
           <div style={{ textAlign:'center', color:'#334155', padding:'3rem',
             border:'2px dashed #1e293b', borderRadius:'12px', fontSize:'14px' }}>
-            ✅ No active alerts — all clear.
+            ✅ No active alerts - all clear.
           </div>
         ) : (
           <div style={{ display:'flex', flexDirection:'column', gap:'1rem' }}>
@@ -665,7 +665,7 @@ export default function Alerts() {
 }
 ```
 
-### Task 2: Compliance Audit Viewer — PATCHED ✅ (`src/pages/Audit.jsx`)
+### Task 2: Compliance Audit Viewer - PATCHED ✅ (`src/pages/Audit.jsx`)
 
 > **Patched:** Added **date range filter** (from/to) and **entity_type dropdown** (master plan: "date/entity filters").
 
@@ -713,7 +713,7 @@ export default function Audit() {
           <div>
             <h1 style={{ fontSize:'26px', fontWeight:800 }}>📋 Compliance Audit Log</h1>
             <p style={{ color:'#64748b', fontSize:'13px', marginTop:'4px' }}>
-              Immutable, tamper-evident audit trail — read only
+              Immutable, tamper-evident audit trail - read only
             </p>
           </div>
           <div style={{ display:'flex', gap:'8px' }}>
@@ -726,7 +726,7 @@ export default function Audit() {
           </div>
         </div>
 
-        {/* Filters — PATCHED: actor + date range + entity_type */}
+        {/* Filters - PATCHED: actor + date range + entity_type */}
         <div style={{ display:'flex', gap:'10px', flexWrap:'wrap', marginBottom:'1.25rem', alignItems:'flex-end' }}>
           <div>
             <label style={{ fontSize:'11px',color:'#64748b',display:'block',marginBottom:'4px' }}>ACTOR</label>
@@ -783,7 +783,7 @@ export default function Audit() {
                   <td style={{ padding:'12px 16px', color:'#38bdf8', fontFamily:'monospace', fontSize:'12px' }}>{log.actor}</td>
                   <td style={{ padding:'12px 16px', color:'#a855f7', fontWeight:600 }}>{log.action}</td>
                   <td style={{ padding:'12px 16px', color:'#94a3b8' }}>{log.entity_type}</td>
-                  <td style={{ padding:'12px 16px', color:'#64748b' }}>{log.entity_id ?? '—'}</td>
+                  <td style={{ padding:'12px 16px', color:'#64748b' }}>{log.entity_id ?? '-'}</td>
                   <td style={{ padding:'12px 16px', color:'#64748b', fontSize:'12px' }}>
                     {new Date(log.created_at).toLocaleString()}
                   </td>
@@ -824,7 +824,7 @@ export default function Storage() {
       <div className="main-content">
         <h1 style={{ fontSize:'26px', fontWeight:800, marginBottom:'0.5rem' }}>🗄️ Secure File Vault</h1>
         <p style={{ color:'#64748b', fontSize:'13px', marginBottom:'2rem' }}>
-          Role-gated backup storage — team_lead / manager / HOD access only
+          Role-gated backup storage - team_lead / manager / HOD access only
         </p>
         <div className="card" style={{ padding:0, overflow:'hidden' }}>
           <table style={{ width:'100%', borderCollapse:'collapse', fontSize:'13px' }}>
@@ -844,10 +844,10 @@ export default function Storage() {
               ) : files.map((f, i) => (
                 <tr key={f.id} style={{ borderTop:'1px solid #1e293b', background: i%2===0?'transparent':'rgba(30,41,59,0.3)' }}>
                   <td style={{ padding:'12px 16px', color:'#e2e8f0' }}>📄 {f.filename}</td>
-                  <td style={{ padding:'12px 16px', color:'#94a3b8' }}>{f.size_kb ? `${f.size_kb} KB` : '—'}</td>
-                  <td style={{ padding:'12px 16px', color:'#94a3b8' }}>{f.uploaded_by || '—'}</td>
+                  <td style={{ padding:'12px 16px', color:'#94a3b8' }}>{f.size_kb ? `${f.size_kb} KB` : '-'}</td>
+                  <td style={{ padding:'12px 16px', color:'#94a3b8' }}>{f.uploaded_by || '-'}</td>
                   <td style={{ padding:'12px 16px', color:'#64748b', fontSize:'12px' }}>
-                    {f.created_at ? new Date(f.created_at).toLocaleDateString() : '—'}
+                    {f.created_at ? new Date(f.created_at).toLocaleDateString() : '-'}
                   </td>
                   <td style={{ padding:'12px 16px' }}>
                     <button onClick={() => download(f.id, f.filename)} className="btn"

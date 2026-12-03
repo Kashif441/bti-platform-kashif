@@ -257,7 +257,7 @@ export default function UserManagement() {
                           <p className="font-mono text-[11px]" style={{ color: '#94a3b8' }}>{u.email}</p>
                         </td>
                         <td className={td} style={{ color: '#475569' }}>{getRoleLabel(u.role)}</td>
-                        <td className={td} style={{ color: '#64748b' }}>{u.department || '—'}</td>
+                        <td className={td} style={{ color: '#64748b' }}>{u.department || '-'}</td>
                         <td className={td}><Pill status={u.account_status} /></td>
                         <td className={td} style={{ color: '#94a3b8' }}>{formatDate(u.created_at)}</td>
                         <td className={`${td} text-right`}>

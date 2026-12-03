@@ -1,6 +1,6 @@
 """
 app/services/alert_dispatcher.py
-Multi-channel Alert Dispatcher — Email (SMTP) + Slack Webhook.
+Multi-channel Alert Dispatcher - Email (SMTP) + Slack Webhook.
 
 Usage:
     dispatcher = AlertDispatcher(db)
@@ -106,7 +106,7 @@ class AlertDispatcher:
         self.smtp_user = os.getenv("ALERT_EMAIL_USERNAME", "")
         self.smtp_pass = os.getenv("ALERT_EMAIL_PASSWORD", "")
         self.default_to = os.getenv("ALERT_EMAIL_DEFAULT_TO", "soc@example.com")
-        # Slack config — treat placeholder values as unconfigured
+        # Slack config - treat placeholder values as unconfigured
         _raw_webhook = os.getenv("ALERT_SLACK_WEBHOOK_URL", "")
         self.slack_webhook = _raw_webhook if (
             _raw_webhook and
@@ -153,7 +153,7 @@ class AlertDispatcher:
 
         # ── Dispatch by band ──────────────────────────────────────────────
         if risk_band in ("CRITICAL", "HIGH"):
-            # Only send email once per user — skip if already sent successfully
+            # Only send email once per user - skip if already sent successfully
             already_emailed = (
                 self.db.query(AlertChannelLog)
                 .join(Alert, Alert.id == AlertChannelLog.alert_id)
@@ -165,7 +165,7 @@ class AlertDispatcher:
                 .first()
             )
             if already_emailed:
-                logger.info("Email already sent for user %s — skipping", user_id)
+                logger.info("Email already sent for user %s - skipping", user_id)
                 suppressed = AlertChannelLog(
                     alert_id=alert.id,
                     channel=AlertChannel.email,
@@ -195,10 +195,10 @@ class AlertDispatcher:
                     )
                 )
             else:
-                # Slack not configured — fall back to dashboard
+                # Slack not configured - fall back to dashboard
                 channel_logs.append(self._log_dashboard(alert))
         else:
-            # LOW — dashboard only, no external notification
+            # LOW - dashboard only, no external notification
             channel_logs.append(
                 self._log_dashboard(alert)
             )
@@ -288,7 +288,7 @@ class AlertDispatcher:
         label = EVENT_LABELS.get(event_type, "⚠️  Anomaly Detected")
         pc_info = f" on {hostname}" if hostname else ""
         return (
-            f"{label} — {risk_band} risk for user '{user_id}'{pc_info}. "
+            f"{label} - {risk_band} risk for user '{user_id}'{pc_info}. "
             f"Signal A = {signal_a:.4f}."
         )
 
@@ -318,7 +318,7 @@ class AlertDispatcher:
         )
         try:
             msg = MIMEMultipart("alternative")
-            msg["Subject"] = f"[BTI] {risk_band} Alert — User {alert.user_id}"
+            msg["Subject"] = f"[BTI] {risk_band} Alert - User {alert.user_id}"
             msg["From"] = self.smtp_user
             msg["To"] = recipient
             msg.attach(MIMEText(html_body, "html"))
@@ -388,7 +388,7 @@ class AlertDispatcher:
         return log
 
     def _log_dashboard(self, alert: Alert) -> AlertChannelLog:
-        """LOW band — no external notification, just dashboard record."""
+        """LOW band - no external notification, just dashboard record."""
         log = AlertChannelLog(
             alert_id=alert.id,
             channel=AlertChannel.dashboard,

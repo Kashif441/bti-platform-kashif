@@ -1,6 +1,6 @@
 """
 app/models/risk.py
-Risk Scores — composite risk record written by /risk/compute endpoint.
+Risk Scores - composite risk record written by /risk/compute endpoint.
 """
 from datetime import datetime
 from sqlalchemy import Column, Integer, String, Float, DateTime, JSON, Index
@@ -10,7 +10,7 @@ from app.core.database import Base
 
 class RiskScore(Base):
     __tablename__ = "risk_scores"
-    # F3: partial unique index on event_id — mirrors migration 028 exactly.
+    # F3: partial unique index on event_id - mirrors migration 028 exactly.
     # Using __table_args__ avoids the metadata discrepancy that Column(unique=True)
     # creates (which describes a full unique index, not the partial one in the migration).
     __table_args__ = (

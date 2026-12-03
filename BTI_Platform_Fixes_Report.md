@@ -1,4 +1,4 @@
-# BTI Platform — Fixes & Live Testing Report
+# BTI Platform - Fixes & Live Testing Report
 **Date:** 2026-09-30  
 **Session:** Live Windows Telemetry & Detection Pipeline Fixes
 
@@ -6,21 +6,21 @@
 
 ## Issues Fixed
 
-### 1. USB Detection — Wrong Drive Range
+### 1. USB Detection - Wrong Drive Range
 **Problem:** Scanner started from drive `D` skipping `A`, `B`, `C`. USB on `D:\` was missed.  
 **Fix:** Updated `get_real_usb_drives()` in `live_windows_shipper.py` to scan all drives `A–Z`.  
 **Result:** Real USB on `D:\` detected correctly.
 
 ---
 
-### 2. USB Event — Wrong API Endpoint
+### 2. USB Event - Wrong API Endpoint
 **Problem:** USB events posted to `/ingestion/logs/gdrive` which normalized them as `file_access`, bypassing ML pipeline correctly.  
 **Fix:** Changed endpoint to `/ingestion/events` with `event_type: usb_device`.  
 **Result:** USB events now flow through full M1→M6 pipeline.
 
 ---
 
-### 3. Context Indicators — Wrong Key Names
+### 3. Context Indicators - Wrong Key Names
 **Problem:** Shipper sent `after_hours: true` and `exfil_alert: true` but the risk engine expects `is_after_hours_access` and `has_recent_data_exfil_alert`.  
 **Fix:** Updated all event payloads with correct key names across shipper and Electron agent.  
 **Result:** Signal C (context) now contributes to risk score correctly.
@@ -34,14 +34,14 @@
 
 ---
 
-### 5. ML Services — Single try/except Failing All Services
-**Problem:** `main.py` wrapped all three `get_instance()` calls in one `try/except`. If any one failed, the rest were skipped — so `if_service` was never set.  
+### 5. ML Services - Single try/except Failing All Services
+**Problem:** `main.py` wrapped all three `get_instance()` calls in one `try/except`. If any one failed, the rest were skipped - so `if_service` was never set.  
 **Fix:** Split into three independent `try/except` blocks, one per service.  
 **Result:** IsolationForest, XGBoost, and LSTM each load independently.
 
 ---
 
-### 6. SHAP TreeExplainer — Never Initialized in Worker
+### 6. SHAP TreeExplainer - Never Initialized in Worker
 **Problem:** `init_shap_explainers()` was only called in FastAPI startup (`main.py`). The `bti_worker` container is a separate process and never called it.  
 **Fix:** Added `init_shap_explainers()` call at the top of `start_consumer()` in `pipeline_worker.py`.  
 **Result:** SHAP TreeExplainer initializes in worker at startup. Confirmed log: `✅ SHAP TreeExplainer initialized in pipeline worker.`
@@ -56,13 +56,13 @@
 ---
 
 ### 8. SHAP Direction Inverted
-**Problem:** IsolationForest `decision_function` is inverted (more negative = more anomalous) but the service normalizes it (higher = more risk). SHAP values reflected the raw direction — negative SHAP showed as ↓ reduced risk when it actually meant increased anomaly.  
+**Problem:** IsolationForest `decision_function` is inverted (more negative = more anomalous) but the service normalizes it (higher = more risk). SHAP values reflected the raw direction - negative SHAP showed as ↓ reduced risk when it actually meant increased anomaly.  
 **Fix:** Added `shap_vals = -shap_vals` in `explain_isolation_forest()` to align SHAP direction with normalized score.  
 **Result:** Positive SHAP values (↑) correctly indicate features driving risk up.
 
 ---
 
-### 9. MEDIUM Alerts Marked "failed" — Slack Webhook Not Configured
+### 9. MEDIUM Alerts Marked "failed" - Slack Webhook Not Configured
 **Problem:** MEDIUM band alerts attempted Slack notification. Slack webhook URL was a placeholder (`XXXX/YYYY/ZZZZ`) returning 404. With 0/1 channels succeeded, alert status was set to `failed`.  
 **Fix:** Alert dispatcher now checks if `ALERT_SLACK_WEBHOOK_URL` is configured before attempting Slack. Falls back to dashboard for MEDIUM when not set.  
 **Result:** MEDIUM alerts show status `sent` via dashboard channel.
@@ -99,10 +99,10 @@
 
 ## New Feature Added
 
-### Electron Agent — USB Monitor
+### Electron Agent - USB Monitor
 **File:** `bti-platform/electron-agent/usb-monitor.js`  
 **Description:** Polls Windows every 3 seconds for removable drives using `Get-CimInstance Win32_LogicalDisk`. On USB insertion, automatically ships a `usb_device` event to `/ingestion/events` with TIER1 asset weight and context indicators. Pre-existing drives at startup are ignored (baseline). USB removal also reported as `device_remove` event.  
-**Wired into:** `main.js` — starts automatically after user consents.
+**Wired into:** `main.js` - starts automatically after user consents.
 
 ---
 
@@ -115,7 +115,7 @@
 
 ---
 
-## SHAP Attribution — Verified Working
+## SHAP Attribution - Verified Working
 
 Sample alert for user `jutt` after fixes:
 
@@ -141,5 +141,5 @@ MITRE ATT&CK mappings confirmed: T1052.001 (USB), T1048 (Exfiltration), T1078 (V
 | `backend/app/services/shap_explainer.py` | Negated SHAP values to align with normalized score direction |
 | `backend/app/services/risk_engine.py` | Sigmoid scale=6, shift=0.35 |
 | `backend/app/services/alert_dispatcher.py` | Slack fallback to dashboard when webhook not configured |
-| `electron-agent/usb-monitor.js` | New file — Windows 11 USB monitor via Get-CimInstance |
+| `electron-agent/usb-monitor.js` | New file - Windows 11 USB monitor via Get-CimInstance |
 | `electron-agent/main.js` | Wired in usb-monitor on user consent |

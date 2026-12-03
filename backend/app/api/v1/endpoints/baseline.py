@@ -1,6 +1,6 @@
 """
 app/api/v1/endpoints/baseline.py
-M2 Baseline Management Endpoints — queries real user_baselines table.
+M2 Baseline Management Endpoints - queries real user_baselines table.
 """
 import logging
 from typing import Optional, Dict, Any
@@ -12,9 +12,10 @@ from app.core.database import get_db
 from app.models.baseline import UserBaseline
 from app.models.user import User
 from app.api.v1.endpoints.auth import get_current_user
+from app.services.access import require_roles, require_activity_viewer, STAFF_ROLES
 
 logger = logging.getLogger(__name__)
-router = APIRouter(tags=["Baseline — M2"])
+router = APIRouter(tags=["Baseline - M2"])
 
 _COLD_START_DEFAULTS: Dict[str, Any] = {}
 
@@ -26,6 +27,7 @@ class DeviationIn(BaseModel):
 @router.get("/status", status_code=200)
 def get_baseline_status(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """List all users and whether they are in cold-start state (< 3 days of data)."""
+    require_roles(current_user, STAFF_ROLES)
     try:
         records = db.query(UserBaseline).order_by(UserBaseline.user_id).all()
         return [
@@ -45,6 +47,7 @@ def get_baseline_status(db: Session = Depends(get_db), current_user: User = Depe
 @router.post("/{user_id}/deviation", status_code=200)
 def compute_deviation(user_id: str, body: DeviationIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """On-demand Signal B computation: returns baseline deviation score for given feature values."""
+    require_activity_viewer(current_user, user_id)
     try:
         from app.workers.pipeline_worker import calculate_baseline_deviation
         signal_b = calculate_baseline_deviation(user_id, body.features)
@@ -62,6 +65,7 @@ def compute_deviation(user_id: str, body: DeviationIn, db: Session = Depends(get
 @router.get("/{user_id}/deviation", status_code=200)
 def get_deviation_summary(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Returns the stored baseline record summary with deviation dimensions."""
+    require_activity_viewer(current_user, user_id)
     try:
         record = db.query(UserBaseline).filter(UserBaseline.user_id == user_id).first()
         if record and record.baseline_dimensions:
@@ -80,6 +84,7 @@ def get_deviation_summary(user_id: str, db: Session = Depends(get_db), current_u
 @router.get("/{user_id}", status_code=200)
 def get_baseline(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Returns learned baseline for a user, or cold-start defaults if not yet profiled."""
+    require_activity_viewer(current_user, user_id)
     try:
         record = db.query(UserBaseline).filter(UserBaseline.user_id == user_id).first()
         if record and record.baseline_dimensions:
@@ -107,6 +112,7 @@ def get_peer_comparison(user_id: str, db: Session = Depends(get_db), current_use
     Compare a user's baseline metrics against department peers.
     Returns per-metric ratio (user_mean / peer_mean) and peer count.
     """
+    require_activity_viewer(current_user, user_id)
     try:
         target = db.query(UserBaseline).filter(UserBaseline.user_id == user_id).first()
         if not target or not target.baseline_dimensions:
@@ -121,7 +127,7 @@ def get_peer_comparison(user_id: str, db: Session = Depends(get_db), current_use
 
         user_dims = target.baseline_dimensions
 
-        # Metrics to compare — map baseline key → display label
+        # Metrics to compare - map baseline key → display label
         METRICS = {
             "file_ops_count":     "File Operations",
             "device_events":      "USB Events",
@@ -173,6 +179,7 @@ def get_peer_comparison(user_id: str, db: Session = Depends(get_db), current_use
 
 @router.post("/{user_id}/reset", status_code=200)
 def reset_baseline(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_roles(current_user, STAFF_ROLES)
     try:
         record = db.query(UserBaseline).filter(UserBaseline.user_id == user_id).first()
         if record:
@@ -180,4 +187,4 @@ def reset_baseline(user_id: str, db: Session = Depends(get_db), current_user: Us
             db.commit()
     except Exception as e:
         logger.error(f"Baseline reset error for {user_id}: {e}")
-    return {"user_id": user_id, "message": "Baseline cleared — will rebuild from next events."}
+    return {"user_id": user_id, "message": "Baseline cleared - will rebuild from next events."}

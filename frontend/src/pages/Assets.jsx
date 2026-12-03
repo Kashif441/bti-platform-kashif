@@ -145,7 +145,7 @@ export default function Assets() {
                           </span>
                         </td>
                         <td className="px-5 py-3 font-mono text-xs font-bold" style={{ color: '#0f172a' }}>{a.d_score}</td>
-                        <td className="px-5 py-3 text-xs" style={{ color: '#64748b' }}>{a.owner || '—'}</td>
+                        <td className="px-5 py-3 text-xs" style={{ color: '#64748b' }}>{a.owner || '-'}</td>
                         <td className="px-5 py-3 text-xs" style={{ color: '#94a3b8' }}>{formatDate(a.created_at)}</td>
                         <td className="px-4 py-3">
                           <div className="flex gap-1 justify-end opacity-60 group-hover:opacity-100">

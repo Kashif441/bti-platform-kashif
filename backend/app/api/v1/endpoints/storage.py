@@ -188,7 +188,7 @@ async def upload_backup(
         db.rollback()
 
     # Publish to ML pipeline so file backup events appear as risk-scored activity.
-    # No NormalizedEvent row on this path — normalized_event_id=None in the outbox row.
+    # No NormalizedEvent row on this path - normalized_event_id=None in the outbox row.
     _backup_event_id = str(uuid.uuid4())
     _backup_payload = {
         "user_id": user_id,
@@ -284,7 +284,7 @@ def browse_backups(
 
 @router.get("/audit-log", status_code=200)
 def get_storage_audit_log(limit: int = 100, db: Session = Depends(get_db), current_user: User = Depends(require_jwt_role(_MANAGER_ROLES))):
-    """M9: Insert-only storage event log — immutable evidence chain from StorageBackupEntry."""
+    """M9: Insert-only storage event log - immutable evidence chain from StorageBackupEntry."""
     try:
         from app.models.storage import StorageBackupEntry
         rows = (
@@ -586,7 +586,7 @@ def approve_recovery_request(
     reviewed_by = current_user.email
     note        = str(payload.get("note", ""))
 
-    # Generate pre-signed download URL — sent to employee only, never returned to admin
+    # Generate pre-signed download URL - sent to employee only, never returned to admin
     s3 = get_s3_client_public()
     try:
         download_url = s3.generate_presigned_url(
@@ -614,7 +614,7 @@ def approve_recovery_request(
     employee_email = employee.email if employee else req.user_id
     emailed = _send(
         employee_email,
-        "BTI — Your file recovery request has been approved",
+        "BTI - Your file recovery request has been approved",
         f"""<p>Your recovery request for <b>{req.file_name}</b> has been approved.</p>
         <p><a href="{download_url}" style="background:#0f172a;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:bold;">Download File</a></p>
         <p style="color:#888;font-size:12px;">This link expires in 1 hour. Do not share it.</p>"""

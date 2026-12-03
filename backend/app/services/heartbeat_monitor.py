@@ -26,7 +26,7 @@ def check_heartbeats():
     force_cutoff = now - timedelta(minutes=settings.HEARTBEAT_FORCE_LOGOUT_MINUTES)
 
     try:
-        # Only check active employees/analysts — roles that have the Electron agent
+        # Only check active employees/analysts - roles that have the Electron agent
         monitored_roles = [UserRole.employee, UserRole.analyst]
         users = (
             db.query(User)
@@ -42,7 +42,7 @@ def check_heartbeats():
             if not user.last_heartbeat:
                 continue
 
-            # Skip users who sent a graceful shutdown — normal PC power-off / end of day
+            # Skip users who sent a graceful shutdown - normal PC power-off / end of day
             if r.exists(f"agent_offline:{user.id}"):
                 continue
 
@@ -52,7 +52,7 @@ def check_heartbeats():
             # ── Stage 2: Force logout ─────────────────────────────────────────
             if user.last_heartbeat < force_cutoff:
                 if not r.exists(logout_key):
-                    logger.warning("HEARTBEAT FORCE LOGOUT — user %s (%s)", user.id, user.email)
+                    logger.warning("HEARTBEAT FORCE LOGOUT - user %s (%s)", user.id, user.email)
                     user.account_status = AccountStatus.suspicious
                     user.is_suspended = True
                     user.suspended_at = now
@@ -77,7 +77,7 @@ def check_heartbeats():
             # ── Stage 1: Alert IT Head + Admin ───────────────────────────────
             elif user.last_heartbeat < grace_cutoff:
                 if not r.exists(alert_key):
-                    logger.warning("HEARTBEAT ALERT — user %s (%s) silent for >%d min",
+                    logger.warning("HEARTBEAT ALERT - user %s (%s) silent for >%d min",
                                    user.id, user.email, settings.HEARTBEAT_GRACE_MINUTES)
 
                     write_audit(
@@ -131,7 +131,7 @@ def update_heartbeat(user_id: int):
         if user:
             user.last_heartbeat = datetime.utcnow()
             r = redis_lib.from_url(settings.REDIS_URL)
-            # Clear grace/alert flags — agent is alive again
+            # Clear grace/alert flags - agent is alive again
             r.delete(f"hb_alerted:{user_id}")
             r.delete(f"agent_offline:{user_id}")
             db.commit()

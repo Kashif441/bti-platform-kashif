@@ -7,11 +7,11 @@ migration, fresh deployments fail on every ORM INSERT because the
 NormalizedEvent SQLAlchemy model does not map the source column, so
 PostgreSQL receives no value for a NOT NULL column with no default.
 
-Upgrade: metadata-only ALTER — zero table rewrite, zero row modification,
+Upgrade: metadata-only ALTER - zero table rewrite, zero row modification,
 zero downtime. Safe to run against the live database.
 
 Downgrade: removes the default. Do NOT run downgrade against the live
-database while the application is active — subsequent ORM INSERTs will
+database while the application is active - subsequent ORM INSERTs will
 fail with a not-null constraint violation.
 
 Revision ID: 023

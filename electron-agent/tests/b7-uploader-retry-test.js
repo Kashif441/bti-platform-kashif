@@ -1,6 +1,6 @@
 'use strict';
 /**
- * B7: Uploader retry and recovery — focused tests
+ * B7: Uploader retry and recovery - focused tests
  *
  * Tests the retry logic added to uploadBackupFile() in uploader.js:
  *   - Transient errors (network, 5xx, 429) trigger retry with exponential back-off.
@@ -10,7 +10,7 @@
  *   - AbortSignal cancels a pending retry sleep.
  *   - Existing TI-17 / duplicate-path / DELIVERY_UNKNOWN behaviours verified.
  *
- * Mocks axios via require.cache injection — no live backend needed.
+ * Mocks axios via require.cache injection - no live backend needed.
  *
  * Run from electron-agent/ directory:
  *   node tests/b7-uploader-retry-test.js
@@ -35,7 +35,7 @@ const axiosModPath    = require.resolve('axios');
 
 // ── Test file ─────────────────────────────────────────────────────────────────
 const TEST_FILE = path.join(TMP_DIR, 'b7_target.txt');
-fs.writeFileSync(TEST_FILE, 'B7 uploader retry test — no personal data.', 'utf8');
+fs.writeFileSync(TEST_FILE, 'B7 uploader retry test - no personal data.', 'utf8');
 
 // ── Banner ────────────────────────────────────────────────────────────────────
 console.log('');
@@ -104,7 +104,7 @@ async function run() {
   console.log('--- Uploader unit tests ---');
   console.log('');
 
-  // T1: Successful upload — no retry, returns response data
+  // T1: Successful upload - no retry, returns response data
   {
     const { uploader, mock } = _loadUploader([
       { success: true, data: { status: 'uploaded', bucket: 'bti', s3_key: 'backup/file' } },
@@ -113,12 +113,12 @@ async function run() {
       const result = await uploader.uploadBackupFile(TEST_FILE, 'alice@test', 'test');
       assert.strictEqual(mock._callCount(), 1, `expected 1 axios call; got ${mock._callCount()}`);
       assert.strictEqual(result.status, 'uploaded', `unexpected data: ${JSON.stringify(result)}`);
-      ok('T1: successful upload — 1 attempt, returns response data');
+      ok('T1: successful upload - 1 attempt, returns response data');
     } catch (e) { fail('T1', e.message); }
     _cleanupAxiosMock();
   }
 
-  // T2: ECONNRESET then success — 2 total attempts
+  // T2: ECONNRESET then success - 2 total attempts
   {
     const { uploader, mock } = _loadUploader([
       { code: 'ECONNRESET' },
@@ -127,12 +127,12 @@ async function run() {
     try {
       await uploader.uploadBackupFile(TEST_FILE, 'alice@test');
       assert.strictEqual(mock._callCount(), 2, `expected 2 axios calls; got ${mock._callCount()}`);
-      ok('T2: ECONNRESET then success — 2 total attempts, succeeds on retry');
+      ok('T2: ECONNRESET then success - 2 total attempts, succeeds on retry');
     } catch (e) { fail('T2', e.message); }
     _cleanupAxiosMock();
   }
 
-  // T3: HTTP 500 then success — 2 total attempts
+  // T3: HTTP 500 then success - 2 total attempts
   {
     const { uploader, mock } = _loadUploader([
       { status: 500 },
@@ -141,12 +141,12 @@ async function run() {
     try {
       await uploader.uploadBackupFile(TEST_FILE, 'alice@test');
       assert.strictEqual(mock._callCount(), 2, `expected 2 attempts; got ${mock._callCount()}`);
-      ok('T3: HTTP 500 then success — retried, succeeds on attempt 2');
+      ok('T3: HTTP 500 then success - retried, succeeds on attempt 2');
     } catch (e) { fail('T3', e.message); }
     _cleanupAxiosMock();
   }
 
-  // T4: HTTP 429 with Retry-After header — retried, second attempt succeeds
+  // T4: HTTP 429 with Retry-After header - retried, second attempt succeeds
   {
     const { uploader, mock } = _loadUploader([
       { status: 429, retryAfter: 0 },   // retryAfter: 0 → 0ms delay (fast test)
@@ -155,12 +155,12 @@ async function run() {
     try {
       await uploader.uploadBackupFile(TEST_FILE, 'alice@test');
       assert.strictEqual(mock._callCount(), 2, `expected 2 attempts; got ${mock._callCount()}`);
-      ok('T4: HTTP 429 with Retry-After — respected, retried, succeeds on attempt 2');
+      ok('T4: HTTP 429 with Retry-After - respected, retried, succeeds on attempt 2');
     } catch (e) { fail('T4', e.message); }
     _cleanupAxiosMock();
   }
 
-  // T5: HTTP 401 — permanent auth failure, not retried, throws immediately
+  // T5: HTTP 401 - permanent auth failure, not retried, throws immediately
   {
     const { uploader, mock } = _loadUploader([
       { status: 401 },
@@ -168,18 +168,18 @@ async function run() {
     ]);
     try {
       await uploader.uploadBackupFile(TEST_FILE, 'alice@test');
-      fail('T5', 'expected throw on HTTP 401 — not retried');
+      fail('T5', 'expected throw on HTTP 401 - not retried');
     } catch (e) {
       assert.strictEqual(mock._callCount(), 1,
         `expected exactly 1 attempt for 401; got ${mock._callCount()}`);
       assert.ok(e.response && e.response.status === 401,
         `expected 401 error; got: ${e.message}`);
-      ok('T5: HTTP 401 — not retried, throws immediately (permanent auth failure)');
+      ok('T5: HTTP 401 - not retried, throws immediately (permanent auth failure)');
     }
     _cleanupAxiosMock();
   }
 
-  // T6: HTTP 403 — permanent, not retried
+  // T6: HTTP 403 - permanent, not retried
   {
     const { uploader, mock } = _loadUploader([
       { status: 403 },
@@ -191,12 +191,12 @@ async function run() {
     } catch (e) {
       assert.strictEqual(mock._callCount(), 1,
         `expected 1 attempt for 403; got ${mock._callCount()}`);
-      ok('T6: HTTP 403 — permanent, not retried');
+      ok('T6: HTTP 403 - permanent, not retried');
     }
     _cleanupAxiosMock();
   }
 
-  // T7: HTTP 400 — permanent, not retried
+  // T7: HTTP 400 - permanent, not retried
   {
     const { uploader, mock } = _loadUploader([
       { status: 400 },
@@ -208,12 +208,12 @@ async function run() {
     } catch (e) {
       assert.strictEqual(mock._callCount(), 1,
         `expected 1 attempt for 400; got ${mock._callCount()}`);
-      ok('T7: HTTP 400 — permanent, not retried');
+      ok('T7: HTTP 400 - permanent, not retried');
     }
     _cleanupAxiosMock();
   }
 
-  // T8: ENOENT for missing file — permanent, not retried
+  // T8: ENOENT for missing file - permanent, not retried
   {
     const { uploader } = _loadUploader([]);
     const missingFile = path.join(TMP_DIR, 'does_not_exist.txt');
@@ -223,12 +223,12 @@ async function run() {
     } catch (e) {
       assert.ok(e.message.includes('File does not exist'),
         `unexpected error: ${e.message}`);
-      ok('T8: ENOENT — throws immediately without attempting upload');
+      ok('T8: ENOENT - throws immediately without attempting upload');
     }
     _cleanupAxiosMock();
   }
 
-  // T9: All 4 attempts exhausted — throws last error
+  // T9: All 4 attempts exhausted - throws last error
   {
     const { uploader, mock } = _loadUploader([
       { status: 503 },
@@ -244,12 +244,12 @@ async function run() {
         `expected 4 total attempts (1 + 3 retries); got ${mock._callCount()}`);
       assert.ok(e.response && e.response.status === 503,
         `expected last error to be 503; got: ${e.message}`);
-      ok('T9: exhausted retries — 4 total attempts, throws last error');
+      ok('T9: exhausted retries - 4 total attempts, throws last error');
     }
     _cleanupAxiosMock();
   }
 
-  // T10: AbortSignal cancels retry sleep — throws AbortError
+  // T10: AbortSignal cancels retry sleep - throws AbortError
   {
     // Set up: first attempt fails (triggers retry sleep), then abort fires during sleep
     const { uploader, mock } = _loadUploader([
@@ -272,12 +272,12 @@ async function run() {
         `expected AbortError; got ${e.name}: ${e.message}`);
       assert.strictEqual(mock._callCount(), 1,
         `expected 1 axios call before abort; got ${mock._callCount()}`);
-      ok('T10: abort signal during retry sleep — throws AbortError, no further attempts');
+      ok('T10: abort signal during retry sleep - throws AbortError, no further attempts');
     }
     _cleanupAxiosMock();
   }
 
-  // T11: Retry succeeds after two failures — 3 total attempts
+  // T11: Retry succeeds after two failures - 3 total attempts
   {
     const { uploader, mock } = _loadUploader([
       { code: 'ETIMEDOUT' },
@@ -289,12 +289,12 @@ async function run() {
       assert.strictEqual(mock._callCount(), 3,
         `expected 3 attempts; got ${mock._callCount()}`);
       assert.strictEqual(result.status, 'backed_up', `unexpected data`);
-      ok('T11: retry succeeds after 2 failures — 3 total attempts, success on attempt 3');
+      ok('T11: retry succeeds after 2 failures - 3 total attempts, success on attempt 3');
     } catch (e) { fail('T11', e.message); }
     _cleanupAxiosMock();
   }
 
-  // T12: HTTP 422 — permanent (pre-commit rejection), not retried
+  // T12: HTTP 422 - permanent (pre-commit rejection), not retried
   {
     const { uploader, mock } = _loadUploader([
       { status: 422 },
@@ -306,12 +306,12 @@ async function run() {
     } catch (e) {
       assert.strictEqual(mock._callCount(), 1,
         `expected 1 attempt for 422; got ${mock._callCount()}`);
-      ok('T12: HTTP 422 — permanent, not retried');
+      ok('T12: HTTP 422 - permanent, not retried');
     }
     _cleanupAxiosMock();
   }
 
-  // T13: HTTP 404 — permanent, not retried
+  // T13: HTTP 404 - permanent, not retried
   {
     const { uploader, mock } = _loadUploader([
       { status: 404 },
@@ -323,7 +323,7 @@ async function run() {
     } catch (e) {
       assert.strictEqual(mock._callCount(), 1,
         `expected 1 attempt for 404; got ${mock._callCount()}`);
-      ok('T13: HTTP 404 — permanent, not retried');
+      ok('T13: HTTP 404 - permanent, not retried');
     }
     _cleanupAxiosMock();
   }
@@ -369,7 +369,7 @@ async function run() {
       assert.ok(r1.admitted, 'first enqueue must be admitted');
       assert.strictEqual(r2.reason, 'duplicate', `second must be rejected as duplicate; got: ${r2.reason}`);
       ok('T15: duplicate path prevention in scan queue remains functional');
-      // noWorkers:true — no workers to drain; skip closeQueue() to avoid hang.
+      // noWorkers:true - no workers to drain; skip closeQueue() to avoid hang.
       // _resetForTests() below clears all state.
     } catch (e) { fail('T15', e.message); }
     const { _resetForTests } = require('../scan-queue');
@@ -406,14 +406,14 @@ async function run() {
       const duDoneRec = records.find(r => r.type === 'done' && r.outcome === 'delivery_unknown');
       assert.ok(duDoneRec !== undefined,
         'delivery_unknown done record must be present in JSONL after processing');
-      ok('T16: DELIVERY_UNKNOWN done record present — audit history preserved');
+      ok('T16: DELIVERY_UNKNOWN done record present - audit history preserved');
       await closeQueue();
     } catch (e) { fail('T16', e.message); }
     const { _resetForTests } = require('../scan-queue');
     try { _resetForTests(); } catch (_) {}
   }
 
-  // T17: _sleep timer does NOT use unref() — in Electron, retry timers must keep
+  // T17: _sleep timer does NOT use unref() - in Electron, retry timers must keep
   //      the process alive until the retry fires or is cancelled via AbortSignal.
   //      Electron itself has many other handles keeping the event loop alive, so
   //      the timer not using unref() will never block Electron shutdown.
@@ -425,15 +425,15 @@ async function run() {
       const sleepEnd   = uploaderSrc.indexOf('\n}', sleepStart) + 2;
       const sleepBody  = uploaderSrc.slice(sleepStart, sleepEnd);
       assert.ok(!sleepBody.includes('unref'),
-        '_sleep must NOT call unref() — the timer must fire even when it is the ' +
+        '_sleep must NOT call unref() - the timer must fire even when it is the ' +
         'only remaining handle (required for tests and correct in Electron too)');
       // AbortSignal handling must be present.
       assert.ok(sleepBody.includes('signal'), '_sleep must handle AbortSignal');
-      ok('T17: _sleep timer does not use unref() — retry fires correctly in tests and Electron');
+      ok('T17: _sleep timer does not use unref() - retry fires correctly in tests and Electron');
     } catch (e) { fail('T17', e.message); }
   }
 
-  // T18: Per-attempt fresh stream — verify FormData is re-created inside the loop
+  // T18: Per-attempt fresh stream - verify FormData is re-created inside the loop
   {
     try {
       const uploaderSrc = fs.readFileSync(require.resolve('../uploader'), 'utf8');
@@ -443,7 +443,7 @@ async function run() {
       const formPos    = uploaderSrc.indexOf('new FormData()', loopPos);
       assert.ok(formPos > loopPos, 'FormData must be created inside the retry loop');
       assert.ok(uploaderSrc.includes('createReadStream'), 'stream must be created per attempt');
-      ok('T18: FormData and read stream re-created per attempt — no stale stream on retry');
+      ok('T18: FormData and read stream re-created per attempt - no stale stream on retry');
     } catch (e) { fail('T18', e.message); }
   }
 
@@ -470,7 +470,7 @@ async function run() {
       assert.strictEqual(stillPending.length, 0,
         `job must have no pending record after success; found: ${stillPending.length}`);
 
-      ok('T19: completed job has no pending record — will not be reprocessed on restart');
+      ok('T19: completed job has no pending record - will not be reprocessed on restart');
     } catch (e) { fail('T19', e.message); }
     const { _resetForTests } = require('../scan-queue');
     try { _resetForTests(); } catch (_) {}
@@ -489,7 +489,7 @@ async function run() {
         "watcher.js must return 'completed_no_backup' when uploadBackupFile throws"
       );
       // This outcome must be a terminal done record (not an ongoing retry marker)
-      ok('T20: watcher processor returns completed_no_backup when all retries exhausted — job is terminal in queue');
+      ok('T20: watcher processor returns completed_no_backup when all retries exhausted - job is terminal in queue');
     } catch (e) { fail('T20', e.message); }
   }
 

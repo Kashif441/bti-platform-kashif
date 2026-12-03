@@ -16,7 +16,7 @@ client = TestClient(app)
 
 def test_electron_agent_lifecycle():
     print("=" * 80)
-    print("🖥️  BTI PLATFORM — ELECTRON AGENT (M9) END-TO-END VERIFICATION")
+    print("🖥️  BTI PLATFORM - ELECTRON AGENT (M9) END-TO-END VERIFICATION")
     print("=" * 80)
 
     # 1. Check Agent Connectivity Status

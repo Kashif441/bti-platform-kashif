@@ -1,6 +1,6 @@
 """
 app/models/storage_backup_log.py
-Insert-only storage event log — M8 Storage & Backup Monitoring.
+Insert-only storage event log - M8 Storage & Backup Monitoring.
 """
 from datetime import datetime
 from sqlalchemy import Column, Integer, String, DateTime, BigInteger, Text

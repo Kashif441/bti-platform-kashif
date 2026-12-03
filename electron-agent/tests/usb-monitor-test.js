@@ -3,20 +3,20 @@
  * USB Monitor Tests
  *
  * Tests the rewritten usb-monitor.js, covering:
- *   T1  — baseline tracking: pre-existing files are not reported
- *   T2  — false positive prevention: add events before 'ready' go to baseline only
- *   T3  — PC→USB detection: new file after 'ready' fires copy_to_usb
- *   T4  — USB file modified: change event fires usb_file_modified
- *   T5  — baseline unlink: deletion of a pre-existing file → remove_from_usb
- *   T6  — post-ready unlink: deletion of a new file → usb_file_deleted
- *   T7  — watcher cleanup: stopFileWatcher removes state maps and closes watcher
- *   T8  — multiple drives: independent baselines per drive
- *   T9  — USB→PC heuristic: isFilenameInUsbBaseline matches by basename
- *   T10 — getConnectedUsbDrives: returns snapshot of knownDrives
- *   T11 — watchPath uses drive root with trailing backslash
- *   T12 — no duplicate watcher: startFileWatcher is a no-op if already started
+ *   T1  - baseline tracking: pre-existing files are not reported
+ *   T2  - false positive prevention: add events before 'ready' go to baseline only
+ *   T3  - PC→USB detection: new file after 'ready' fires copy_to_usb
+ *   T4  - USB file modified: change event fires usb_file_modified
+ *   T5  - baseline unlink: deletion of a pre-existing file → remove_from_usb
+ *   T6  - post-ready unlink: deletion of a new file → usb_file_deleted
+ *   T7  - watcher cleanup: stopFileWatcher removes state maps and closes watcher
+ *   T8  - multiple drives: independent baselines per drive
+ *   T9  - USB→PC heuristic: isFilenameInUsbBaseline matches by basename
+ *   T10 - getConnectedUsbDrives: returns snapshot of knownDrives
+ *   T11 - watchPath uses drive root with trailing backslash
+ *   T12 - no duplicate watcher: startFileWatcher is a no-op if already started
  *
- * No backend network calls — axios is stubbed to a no-op.
+ * No backend network calls - axios is stubbed to a no-op.
  *
  * Run from electron-agent/ directory:
  *   node tests/usb-monitor-test.js
@@ -129,7 +129,7 @@ console.log('');
 
 async function run() {
 
-    // ── T1 / T2: Baseline — pre-existing files must NOT be reported ──────────
+    // ── T1 / T2: Baseline - pre-existing files must NOT be reported ──────────
     console.log('--- [T1/T2] Baseline tracking ---');
     const drive1 = makeDrive('drive1');
 
@@ -157,7 +157,7 @@ async function run() {
 
     _stopFileWatcher(drive1);
 
-    // ── T3: PC→USB — new file after 'ready' must trigger copy_to_usb ─────────
+    // ── T3: PC→USB - new file after 'ready' must trigger copy_to_usb ─────────
     console.log('');
     console.log('--- [T3] PC→USB detection (new file after ready) ---');
     const drive3 = makeDrive('drive3');
@@ -166,7 +166,7 @@ async function run() {
     _startFileWatcher(drive3);
     await waitReady(drive3);
 
-    // Now write a new file — this should fire 'add' post-ready
+    // Now write a new file - this should fire 'add' post-ready
     const capturedEvents = [];
     // We intercept by listening to the chokidar watcher's emitted events
     // by patching the watcher after it's started
@@ -184,7 +184,7 @@ async function run() {
 
     _stopFileWatcher(drive3);
 
-    // ── T4: USB file modified — change event must fire after ready ────────────
+    // ── T4: USB file modified - change event must fire after ready ────────────
     console.log('');
     console.log('--- [T4] USB file modified (change event) ---');
     const drive4 = makeDrive('drive4');
@@ -198,7 +198,7 @@ async function run() {
     const watcher4 = _driveWatchers.get(drive4);
     watcher4.on('change', (p) => changeEvents.push(path.basename(p)));
 
-    fs.writeFileSync(existingFile, 'modified content — updated after ready');
+    fs.writeFileSync(existingFile, 'modified content - updated after ready');
     await sleep(1200);
 
     try {
@@ -209,7 +209,7 @@ async function run() {
 
     _stopFileWatcher(drive4);
 
-    // ── T5: Baseline unlink — deletion of a pre-existing file ─────────────────
+    // ── T5: Baseline unlink - deletion of a pre-existing file ─────────────────
     console.log('');
     console.log('--- [T5] Baseline file deletion → remove_from_usb ───');
     const drive5 = makeDrive('drive5');
@@ -243,7 +243,7 @@ async function run() {
 
     _stopFileWatcher(drive5);
 
-    // ── T6: Post-ready unlink — deletion of a file added after ready ──────────
+    // ── T6: Post-ready unlink - deletion of a file added after ready ──────────
     console.log('');
     console.log('--- [T6] Post-ready file deletion → usb_file_deleted ───');
     const drive6 = makeDrive('drive6');
@@ -275,7 +275,7 @@ async function run() {
         const normPath  = path.normalize(newFile6).toLowerCase();
         assert.ok(!baseline6.has(normPath),
             'post-ready file must NOT be in baseline Set');
-        ok('T6b: new file absent from baseline — correctly classified as usb_file_deleted');
+        ok('T6b: new file absent from baseline - correctly classified as usb_file_deleted');
     } catch (e) { fail('T6b', e.message); }
 
     _stopFileWatcher(drive6);
@@ -301,7 +301,7 @@ async function run() {
         ok('T7b: calling stopFileWatcher on already-stopped drive is a no-op');
     } catch (e) { fail('T7b', e.message); }
 
-    // ── T8: Multiple drives — independent baselines ───────────────────────────
+    // ── T8: Multiple drives - independent baselines ───────────────────────────
     console.log('');
     console.log('--- [T8] Multiple drives ---');
     const driveA = makeDrive('driveA');
@@ -395,7 +395,7 @@ async function run() {
     _startFileWatcher(drive12);
     await waitReady(drive12);
     const watcher12First = _driveWatchers.get(drive12);
-    _startFileWatcher(drive12); // second call — must be no-op
+    _startFileWatcher(drive12); // second call - must be no-op
     const watcher12Second = _driveWatchers.get(drive12);
     try {
         assert.strictEqual(watcher12First, watcher12Second,
@@ -404,7 +404,7 @@ async function run() {
     } catch (e) { fail('T12', e.message); }
     _stopFileWatcher(drive12);
 
-    // ── T13: False-positive regression — existing files must NOT generate ──────
+    // ── T13: False-positive regression - existing files must NOT generate ──────
     //         copy_to_usb events even with usePolling:true + 1500ms threshold
     console.log('');
     console.log('--- [T13] False-positive regression (usePolling:true, existing files) ---');
@@ -472,7 +472,7 @@ async function run() {
     // ── T15: Eject false-positive regression ─────────────────────────────────
     // When the USB is physically removed, chokidar fires unlink for every file.
     // The unlink handler must check that the drive root is still accessible and
-    // skip events if it is gone — otherwise every file on the USB is reported as
+    // skip events if it is gone - otherwise every file on the USB is reported as
     // "FROM USB" on every eject.
     console.log('');
     console.log('--- [T15] No remove_from_usb events when drive root disappears (eject) ---');
@@ -498,7 +498,7 @@ async function run() {
     // then delete the files so chokidar fires unlink events.
     fs.rmSync(path.join(drive15, 'existing_a.pdf'));
     fs.rmSync(path.join(drive15, 'existing_b.docx'));
-    fs.rmdirSync(drive15);               // root gone — drive not accessible
+    fs.rmdirSync(drive15);               // root gone - drive not accessible
 
     await sleep(500); // let chokidar poll and fire unlink events
 
@@ -510,7 +510,7 @@ async function run() {
         ok('T15: no remove_from_usb events fired when drive root disappears (eject suppression)');
     } catch (e) { fail('T15', e.message); }
 
-    // watcher.close() may throw if path already gone — that is acceptable
+    // watcher.close() may throw if path already gone - that is acceptable
     try { _stopFileWatcher(drive15); } catch (_) {}
 }
 

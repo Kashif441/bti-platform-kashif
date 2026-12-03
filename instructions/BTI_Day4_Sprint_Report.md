@@ -1,7 +1,7 @@
 # 📊 BTI Platform  Day 4 Sprint Report
 **Date:** 2026-09-16  
 **Sprint:** Day 4 of 15  
-**Phase:** Phase 2 — Core ML Pipeline  
+**Phase:** Phase 2 - Core ML Pipeline  
 **Theme:** M2 Behavioral Baseline + M3 Inference Services + Incident Triage  
 **Branch:** `feature/moueed-m3-m4-m5`  
 **Repo:** `https://github.com/abdul15x/bti-platform`
@@ -14,7 +14,7 @@ Day 4 marks the transition from offline training to **active serving and behavio
 
 1. **ML Model Serving Live in FastAPI (Moueed):**
    * Implemented high-performance, thread-safe singletons for both `IsolationForestService` and `LSTMService`.
-   * Mounted models into FastAPI's `@asynccontextmanager lifespan` in `backend/app/main.py`—both models are pre-warmed in memory on server boot.
+   * Mounted models into FastAPI's `@asynccontextmanager lifespan` in `backend/app/main.py`-both models are pre-warmed in memory on server boot.
    * Verified real-time inference via `test_ml_inference.py`, proving calibrated anomaly outputs $\in [0.0, 1.0]$ and correct ensemble threat differentiation.
 2. **Behavioral Baselining & Signal B Engine (Kashif):**
    * Generated and applied Alembic Migration `006_user_baselines` with PostgreSQL `JSONB` dimension storage.
@@ -145,11 +145,11 @@ Strict transition rules prevent invalid status changes in SOC operations:
 * `resolved` / `dismissed` $\rightarrow$ Terminal states
 
 ### 3. REST API Endpoints (`/api/v1/incidents`)
-* `POST /api/v1/incidents` — Creates new incident case.
-* `GET /api/v1/incidents` — Filterable triage list (by `status`, `severity`, `assigned_to`).
-* `GET /api/v1/incidents/{id}` — Incident details.
-* `PUT /api/v1/incidents/{id}/status` — Enforced lifecycle transition.
-* `PUT /api/v1/incidents/{id}/assign` — Assign to SOC analyst.
+* `POST /api/v1/incidents` - Creates new incident case.
+* `GET /api/v1/incidents` - Filterable triage list (by `status`, `severity`, `assigned_to`).
+* `GET /api/v1/incidents/{id}` - Incident details.
+* `PUT /api/v1/incidents/{id}/status` - Enforced lifecycle transition.
+* `PUT /api/v1/incidents/{id}/assign` - Assign to SOC analyst.
 
 ---
 

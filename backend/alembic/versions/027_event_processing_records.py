@@ -1,4 +1,4 @@
-"""027 — event_processing_records for Phase 3 consumer idempotency (IDEM-01 Phase 3)
+"""027 - event_processing_records for Phase 3 consumer idempotency (IDEM-01 Phase 3)
 
 Revision ID: 027
 Revises: 026
@@ -39,13 +39,13 @@ def upgrade():
         sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("attempt_count", sa.Integer(), nullable=False, server_default="1"),
         sa.Column("error", sa.Text(), nullable=True),
-        # F1 fix: recovery dispatch lease — set by scheduler BEFORE publishing to RabbitMQ.
+        # F1 fix: recovery dispatch lease - set by scheduler BEFORE publishing to RabbitMQ.
         # Scheduler excludes rows with an active lease (recovery_lease_expires_at > now).
         # Prevents repeated re-dispatch of the same event across consecutive scheduler runs.
         # NULL means never dispatched. Expires after _EPR_DISPATCH_LEASE_SECONDS (120s).
         sa.Column("recovery_lease_expires_at", sa.DateTime(timezone=True), nullable=True),
         sa.PrimaryKeyConstraint("id"),
-        # Single unique enforcement for event_id — the constraint creates its own index;
+        # Single unique enforcement for event_id - the constraint creates its own index;
         # a separate op.create_index with unique=True would be redundant (D5 fix).
         sa.UniqueConstraint("event_id", name="uq_epr_event_id"),
     )

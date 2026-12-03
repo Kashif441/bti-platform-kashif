@@ -21,7 +21,7 @@ from app.models.event import NormalizedEvent
 from app.services.connector_utils import touch_connector, connector_secret
 
 logger = logging.getLogger(__name__)
-router = APIRouter(tags=["Connector — Slack"])
+router = APIRouter(tags=["Connector - Slack"])
 
 _MAX_SKEW_SECONDS = 300
 
@@ -70,7 +70,7 @@ async def slack_webhook(request: Request, db: Session = Depends(get_db)):
     event_type = event.get("type", "")
     team_id = payload.get("team_id", "")
 
-    # Resolve user_id — Slack user IDs look like U0123ABC
+    # Resolve user_id - Slack user IDs look like U0123ABC
     user_id = event.get("user") or event.get("bot_id") or "unknown"
     ts = event.get("ts", "0")
     after_hrs = _after_hours(ts)

@@ -1,4 +1,4 @@
-# 🚀 BTI Platform — Day 3 Sprint Guide
+# 🚀 BTI Platform - Day 3 Sprint Guide
 **Date:** 2026-09-15 (Day 3 of 15)  
 **Theme:** M1 Log Ingestion + LSTM Training + S3 Setup  
 **Goal:** LSTM model trained and saved. Log ingestion pipeline working. S3 uploads working.
@@ -17,7 +17,7 @@
 
 ---
 
-# 👤 MOUEED — LSTM Autoencoder Training
+# 👤 MOUEED - LSTM Autoencoder Training
 
 ## What is an LSTM Autoencoder?
 
@@ -52,11 +52,11 @@ Reconstruction Error (MSE)    ← HIGH = anomalous day
 
 ---
 
-## Complete Notebook — Cell by Cell
+## Complete Notebook - Cell by Cell
 
 ---
 
-### Cell 1 — Imports & Setup
+### Cell 1 - Imports & Setup
 
 ```python
 import pandas as pd
@@ -85,7 +85,7 @@ print("Num GPUs:", len(tf.config.list_physical_devices('GPU')))
 
 ---
 
-### Cell 2 — Load features_v1.csv (from Day 2)
+### Cell 2 - Load features_v1.csv (from Day 2)
 
 ```python
 # Load the feature matrix we built in Day 2
@@ -101,7 +101,7 @@ print(features.head(3))
 
 ---
 
-### Cell 3 — Prepare feature columns + scale
+### Cell 3 - Prepare feature columns + scale
 
 ```python
 # Load the feature column list saved in Day 2
@@ -111,10 +111,10 @@ with open('/kaggle/working/feature_columns.json') as f:
 print("Feature columns:", FEATURE_COLS)
 print("Count:", len(FEATURE_COLS))
 
-# Use MinMaxScaler [0,1] — better for LSTM than StandardScaler
+# Use MinMaxScaler [0,1] - better for LSTM than StandardScaler
 lstm_scaler = MinMaxScaler()
 
-# Fit ONLY on normal users (unsupervised — don't let insider days bias the scaler)
+# Fit ONLY on normal users (unsupervised - don't let insider days bias the scaler)
 normal_data = features[features['is_insider'] == 0][FEATURE_COLS]
 lstm_scaler.fit(normal_data)
 
@@ -128,7 +128,7 @@ print(features_scaled[FEATURE_COLS].describe().loc[['min','max']].round(3))
 
 ---
 
-### Cell 4 — Build sliding window sequences
+### Cell 4 - Build sliding window sequences
 
 ```python
 WINDOW_SIZE = 10   # 10 consecutive days per sequence
@@ -139,7 +139,7 @@ def build_sequences(df, feature_cols, window_size=10):
     For each user, build sliding windows of `window_size` consecutive days.
     Returns:
         sequences:  np.array shape (N, window_size, n_features)
-        labels:     np.array shape (N,) — 1 if ANY day in window is insider
+        labels:     np.array shape (N,) - 1 if ANY day in window is insider
         user_days:  list of (user, last_day_in_window) for traceability
     """
     sequences = []
@@ -179,7 +179,7 @@ print(f"Insider sequences: {(y_all==1).sum():,}")
 
 ---
 
-### Cell 5 — Train/Test Split
+### Cell 5 - Train/Test Split
 
 ```python
 # Train ONLY on normal sequences (autoencoder learns normal patterns)
@@ -199,7 +199,7 @@ print(f"  Insider: {(y_test==1).sum():,}")
 
 ---
 
-### Cell 6 — Build LSTM Autoencoder Model
+### Cell 6 - Build LSTM Autoencoder Model
 
 ```python
 def build_lstm_autoencoder(window_size, n_features):
@@ -237,7 +237,7 @@ model.summary()
 
 ---
 
-### Cell 7 — Train the Model
+### Cell 7 - Train the Model
 
 ```python
 callbacks = [
@@ -275,7 +275,7 @@ print(f"   Epochs trained: {len(history.history['loss'])}")
 
 ---
 
-### Cell 8 — Plot Training History
+### Cell 8 - Plot Training History
 
 ```python
 fig, axes = plt.subplots(1, 2, figsize=(14, 5))
@@ -306,7 +306,7 @@ print("✅ Training history saved")
 
 ---
 
-### Cell 9 — Compute Reconstruction Errors
+### Cell 9 - Compute Reconstruction Errors
 
 ```python
 print("Computing reconstruction errors on all sequences...")
@@ -334,7 +334,7 @@ print(f"  Ratio (insider/normal): {recon_errors[y_test==1].mean() / recon_errors
 
 ---
 
-### Cell 10 — Set Anomaly Threshold + Evaluate
+### Cell 10 - Set Anomaly Threshold + Evaluate
 
 ```python
 # Threshold = 95th percentile of reconstruction error on NORMAL sequences
@@ -372,7 +372,7 @@ from sklearn.metrics import roc_curve
 fpr, tpr, _ = roc_curve(y_test, recon_errors)
 axes[1].plot(fpr, tpr, color='steelblue', lw=2, label=f'AUROC = {auroc:.4f}')
 axes[1].plot([0,1],[0,1], 'k--', alpha=0.5, label='Random')
-axes[1].set_title('ROC Curve — LSTM Autoencoder', fontweight='bold')
+axes[1].set_title('ROC Curve - LSTM Autoencoder', fontweight='bold')
 axes[1].set_xlabel('False Positive Rate')
 axes[1].set_ylabel('True Positive Rate')
 axes[1].legend()
@@ -385,7 +385,7 @@ plt.show()
 
 ---
 
-### Cell 11 — Combine IF + LSTM Scores (→ push precision toward 0.80)
+### Cell 11 - Combine IF + LSTM Scores (→ push precision toward 0.80)
 
 ```python
 from sklearn.ensemble import IsolationForest
@@ -397,7 +397,7 @@ scaler_if  = joblib.load('/kaggle/working/scaler.pkl')
 
 # We need IF scores for the same sequences (use last day's features)
 # Extract last-day features from each sequence
-last_day_features = X_test[:, -1, :]  # shape: (N, 13) — last day in each window
+last_day_features = X_test[:, -1, :]  # shape: (N, 13) - last day in each window
 
 if_scores_raw = iso_forest.decision_function(
     scaler_if.transform(
@@ -425,7 +425,7 @@ print(f"Combined   AUROC: {combined_auroc:.4f}")
 
 ---
 
-### Cell 12 — Save All Artifacts
+### Cell 12 - Save All Artifacts
 
 ```python
 # Save LSTM model
@@ -446,7 +446,7 @@ with open('/kaggle/working/lstm_threshold.json', 'w') as f:
     json.dump(lstm_config, f, indent=2)
 print("✅ Saved: lstm_threshold.json")
 
-# Save LSTM scaler (different from IF scaler — MinMaxScaler)
+# Save LSTM scaler (different from IF scaler - MinMaxScaler)
 import joblib
 joblib.dump(lstm_scaler, '/kaggle/working/lstm_scaler.pkl')
 print("✅ Saved: lstm_scaler.pkl")
@@ -459,7 +459,7 @@ for fname in os.listdir('/kaggle/working/'):
 
 ---
 
-## Day 3 Deliverables Checklist — Moueed
+## Day 3 Deliverables Checklist - Moueed
 
 | Task | Target | Status |
 |------|--------|--------|
@@ -477,7 +477,7 @@ for fname in os.listdir('/kaggle/working/'):
 
 ---
 
-# 👤 KASHIF — RabbitMQ + Log Ingestion Pipeline
+# 👤 KASHIF - RabbitMQ + Log Ingestion Pipeline
 
 ## What to Build
 
@@ -499,7 +499,7 @@ write to normalized_events table
 
 ---
 
-## Step 1 — Update docker-compose.yml
+## Step 1 - Update docker-compose.yml
 
 Add RabbitMQ to your existing `docker-compose.yml`:
 
@@ -528,7 +528,7 @@ docker-compose up -d rabbitmq
 
 ---
 
-## Step 2 — Install dependencies
+## Step 2 - Install dependencies
 
 ```powershell
 cd "F:\fyp project sprint work\bti-platform\backend"
@@ -538,7 +538,7 @@ pip install aio-pika pydantic-settings
 
 ---
 
-## Step 3 — Create `backend/app/services/ingestion_service.py`
+## Step 3 - Create `backend/app/services/ingestion_service.py`
 
 ```python
 # backend/app/services/ingestion_service.py
@@ -577,7 +577,7 @@ def _compute_risk_hint(event: dict, source: str) -> float:
 
 ---
 
-## Step 4 — Alembic migrations 004 + 005
+## Step 4 - Alembic migrations 004 + 005
 
 ```powershell
 alembic revision --autogenerate -m "004_raw_normalized_events"
@@ -617,7 +617,7 @@ alembic upgrade head
 
 ---
 
-## Step 5 — Webhook Endpoints
+## Step 5 - Webhook Endpoints
 
 Create `backend/app/api/v1/ingestion.py`:
 
@@ -683,7 +683,7 @@ async def ingestion_status():
 
 ---
 
-## Day 3 Deliverables Checklist — Kashif
+## Day 3 Deliverables Checklist - Kashif
 
 | Task | Status |
 |------|--------|
@@ -699,7 +699,7 @@ async def ingestion_status():
 
 ---
 
-# 👤 HAMZA — MinIO S3 + Electron Agent
+# 👤 HAMZA - MinIO S3 + Electron Agent
 
 ## What to Build
 
@@ -707,7 +707,7 @@ async def ingestion_status():
 
 ---
 
-## Step 1 — Add MinIO to docker-compose.yml
+## Step 1 - Add MinIO to docker-compose.yml
 
 ```yaml
   minio:
@@ -734,7 +734,7 @@ docker-compose up -d minio
 
 ---
 
-## Step 2 — Install boto3
+## Step 2 - Install boto3
 
 ```powershell
 pip install boto3
@@ -742,7 +742,7 @@ pip install boto3
 
 ---
 
-## Step 3 — Create `backend/app/services/s3_service.py`
+## Step 3 - Create `backend/app/services/s3_service.py`
 
 ```python
 # backend/app/services/s3_service.py
@@ -804,7 +804,7 @@ def get_presigned_url(key: str, expires_in: int = 3600) -> str:
 
 ---
 
-## Step 4 — Electron Agent (basic setup)
+## Step 4 - Electron Agent (basic setup)
 
 ```bash
 cd "F:\fyp project sprint work\bti-platform\electron-agent"
@@ -825,11 +825,11 @@ app.whenReady().then(() => {
         webPreferences: { nodeIntegration: true, contextIsolation: false }
     });
     mainWindow.loadFile('consent.html');
-    mainWindow.setTitle('BTI Agent — Consent');
+    mainWindow.setTitle('BTI Agent - Consent');
 });
 
 ipcMain.on('user-consented', () => {
-    console.log('User consented — starting file watcher');
+    console.log('User consented - starting file watcher');
     require('./watcher');
 });
 ```
@@ -866,14 +866,14 @@ chokidar.watch(WATCH_DIR, { ignoreInitial: true }).on('add', async (filePath) =>
 
 ---
 
-## Day 3 Deliverables Checklist — Hamza
+## Day 3 Deliverables Checklist - Hamza
 
 | Task | Status |
 |------|--------|
 | MinIO in docker-compose + running | ☐ |
-| `s3_service.py` — `upload_file()` working | ☐ |
-| `s3_service.py` — `list_files()` working | ☐ |
-| `s3_service.py` — `get_presigned_url()` working | ☐ |
+| `s3_service.py` - `upload_file()` working | ☐ |
+| `s3_service.py` - `list_files()` working | ☐ |
+| `s3_service.py` - `get_presigned_url()` working | ☐ |
 | Electron agent: `main.js` consent screen | ☐ |
 | Electron agent: `watcher.js` detects file in Downloads | ☐ |
 | File drop → event posted to backend | ☐ |
@@ -908,4 +908,4 @@ chokidar.watch(WATCH_DIR, { ignoreInitial: true }).on('add', async (filePath) =>
 
 ---
 
-*Day 3 Guide — BTI Platform Sprint · 2026-09-15*
+*Day 3 Guide - BTI Platform Sprint · 2026-09-15*

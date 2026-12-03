@@ -1,4 +1,47 @@
-# BTI Platform — AWS Cloud Deployment Log
+# BTI Platform - AWS Cloud Deployment Log
+
+## Quick Restart Routine (every time you stop/start the instance)
+
+The instance gets a new public IP every time it's stopped and started (no Elastic IP attached - see note below). One-time setup is already done (persistent swap, `restart: unless-stopped` on every service, and an `update-ip.sh` helper script), so restarting is now just:
+
+1. Start the instance in the AWS Console (EC2 -> Instances -> select it -> Instance state -> Start instance). Do not use "Launch instance" - that creates a new, empty server.
+2. Copy the new "Public IPv4 address" shown in the console.
+3. SSH in with it:
+   ```powershell
+   ssh -i "F:\oracle keys\amazon key\bti-key.pem" ubuntu@<new-ip>
+   ```
+4. Run the helper script:
+   ```bash
+   cd ~/bti-platform && ./update-ip.sh
+   ```
+   This detects the IP change, updates `.env`/`docker-compose.yml`, rebuilds the frontend (its API URL is baked in at build time), and brings every container up.
+5. Wait ~3-5 minutes for the backend to finish loading the ML models, then visit `http://<new-ip>:3000`.
+
+That's it - swap and all containers now auto-start/persist on their own, so no manual swap recreation or `docker compose up -d` is needed anymore.
+
+### One-time setup already completed (for reference - do not re-run)
+
+- Swap made persistent via `/etc/fstab` (`/swapfile none swap sw 0 0`).
+- `restart: unless-stopped` added to `postgres`, `rabbitmq`, `redis`, and `backend` in `docker-compose.yml` (the other services already had it).
+- `~/bti-platform/update-ip.sh` created on the server:
+  ```bash
+  #!/bin/bash
+  set -e
+  cd ~/bti-platform
+  OLD_IP=$(grep -oP '(?<=http://)[0-9.]+(?=:3000)' .env | head -1)
+  NEW_IP=$(curl -s http://169.254.169.254/latest/meta-data/public-ipv4)
+  echo "Old IP: $OLD_IP  ->  New IP: $NEW_IP"
+  if [ "$OLD_IP" != "$NEW_IP" ]; then
+    sed -i "s/$OLD_IP/$NEW_IP/g" .env docker-compose.yml
+    docker compose up -d --build frontend
+  fi
+  docker compose up -d
+  echo "Done. http://$NEW_IP:3000 (give it 3-5 min to finish loading)"
+  ```
+
+### Why not an Elastic IP?
+
+An Elastic IP is free only while attached to a *running* instance - if attached while the instance is stopped (which is the whole point of stopping it to save cost), AWS charges for the idle IP. Since the goal here is to stop the instance to save credit, a static IP would work against that, so the `update-ip.sh` approach above was used instead.
 
 ## Instance Details
 
@@ -9,18 +52,20 @@
 | Instance Type | t3.micro (Free Tier, 12 months) |
 | OS | Ubuntu 26.04 LTS |
 | Instance ID | i-03b357c97a09371a2 |
-| Public IP | 3.107.225.209 |
+| Public IP | 52.65.64.147 (changes on every stop/start - no Elastic IP attached) |
 | SSH Key | F:\oracle keys\amazon key\bti-key.pem |
-| SSH Command | `ssh -i "F:\oracle keys\amazon key\bti-key.pem" ubuntu@3.107.225.209` |
+| SSH Command | `ssh -i "F:\oracle keys\amazon key\bti-key.pem" ubuntu@52.65.64.147` |
 
 ## Access URLs
 
 | Service | URL |
 |---------|-----|
-| Frontend | http://3.107.225.209:3000 |
-| Backend API | http://3.107.225.209:8000/api/v1 |
-| RabbitMQ UI | http://3.107.225.209:15672 |
-| MinIO/Storage | http://3.107.225.209:9000 |
+| Frontend | http://52.65.64.147:3000 |
+| Backend API | http://52.65.64.147:8000/api/v1 |
+| RabbitMQ UI | http://52.65.64.147:15672 |
+| MinIO/Storage | http://52.65.64.147:9000 |
+
+> **Note:** public IP was 3.107.225.209 at original launch, then 16.179.161.157, now 52.65.64.147 - AWS reassigns a new IP on every stop/start unless an Elastic IP is attached. After each restart, update `.env` and `docker-compose.yml` on the server and rebuild the frontend (see "Restart All Services After Reboot" below) - the API URL is baked in at build time.
 
 ## Demo Credentials
 
@@ -90,9 +135,9 @@ Multiple approaches failed:
 | 5 | Build from GitHub releases | 404 Not Found |
 | 6 | `localstack/localstack` | Requires paid license (free tier removed) |
 | 7 | Snap install MinIO | GLIBC compatibility error on Ubuntu 26.04 |
-| **8** | **`zenko/cloudserver`** | **SUCCESS — S3-compatible, free, public** |
+| **8** | **`zenko/cloudserver`** | **SUCCESS - S3-compatible, free, public** |
 
-**Final solution**: `zenko/cloudserver` — open-source S3-compatible server on Docker Hub.
+**Final solution**: `zenko/cloudserver` - open-source S3-compatible server on Docker Hub.
 
 ### 7. Swap Space Added
 t3.micro has only 1GB RAM. ML models (XGBoost + LSTM + Isolation Forest) exceed this:
@@ -123,7 +168,7 @@ docker exec bti_postgres psql -U bti_app -d bti -c "UPDATE users SET account_sta
 ```
 
 ### 10. Missing audit_log Columns Fix
-Local database backup overwrote migrated schema — added missing columns manually:
+Local database backup overwrote migrated schema - added missing columns manually:
 ```bash
 docker exec bti_postgres psql -U bti_app -d bti -c "
 ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS hash VARCHAR(255);
@@ -171,8 +216,8 @@ SMTP_PASSWORD=<gmail-app-password>
 | bti_pgadmin | dpage/pgadmin4:latest | 5050 | Running |
 | bti_minio | zenko/cloudserver | 9000 | Running |
 | bti_backend | ./backend | 8000 | Running |
-| bti_worker | ./backend | — | Running |
-| bti_scheduler | ./backend | — | Running |
+| bti_worker | ./backend | - | Running |
+| bti_scheduler | ./backend | - | Running |
 | bti_frontend | ./frontend | 3000 | Running |
 
 ## Important Notes
@@ -194,11 +239,11 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 cd ~/bti-platform && docker compose up -d
 ```
 
-## Oracle Cloud Attempts (Failed — for reference)
+## Oracle Cloud Attempts (Failed - for reference)
 
 Before switching to AWS, Oracle Cloud Free Tier (ARM Ampere A1) was attempted:
 - Mumbai region (AD-1): "Out of host capacity"
 - Singapore region (new account): "Out of host capacity" / "TenantCapacityExceeded"
-- Root cause: Oracle ARM free tier has extremely limited availability — slots taken immediately
+- Root cause: Oracle ARM free tier has extremely limited availability - slots taken immediately
 
-**Decision**: Switched to AWS Free Tier (t3.micro) — worked immediately.
+**Decision**: Switched to AWS Free Tier (t3.micro) - worked immediately.

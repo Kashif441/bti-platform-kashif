@@ -4,11 +4,11 @@ export default {
   theme: {
     extend: {
       colors: {
-        /* Content area — lavender SaaS palette */
+        /* Content area - lavender SaaS palette */
         bg: {
           primary: '#f8fafc', /* alias for the main page background */
           950: '#f1f5f9',
-          900: '#f8fafc',   /* main background — light gray */
+          900: '#f8fafc',   /* main background - light gray */
           800: '#f1f5f9',
           700: '#e2e8f0',
           600: '#cbd5e1',
@@ -30,7 +30,7 @@ export default {
           'blue-hover':'#1e293b',
           cyan:        '#0891b2',
         },
-        /* Icon-only sidebar — white panel */
+        /* Icon-only sidebar - white panel */
         sidebar: {
           bg:           '#ffffff',
           surface:      '#f8fafc',

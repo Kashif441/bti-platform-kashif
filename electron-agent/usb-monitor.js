@@ -22,7 +22,7 @@ const fs   = require('fs');
 const { execFile }    = require('child_process');
 const { EventEmitter } = require('events');
 const axios    = require('axios');
-// chokidar removed — file watching now uses a plain setInterval + readdirSync loop
+// chokidar removed - file watching now uses a plain setInterval + readdirSync loop
 const { agentHeaders }  = require('./auth-headers');
 const { collectFeatures, getContextIndicators, USERNAME: REAL_USER } = require('./feature-collector');
 
@@ -50,7 +50,7 @@ function _shouldIgnoreBaseline(name) {
  *
  * Uses the same ignore list as the chokidar watcher so the two sets of paths
  * stay consistent.  Runs synchronously so the baseline is complete before the
- * watcher starts — eliminates every timing-based false-positive class.
+ * watcher starts - eliminates every timing-based false-positive class.
  */
 function _buildBaselineSync(dirPath, baseline, remainingDepth) {
     if (remainingDepth < 0) return;
@@ -84,14 +84,14 @@ const POLL_INTERVAL_MS = 10000;
 const driveWatchers = new Map();
 // Map: drive letter → Set of normalized lowercase file paths present at mount time
 const driveBaselines = new Map();
-// Map: drive letter → boolean — true once chokidar 'ready' fires for that drive
+// Map: drive letter → boolean - true once chokidar 'ready' fires for that drive
 const driveReady = new Map();
 // Set of drive letters currently known to be inserted
 let knownDrives = new Set();
 
 // ── Test configuration (overridden by _setTestConfig) ────────────────────────
 let _cfg = {
-    pollIntervalMs: 250,   // chokidar polling interval — how often directory is scanned
+    pollIntervalMs: 250,   // chokidar polling interval - how often directory is scanned
     // usePolling:true is required on USB drives on Windows.  Native FS events
     // (ReadDirectoryChangesW) fire bulk change notifications for existing files
     // ~30-60s after mount (Defender, indexer, Autoplay), which bypass
@@ -186,14 +186,14 @@ function startFileWatcher(driveLetter) {
     const knownMeta = new Map();   // path → { size, mtime } for change detection
     driveBaselines.set(driveLetter, baseline);
 
-    // Synchronous baseline — captures everything present at mount time.
+    // Synchronous baseline - captures everything present at mount time.
     _buildBaselineSync(watchPath, baseline, 4);
     for (const p of baseline) {
         known.add(p);
         try {
             const st = fs.statSync(p);
             knownMeta.set(p, { size: st.size, mtime: st.mtimeMs });
-        } catch { /* inaccessible — skip */ }
+        } catch { /* inaccessible - skip */ }
     }
     driveReady.set(driveLetter, true);
     console.log(`[USB] ✅  Baseline established for ${driveLetter}: ${baseline.size} existing file(s) will not be reported`);
@@ -203,7 +203,7 @@ function startFileWatcher(driveLetter) {
     const emitter = new EventEmitter();
 
     function scanOnce() {
-        // If drive root is gone the USB was ejected — skip until drive-removal
+        // If drive root is gone the USB was ejected - skip until drive-removal
         // poll stops this watcher.
         try { fs.accessSync(watchPath); } catch { return; }
 
@@ -256,7 +256,7 @@ function startFileWatcher(driveLetter) {
                         });
                     }
                 }
-            } catch { /* file gone — handled in removed section below */ }
+            } catch { /* file gone - handled in removed section below */ }
         }
 
         // ── Removed files ────────────────────────────────────────────────────
@@ -269,7 +269,7 @@ function startFileWatcher(driveLetter) {
                 const action      = wasBaseline ? 'remove_from_usb' : 'usb_file_deleted';
                 const direction   = wasBaseline ? 'IN_OR_DELETED'   : 'DELETED';
                 const note        = wasBaseline
-                    ? 'Baseline file removed — possible USB→PC move or deliberate deletion'
+                    ? 'Baseline file removed - possible USB→PC move or deliberate deletion'
                     : 'Newly-added file removed from USB';
                 console.log(`[USB] 🗑️  FILE REMOVED FROM USB: ${fileName} (${note})`);
                 emitter.emit('unlink', filePath);
@@ -288,7 +288,7 @@ function startFileWatcher(driveLetter) {
     const timer = setInterval(scanOnce, _cfg.pollIntervalMs);
 
     // Store emitter+timer in driveWatchers so stopFileWatcher can clear it.
-    // The emitter exposes .on()/.off() — same API tests used with chokidar.
+    // The emitter exposes .on()/.off() - same API tests used with chokidar.
     emitter.close = () => clearInterval(timer);
     driveWatchers.set(driveLetter, emitter);
 }
@@ -346,7 +346,7 @@ async function closeStaleSessionsOnStartup(currentDrives) {
             if (!session.ejected_at && session.drive && !session.drive.startsWith('?')) {
                 const drive = session.drive;
                 if (!currentDrives.has(drive)) {
-                    console.log(`[USB MONITOR] 🔧 Closing stale session for ${drive} — was offline when ejected`);
+                    console.log(`[USB MONITOR] 🔧 Closing stale session for ${drive} - was offline when ejected`);
                     await reportEvent('usb_device', 'device_remove', drive, {
                         device_name: session.device_name || `USB Removable Drive (${drive})`,
                         removed_at:  new Date().toISOString(),
@@ -423,7 +423,7 @@ module.exports = {
     startUsbMonitor,
     getConnectedUsbDrives,
     isFilenameInUsbBaseline,
-    // Test helpers — never call in production
+    // Test helpers - never call in production
     _setTestConfig,
     _buildBaselineSync,
     _driveBaselines: driveBaselines,

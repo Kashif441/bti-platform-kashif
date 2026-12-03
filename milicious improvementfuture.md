@@ -2,7 +2,7 @@ Here's exactly how the current system works:
 
 ---
 
-## Current Risk Scoring — Complete Picture
+## Current Risk Scoring - Complete Picture
 
 ### The Formula
 
@@ -18,7 +18,7 @@ Score = P × 100         ← display score 0–100
 
 ### 4 Signals Explained
 
-**Signal A — ML Anomaly (weight: 40%)**
+**Signal A - ML Anomaly (weight: 40%)**
 XGBoost model trained on CERT dataset using these 13 features:
 
 | Feature | What it is |
@@ -37,11 +37,11 @@ XGBoost model trained on CERT dataset using these 13 features:
 | `session_ratio` | Active session time ratio |
 | `after_hrs_ratio` | After-hours activity ratio |
 
-These 13 features come from the CERT dataset — the same ones the model was trained on. If LSTM is also available, LSTM score takes priority over XGBoost.
+These 13 features come from the CERT dataset - the same ones the model was trained on. If LSTM is also available, LSTM score takes priority over XGBoost.
 
 ---
 
-**Signal B — Baseline Deviation (weight: 35%)**
+**Signal B - Baseline Deviation (weight: 35%)**
 Compares current behaviour against the user's rolling historical baseline. Only two features drive this directly:
 
 | Feature | Baseline threshold |
@@ -51,7 +51,7 @@ Compares current behaviour against the user's rolling historical baseline. Only 
 
 ---
 
-**Signal C — Context Indicators (weight: 15%)**
+**Signal C - Context Indicators (weight: 15%)**
 5 binary yes/no flags, each adds 0.20:
 
 | Indicator | What triggers it |
@@ -64,7 +64,7 @@ Compares current behaviour against the user's rolling historical baseline. Only 
 
 ---
 
-**Signal D — Asset Tier (weight: 10%)**
+**Signal D - Asset Tier (weight: 10%)**
 
 | Tier | Score | Meaning |
 |------|-------|---------|
@@ -91,7 +91,7 @@ Compares current behaviour against the user's rolling historical baseline. Only 
 - What specific files were downloaded by name
 - File hashes
 
-So the malicious file scan you mentioned would add a new context indicator — `malicious_file_detected: true` — which would push Signal C up and raise the score, potentially flipping a MEDIUM directly to HIGH/CRITICAL.
+So the malicious file scan you mentioned would add a new context indicator - `malicious_file_detected: true` - which would push Signal C up and raise the score, potentially flipping a MEDIUM directly to HIGH/CRITICAL.
 
 
 

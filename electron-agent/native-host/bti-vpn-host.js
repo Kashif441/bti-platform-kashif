@@ -4,7 +4,7 @@
 // Chrome spawns this process when the companion extension calls
 // chrome.runtime.connectNative('com.bti.vpn.host').
 //
-// Protocol: Chrome native messaging — each message is a 4-byte little-endian
+// Protocol: Chrome native messaging - each message is a 4-byte little-endian
 // length prefix followed by UTF-8 JSON.
 //
 // This host receives proxy config change events from the companion extension
@@ -19,7 +19,7 @@ const path = require('path');
 const os   = require('os');
 
 const EVENTS_FILE = path.join(os.tmpdir(), 'bti-vpn-events.jsonl');
-const MAX_FILE_BYTES = 64 * 1024; // 64 KB — truncate to prevent unbounded growth
+const MAX_FILE_BYTES = 64 * 1024; // 64 KB - truncate to prevent unbounded growth
 
 // ── Native messaging framing ──────────────────────────────────────────────────
 
@@ -31,7 +31,7 @@ process.stdin.on('data', (chunk) => {
 });
 
 process.stdin.on('end', () => {
-    // Chrome closed the connection — exit cleanly
+    // Chrome closed the connection - exit cleanly
     process.exit(0);
 });
 
@@ -49,7 +49,7 @@ function processBuffer() {
         try {
             message = JSON.parse(msgBytes.toString('utf8'));
         } catch {
-            continue; // malformed message — skip
+            continue; // malformed message - skip
         }
 
         handleMessage(message);
@@ -84,7 +84,7 @@ function handleMessage(message) {
 
         fs.appendFileSync(EVENTS_FILE, JSON.stringify(event) + '\n', 'utf8');
     } catch (err) {
-        // Cannot write events file — log to stderr (Chrome may capture this)
+        // Cannot write events file - log to stderr (Chrome may capture this)
         process.stderr.write(`[BTI-HOST] Cannot write events file: ${err.message}\n`);
     }
 

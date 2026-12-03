@@ -1,6 +1,6 @@
 """
 app/api/v1/endpoints/explain.py
-M5 Explainability Endpoints — SHAP feature attributions and MITRE ATT&CK mapping.
+M5 Explainability Endpoints - SHAP feature attributions and MITRE ATT&CK mapping.
 """
 import logging
 from typing import Dict, Any, Optional
@@ -13,10 +13,11 @@ from app.models.explain import EventExplanation
 from app.models.risk import RiskScore
 from app.models.user import User
 from app.api.v1.endpoints.auth import get_current_user
+from app.services.access import require_roles, require_activity_viewer, STAFF_ROLES
 from app.services.risk_engine import sigmoid_transform, to_display_score
 
 logger = logging.getLogger(__name__)
-router = APIRouter(tags=["Explainability — M5"])
+router = APIRouter(tags=["Explainability - M5"])
 
 
 def _score_for(rs: Optional[RiskScore]):
@@ -49,6 +50,7 @@ class ExplainEventIn(BaseModel):
 @router.post("/event", status_code=200)
 def explain_event(body: ExplainEventIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Trigger SHAP explanation for a feature vector. Persists result if risk_score_id provided."""
+    require_roles(current_user, STAFF_ROLES)
     try:
         from app.services.user_explainer import explain_features
         from app.services.mitre_mapper import map_top_features_to_ttps
@@ -95,6 +97,7 @@ def explain_event(body: ExplainEventIn, db: Session = Depends(get_db), current_u
 @router.get("/{risk_score_id}/mitre", status_code=200)
 def get_mitre_for_risk_score(risk_score_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Return MITRE ATT&CK TTP mapping for a specific risk_score_id."""
+    require_roles(current_user, STAFF_ROLES)
     try:
         record = db.query(EventExplanation).filter(
             EventExplanation.risk_score_id == risk_score_id
@@ -109,6 +112,7 @@ def get_mitre_for_risk_score(risk_score_id: int, db: Session = Depends(get_db), 
 
 @router.get("/user/{user_id}", status_code=200)
 def get_user_explanation(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_activity_viewer(current_user, user_id)
     try:
         record = (
             db.query(EventExplanation)
@@ -131,6 +135,7 @@ def get_user_explanation(user_id: str, db: Session = Depends(get_db), current_us
 
 @router.get("/{risk_score_id}", status_code=200)
 def get_explanation_by_id(risk_score_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_roles(current_user, STAFF_ROLES)
     try:
         record = db.query(EventExplanation).filter(EventExplanation.risk_score_id == risk_score_id).first()
         if record:

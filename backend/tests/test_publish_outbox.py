@@ -3,7 +3,7 @@ tests/test_publish_outbox.py
 Unit tests for IDEM-01 Phase 2: transactional outbox pattern for
 reliable RabbitMQ publishing.
 
-All tests use mocks — no live database or RabbitMQ connection required.
+All tests use mocks - no live database or RabbitMQ connection required.
 """
 import uuid
 from datetime import datetime, timedelta
@@ -81,7 +81,7 @@ class TestOutboxModelConstruction:
         assert row.last_attempt_at is None
 
 
-# ── commit_with_outbox — happy path ──────────────────────────────────────────
+# ── commit_with_outbox - happy path ──────────────────────────────────────────
 
 class TestCommitWithOutboxHappyPath:
     """commit_with_outbox adds outbox row, commits, publishes, marks published."""
@@ -136,7 +136,7 @@ class TestCommitWithOutboxHappyPath:
         assert added.state == "published"
 
 
-# ── commit_with_outbox — publish failure path ─────────────────────────────────
+# ── commit_with_outbox - publish failure path ─────────────────────────────────
 
 class TestCommitWithOutboxPublishFailure:
     """When publish fails, outbox stays pending and attempt_count is set."""
@@ -176,7 +176,7 @@ class TestCommitWithOutboxPublishFailure:
         assert added.attempt_count == 1
 
 
-# ── commit_with_outbox — DB commit failure fallback ───────────────────────────
+# ── commit_with_outbox - DB commit failure fallback ───────────────────────────
 
 class TestCommitWithOutboxDbFailure:
     """If the DB commit fails, falls back to direct publish_event (pre-Phase-2 semantics)."""
@@ -267,7 +267,7 @@ class TestSchedulerRetry:
             from app.services.scheduler import retry_pending_outbox
             retry_pending_outbox()
 
-        # filter() was called — state='pending' predicate was applied
+        # filter() was called - state='pending' predicate was applied
         db.query.return_value.filter.assert_called_once()
 
 
@@ -324,6 +324,6 @@ class TestNoOutboxOnDuplicate:
             mock_commit_with_outbox(mock_db, {}, "agent", "u_dup", event_id, 55)
         except IntegrityError:
             mock_db.rollback()
-            # Return early — no commit_with_outbox call
+            # Return early - no commit_with_outbox call
 
         assert len(outbox_calls) == 0, "commit_with_outbox must not be called on duplicate"

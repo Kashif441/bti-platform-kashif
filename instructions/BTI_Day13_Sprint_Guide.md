@@ -1,6 +1,6 @@
-# 🚀 BTI Platform — Day 13 Sprint Guide (PATCHED)
+# 🚀 BTI Platform - Day 13 Sprint Guide (PATCHED)
 **Date:** 2026-09-25 (Day 13 of 15)
-**Phase:** Phase 4 — Frontend Development (React + Vite)
+**Phase:** Phase 4 - Frontend Development (React + Vite)
 **Theme:** Role Gating + Settings Page + Frontend Polish
 **Branch:** `feature/frontend-core`
 
@@ -10,7 +10,7 @@
 
 ## 🎯 Day 13 Goal & Overview
 
-Day 13 is the **frontend polish and hardening** day. All pages exist — now they get:
+Day 13 is the **frontend polish and hardening** day. All pages exist - now they get:
 
 1. **Role Gating (Kashif):** `RoleGate` component that reads the JWT role and hides pages/nav items based on permissions. Applied to storage (team_lead/manager/hod), assets (admin), audit (admin/compliance).
 2. **Connectors Settings Page (Kashif):** `/settings` page showing connector health status cards and a manual CSV upload fallback.
@@ -36,7 +36,7 @@ Day 13 is the **frontend polish and hardening** day. All pages exist — now the
                          - Settings weight panel        card on Dashboard.jsx
 ```
 
-> **Prerequisite — add `/settings` route in `App.jsx`:**
+> **Prerequisite - add `/settings` route in `App.jsx`:**
 > ```jsx
 > import Settings from './pages/Settings';
 > <Route path="/settings" element={<PrivateRoute><Settings /></PrivateRoute>} />
@@ -44,7 +44,7 @@ Day 13 is the **frontend polish and hardening** day. All pages exist — now the
 
 ---
 
-## 👤 Kashif's Tasks — Role Gating & Settings
+## 👤 Kashif's Tasks - Role Gating & Settings
 
 ### Task 1: JWT Role Helper (`src/utils/auth.js`)
 
@@ -98,7 +98,7 @@ export default function RoleGate({ roles, children, fallback = null }) {
 
 ---
 
-### Task 3: Apply RoleGate in Sidebar (`src/components/layout/Sidebar.jsx` — update)
+### Task 3: Apply RoleGate in Sidebar (`src/components/layout/Sidebar.jsx` - update)
 
 Update the `NAV` array to include a `roles` field, then wrap each item:
 
@@ -120,7 +120,7 @@ const NAV = [
   { path:'/settings',  label:'⚙️ Settings',     roles: ['admin'] },
 ];
 
-// In render — replace the NAV.map:
+// In render - replace the NAV.map:
 {NAV.filter(n => !n.roles || hasRole(n.roles)).map(n => (
   <NavLink key={n.path} to={n.path}
     style={({ isActive }) => ({
@@ -181,7 +181,7 @@ export default function Settings() {
       setWSaved(true);
       setTimeout(() => setWSaved(false), 3000);
     } catch {
-      alert('Failed to save weights — backend may be offline.');
+      alert('Failed to save weights - backend may be offline.');
     }
   };
 
@@ -195,7 +195,7 @@ export default function Settings() {
       await api.post('/ingestion/upload', form, { headers:{'Content-Type':'multipart/form-data'} });
       alert('CSV uploaded and queued for processing.');
     } catch {
-      alert('Upload failed — backend may be offline.');
+      alert('Upload failed - backend may be offline.');
     } finally {
       setUploading(false);
       setCsvFile(null);
@@ -247,7 +247,7 @@ export default function Settings() {
           </form>
         </div>
 
-        {/* Weight Tuning — Admin Only */}
+        {/* Weight Tuning - Admin Only */}
         <RoleGate roles={['admin']}>
           <div className="card">
             <h2 style={{ fontSize:'15px', fontWeight:700, marginBottom:'4px' }}>
@@ -258,10 +258,10 @@ export default function Settings() {
             </p>
             <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:'1rem', marginBottom:'1rem' }}>
               {[
-                ['α — Anomaly (Signal A)', 'alpha'],
-                ['β — Baseline Dev (B)', 'beta'],
-                ['γ — Context (Signal C)', 'gamma'],
-                ['δ — Asset Tier (D)',     'delta'],
+                ['α - Anomaly (Signal A)', 'alpha'],
+                ['β - Baseline Dev (B)', 'beta'],
+                ['γ - Context (Signal C)', 'gamma'],
+                ['δ - Asset Tier (D)',     'delta'],
               ].map(([label, key]) => (
                 <div key={key}>
                   <label style={{ fontSize:'12px', color:'#94a3b8', display:'block', marginBottom:'6px' }}>
@@ -294,7 +294,7 @@ export default function Settings() {
 
 ---
 
-## 👤 Moueed's Tasks — UBA & Hunt Polish
+## 👤 Moueed's Tasks - UBA & Hunt Polish
 
 ### Task 1: Loading Skeleton Component (`src/components/Skeleton.jsx`)
 
@@ -321,7 +321,7 @@ Add to `src/index.css`:
 
 ---
 
-### Task 2: Add Loading Skeleton to UserProfile (`src/pages/UserProfile.jsx` — update)
+### Task 2: Add Loading Skeleton to UserProfile (`src/pages/UserProfile.jsx` - update)
 
 Add `pageLoading` state and show skeletons while data is fetching:
 
@@ -329,7 +329,7 @@ Add `pageLoading` state and show skeletons while data is fetching:
 // Add state at top of UserProfile:
 const [pageLoading, setPageLoading] = useState(true);
 
-// In useEffect — add .finally() to the last API call:
+// In useEffect - add .finally() to the last API call:
 api.get(`/explain/1`)
   .then(res => { if (res.data?.top_features) setShapFeatures(res.data.top_features); })
   .catch(() => setShapFeatures(DEFAULT_SHAP))
@@ -360,7 +360,7 @@ import Skeleton from '../components/Skeleton';
 
 ---
 
-### Task 3: Query History on Hunt Page (`src/pages/Hunt.jsx` — update)
+### Task 3: Query History on Hunt Page (`src/pages/Hunt.jsx` - update)
 
 ```jsx
 // Add state at top of Hunt component:
@@ -393,9 +393,9 @@ const runQuery = async (q) => {
 
 ---
 
-## 👤 Hamza's Tasks — Polish & Electron Status
+## 👤 Hamza's Tasks - Polish & Electron Status
 
-### Task 1: Unread Alert Badge in Sidebar (`src/components/layout/Sidebar.jsx` — update)
+### Task 1: Unread Alert Badge in Sidebar (`src/components/layout/Sidebar.jsx` - update)
 
 ```jsx
 // Add at top of Sidebar component (alongside existing imports):
@@ -436,7 +436,7 @@ useEffect(() => {
 
 ---
 
-### Task 2: Evidence Export Button on IncidentDetail (`src/pages/IncidentDetail.jsx` — update)
+### Task 2: Evidence Export Button on IncidentDetail (`src/pages/IncidentDetail.jsx` - update)
 
 Add this button in the actions div next to the status buttons:
 ```jsx
@@ -451,7 +451,7 @@ Add this button in the actions div next to the status buttons:
 
 ---
 
-### Task 3: Electron Agent Status on Dashboard (`src/pages/Dashboard.jsx` — update)
+### Task 3: Electron Agent Status on Dashboard (`src/pages/Dashboard.jsx` - update)
 
 ```jsx
 // Add state at top of Dashboard:
@@ -474,8 +474,8 @@ api.get('/storage/agent/status')
         Electron Desktop Agent
       </div>
       <div style={{ fontSize:'12px', color:'#64748b' }}>
-        {agentOnline===true ? 'Connected — File monitoring active' :
-         agentOnline===false ? 'Offline — Start the Electron agent on user machines' :
+        {agentOnline===true ? 'Connected - File monitoring active' :
+         agentOnline===false ? 'Offline - Start the Electron agent on user machines' :
          'Checking connection...'}
       </div>
     </div>

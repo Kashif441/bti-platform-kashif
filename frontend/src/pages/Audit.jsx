@@ -234,7 +234,7 @@ export default function Audit() {
                               {pretty(log.action)}
                               {log.category === 'human' && <span className="ml-1.5 text-[9px] font-bold uppercase" style={{ color: '#94a3b8' }}>human</span>}
                             </span>
-                            <span className="text-[11px] font-mono truncate" style={{ color: '#64748b' }}>{log.entity_type || '—'}</span>
+                            <span className="text-[11px] font-mono truncate" style={{ color: '#64748b' }}>{log.entity_type || '-'}</span>
                             <span><span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ color: o.color, background: o.bg, border: `1px solid ${o.border}` }}>{log.outcome}</span></span>
                             <span className="text-[11px]" style={{ color: '#94a3b8' }}>{formatDate(log.timestamp)}</span>
                           </button>
@@ -249,11 +249,11 @@ export default function Audit() {
                                 </div>
                               )}
                               <div className="flex gap-6 flex-wrap">
-                                <Field label="Resource"><span className="font-mono">{log.resource || '—'}</span></Field>
+                                <Field label="Resource"><span className="font-mono">{log.resource || '-'}</span></Field>
                                 {log.risk_score != null && <Field label="Risk score"><span className="font-mono font-bold">{Math.round(log.risk_score)}</span></Field>}
                                 <Field label="Category">{log.category === 'human' ? 'Human action' : 'System event'}</Field>
                                 <Field label="Detail" wide>
-                                  {Object.keys(log.detail || {}).length === 0 ? '—' : (
+                                  {Object.keys(log.detail || {}).length === 0 ? '-' : (
                                     <div className="grid gap-x-4 gap-y-0.5" style={{ gridTemplateColumns: 'max-content 1fr' }}>
                                       {Object.entries(log.detail).map(([k, v]) => [
                                         <span key={`${k}-k`} className="text-[11px] font-semibold" style={{ color: '#64748b' }}>{k.replace(/_/g, ' ')}</span>,

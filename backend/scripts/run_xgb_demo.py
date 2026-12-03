@@ -1,5 +1,5 @@
 """
-Quick XGBoost demo script — tests 6 user profiles and prints JSON results.
+Quick XGBoost demo script - tests 6 user profiles and prints JSON results.
 Run from backend/: python run_xgb_demo.py
 """
 import sys, os, json

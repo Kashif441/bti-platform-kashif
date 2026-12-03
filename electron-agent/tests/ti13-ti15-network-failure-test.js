@@ -2,10 +2,10 @@
 /**
  * TI-13 & TI-15: Network failure outcomes
  *
- * TI-13 — ECONNREFUSED: points processor at an unused localhost port so the
+ * TI-13 - ECONNREFUSED: points processor at an unused localhost port so the
  *   real HTTP client gets ECONNREFUSED.  Asserts done.outcome === 'error'.
  *
- * TI-15 — HTTP 422: starts an in-process mock server that always returns 422.
+ * TI-15 - HTTP 422: starts an in-process mock server that always returns 422.
  *   Asserts the mock server received the request and done.outcome === 'error'.
  *
  * Both confirm no backup upload occurred and no delivery_unknown record exists.
@@ -60,7 +60,7 @@ let uploadCalls       = [];
 function injectMocks() {
     capturedProcessor = null;
 
-    // scan-queue mock — captures the real processor from startWatcher's initQueue call
+    // scan-queue mock - captures the real processor from startWatcher's initQueue call
     require.cache[queueModPath] = {
         id: queueModPath, filename: queueModPath, loaded: true,
         parent: null, children: [],
@@ -72,7 +72,7 @@ function injectMocks() {
         },
     };
 
-    // file-scanner mock — returns a valid scan result so the pipeline reaches
+    // file-scanner mock - returns a valid scan result so the pipeline reaches
     // the HTTP POST step (what we're testing), not the scanner fallback path.
     require.cache[scannerModPath] = {
         id: scannerModPath, filename: scannerModPath, loaded: true,
@@ -94,7 +94,7 @@ function injectMocks() {
         },
     };
 
-    // feature-collector mock — zero CERT features; avoids PowerShell invocations
+    // feature-collector mock - zero CERT features; avoids PowerShell invocations
     require.cache[fcModPath] = {
         id: fcModPath, filename: fcModPath, loaded: true,
         parent: null, children: [],
@@ -112,7 +112,7 @@ function injectMocks() {
         },
     };
 
-    // uploader mock — tracks calls; must NOT be called on HTTP failure since
+    // uploader mock - tracks calls; must NOT be called on HTTP failure since
     // the backup step runs only after a 202 from the ingestion endpoint.
     require.cache[uploaderModPath] = {
         id: uploaderModPath, filename: uploaderModPath, loaded: true,
@@ -182,7 +182,7 @@ async function run() {
     try {
 
         // ══════════════════════════════════════════════════════════════════════
-        // TI-13 — ECONNREFUSED
+        // TI-13 - ECONNREFUSED
         // ══════════════════════════════════════════════════════════════════════
         console.log('--- TI-13: ECONNREFUSED ---');
 
@@ -206,7 +206,7 @@ async function run() {
 
         // Create test file AFTER startWatcher (age filter: birthtimeMs > AGENT_START_TIME-1000)
         const testFileA = path.join(TMP_DIR, 'ti13_target.txt');
-        fs.writeFileSync(testFileA, 'TI-13 ECONNREFUSED test file — no personal data.', 'utf8');
+        fs.writeFileSync(testFileA, 'TI-13 ECONNREFUSED test file - no personal data.', 'utf8');
 
         uploadCalls = [];
         const admitA = realQueue.enqueueFile(testFileA, { origin: 'test' });
@@ -257,7 +257,7 @@ async function run() {
         } catch (e) { fail('T13-4: no backup upload', e.message); }
 
         // ══════════════════════════════════════════════════════════════════════
-        // TI-15 — HTTP 422
+        // TI-15 - HTTP 422
         // ══════════════════════════════════════════════════════════════════════
         console.log('');
         console.log('--- TI-15: HTTP 422 ---');
@@ -292,11 +292,11 @@ async function run() {
         } catch (e) { fail('P0-15: processor capture', e.message); return; }
 
         // Phase 2: re-initialize real scan-queue (injectMocks replaced cache with mock;
-        //   realQueue is still the direct exports reference — use it directly)
+        //   realQueue is still the direct exports reference - use it directly)
         realQueue.initQueue({ processor: processorB, queueFile: queueFileB });
 
         const testFileB = path.join(TMP_DIR, 'ti15_target.txt');
-        fs.writeFileSync(testFileB, 'TI-15 HTTP 422 test file — no personal data.', 'utf8');
+        fs.writeFileSync(testFileB, 'TI-15 HTTP 422 test file - no personal data.', 'utf8');
 
         uploadCalls = [];
         const admitB = realQueue.enqueueFile(testFileB, { origin: 'test' });

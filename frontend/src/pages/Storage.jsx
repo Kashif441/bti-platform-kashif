@@ -13,17 +13,6 @@ const STATUS = {
   rejected: { color: '#dc2626', bg: '#fef2f2', border: '#fecaca', icon: XCircle,     label: 'Rejected' },
 }
 
-const DUMMY_FILES = [
-  { key: 'vault/jtm0223/Q4_Report_2026.pdf',     file_name: 'Q4_Report_2026.pdf',     size_bytes: 2457600, last_modified: '2026-11-28T10:30:00Z', user_id: 'jtm0223@company.local' },
-  { key: 'vault/rkb0871/HR_Policy_2026.docx',    file_name: 'HR_Policy_2026.docx',    size_bytes: 184320,  last_modified: '2026-11-25T14:12:00Z', user_id: 'rkb0871@company.local' },
-  { key: 'vault/slp1142/Project_Notes.txt',      file_name: 'Project_Notes.txt',      size_bytes: 8192,    last_modified: '2026-11-20T09:45:00Z', user_id: 'slp1142@company.local' },
-  { key: 'vault/akw3309/Meeting_Recording.mp4',  file_name: 'Meeting_Recording.mp4',  size_bytes: 157286400, last_modified: '2026-11-18T16:00:00Z', user_id: 'akw3309@company.local' },
-]
-const DUMMY_REQUESTS = [
-  { id: 1, user_id: 'slp1142@company.local', file_name: 'Project_Notes.txt', s3_key: 'vault/slp1142/Project_Notes.txt', reason: 'Need for project deadline', status: 'approved', created_at: '2026-11-30T11:00:00Z' },
-  { id: 2, user_id: 'rkb0871@company.local', file_name: 'HR_Policy_2026.docx', s3_key: 'vault/rkb0871/HR_Policy_2026.docx', reason: 'Reference for new team member onboarding', status: 'pending', created_at: '2026-12-01T08:30:00Z' },
-]
-
 function StatusPill({ status }) {
   const m = STATUS[status] || STATUS.pending
   return (
@@ -251,11 +240,11 @@ export default function Storage() {
 
   const loadAll = useCallback(() => {
     const calls = [
-      api.get('/storage/my-files').then(r => setMyFiles(r.data?.length ? r.data : DUMMY_FILES)).catch(() => setMyFiles(DUMMY_FILES)),
-      api.get('/storage/recovery/my-requests').then(r => setMine(r.data?.length ? r.data : DUMMY_REQUESTS)).catch(() => setMine(DUMMY_REQUESTS)),
+      api.get('/storage/my-files').then(r => setMyFiles(r.data || [])).catch(() => setMyFiles([])),
+      api.get('/storage/recovery/my-requests').then(r => setMine(r.data || [])).catch(() => setMine([])),
     ]
     if (isManager) {
-      calls.push(api.get('/storage/browse').then(r => setFiles(r.data?.files?.length ? r.data.files : DUMMY_FILES)).catch(() => setFiles(DUMMY_FILES)))
+      calls.push(api.get('/storage/browse').then(r => setFiles(r.data?.files || [])).catch(() => setFiles([])))
       calls.push(api.get('/storage/recovery/requests', { params: { status: 'pending' } }).then(r => setPending((r.data || []).length)).catch(() => setPending(0)))
     }
     return Promise.all(calls).catch(e => handle(e, 'Could not load the vault.')).finally(() => setLoading(false))
@@ -342,7 +331,7 @@ export default function Storage() {
                   return (
                     <tr key={f.key} style={rowStyle} className="hover:bg-bg-800">
                       <td className={td}><span className="flex items-center gap-2 font-semibold" style={{ color: '#0f172a' }}><FileText size={13} style={{ color: '#64748b' }} />{rest.join('/') || f.key}</span></td>
-                      <td className={td} style={{ color: '#64748b' }}>{rest.length ? owner : '—'}</td>
+                      <td className={td} style={{ color: '#64748b' }}>{rest.length ? owner : '-'}</td>
                       <td className={td} style={{ color: '#64748b' }}>{formatBytes(f.size_bytes)}</td>
                       <td className={td} style={{ color: '#94a3b8' }}>{formatDate(f.last_modified)}</td>
                       <td className={`${td} text-right`}>
@@ -398,7 +387,7 @@ export default function Storage() {
                     <td className={`${td} text-right`}>
                       {r.status === 'pending'
                         ? <button onClick={() => setReview(r)} className="btn-primary text-[11px] py-1 px-3">Review</button>
-                        : <span className="text-[11px]" style={{ color: '#94a3b8' }}>by {r.reviewed_by || '—'}</span>}
+                        : <span className="text-[11px]" style={{ color: '#94a3b8' }}>by {r.reviewed_by || '-'}</span>}
                     </td>
                   </tr>
                 ))}
@@ -420,7 +409,7 @@ export default function Storage() {
                     <td className={`${td} truncate max-w-[200px]`} style={{ color: '#64748b' }} title={r.reason}>{r.reason}</td>
                     <td className={td} style={{ color: '#94a3b8' }}>{formatDate(r.created_at)}</td>
                     <td className={td}><StatusPill status={r.status} /></td>
-                    <td className={td} style={{ color: '#64748b' }}>{r.review_note || '—'}</td>
+                    <td className={td} style={{ color: '#64748b' }}>{r.review_note || '-'}</td>
                     <td className={`${td} text-right`}>{r.status === 'approved' && <DownloadLinkButton requestId={r.id} onError={setError} />}</td>
                   </tr>
                 ))}

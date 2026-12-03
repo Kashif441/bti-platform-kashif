@@ -1,12 +1,12 @@
 """
 app/services/retrain_service.py
-Full ML Retraining Pipeline — 6 steps:
-  1. Collect   — CERT CSVs + real NormalizedEvent rows from PostgreSQL
-  2. Label     — pseudo-labels from existing model + real RiskScore labels
-  3. Train     — XGBoost (supervised) + LSTM (unsupervised)
-  4. Evaluate  — AUROC comparison: candidate vs current
-  5. Swap      — hot-reload if candidate is better, backup old
-  6. Log       — retrain_log row + audit record + admin email
+Full ML Retraining Pipeline - 6 steps:
+  1. Collect   - CERT CSVs + real NormalizedEvent rows from PostgreSQL
+  2. Label     - pseudo-labels from existing model + real RiskScore labels
+  3. Train     - XGBoost (supervised) + LSTM (unsupervised)
+  4. Evaluate  - AUROC comparison: candidate vs current
+  5. Swap      - hot-reload if candidate is better, backup old
+  6. Log       - retrain_log row + audit record + admin email
 """
 import os
 import gc
@@ -47,7 +47,7 @@ CONTAMINATION = 0.05
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Step 1 — Data Collection
+# Step 1 - Data Collection
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _load_cert_features() -> pd.DataFrame:
@@ -84,7 +84,7 @@ def _load_cert_features() -> pd.DataFrame:
         del df, t, t2; gc.collect()
 
     if daily.empty:
-        logger.warning("[RETRAIN] logon.csv empty or missing — CERT features unavailable")
+        logger.warning("[RETRAIN] logon.csv empty or missing - CERT features unavailable")
         return pd.DataFrame()
 
     # file
@@ -180,7 +180,7 @@ def _load_real_features(db) -> pd.DataFrame:
             elif str(r.user_id) not in risk_map:
                 risk_map[str(r.user_id)] = 0
 
-        # Override with analyst verdicts — highest quality labels available
+        # Override with analyst verdicts - highest quality labels available
         # false_positive = analyst confirmed this user is normal (label=0)
         # true_positive  = analyst confirmed this user is insider (label=1)
         try:
@@ -210,7 +210,7 @@ def _load_real_features(db) -> pd.DataFrame:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Step 2 — Pseudo-label CERT data using current model
+# Step 2 - Pseudo-label CERT data using current model
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _pseudo_label_cert(cert_df: pd.DataFrame) -> pd.DataFrame:
@@ -229,14 +229,14 @@ def _pseudo_label_cert(cert_df: pd.DataFrame) -> pd.DataFrame:
         n_pos = int(cert_df["label"].sum())
         logger.info("[RETRAIN] Pseudo-labels: %d insiders / %d total (threshold=%.4f)", n_pos, len(cert_df), threshold)
     except Exception as e:
-        logger.warning("[RETRAIN] Pseudo-labeling failed: %s — using all-normal labels", e)
+        logger.warning("[RETRAIN] Pseudo-labeling failed: %s - using all-normal labels", e)
         cert_df = cert_df.copy()
         cert_df["label"] = 0
     return cert_df
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Step 3 — Train XGBoost
+# Step 3 - Train XGBoost
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _train_xgboost(X_train, y_train, X_test, y_test, out_dir: Path):
@@ -277,7 +277,7 @@ def _train_xgboost(X_train, y_train, X_test, y_test, out_dir: Path):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Step 3b — Train LSTM (unsupervised, normal-behavior sequences only)
+# Step 3b - Train LSTM (unsupervised, normal-behavior sequences only)
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _train_lstm(X_normal: np.ndarray, X_test: np.ndarray, y_test: np.ndarray, out_dir: Path):
@@ -304,7 +304,7 @@ def _train_lstm(X_normal: np.ndarray, X_test: np.ndarray, y_test: np.ndarray, ou
 
         seqs = make_sequences(X_n_s, WINDOW)
         if len(seqs) < 20:
-            logger.warning("[RETRAIN] Not enough normal sequences (%d) — skipping LSTM retrain", len(seqs))
+            logger.warning("[RETRAIN] Not enough normal sequences (%d) - skipping LSTM retrain", len(seqs))
             return None
 
         # Build architecture (same as LSTMService)
@@ -365,7 +365,7 @@ def _train_lstm(X_normal: np.ndarray, X_test: np.ndarray, y_test: np.ndarray, ou
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Step 4 — Evaluate: compare candidate vs current
+# Step 4 - Evaluate: compare candidate vs current
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _get_current_auroc():
@@ -386,7 +386,7 @@ def _get_current_auroc():
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Step 5 — Swap: promote candidate to production
+# Step 5 - Swap: promote candidate to production
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _promote_xgboost(out_dir: Path):
@@ -483,7 +483,7 @@ def run_retraining(triggered_by: str = "manual", db=None) -> dict:
         result["real_rows"] = len(real_df)
 
         if cert_df.empty and real_df.empty:
-            raise ValueError("No training data available — CERT CSVs missing and no DB events.")
+            raise ValueError("No training data available - CERT CSVs missing and no DB events.")
 
         # ── Step 2: Label ─────────────────────────────────────────────────────
         if not cert_df.empty:
@@ -504,7 +504,7 @@ def run_retraining(triggered_by: str = "manual", db=None) -> dict:
                     len(X), int(y.sum()), 100 * y.mean())
 
         if len(X) < 50:
-            raise ValueError(f"Too few training rows ({len(X)}) — need at least 50.")
+            raise ValueError(f"Too few training rows ({len(X)}) - need at least 50.")
 
         X_train, X_test, y_train, y_test = train_test_split(
             X, y, test_size=0.2, random_state=42,
@@ -534,9 +534,9 @@ def run_retraining(triggered_by: str = "manual", db=None) -> dict:
             result["status"]           = "rejected"
             result["rejection_reason"] = (
                 f"XGBoost: {xgb_after:.4f} vs {xgb_before:.4f} (Δ{xgb_after - xgb_before:+.4f}). "
-                f"LSTM: {lstm_after:.4f} vs {lstm_before:.4f} — neither improved by {MIN_AUROC_IMPROVEMENT}."
+                f"LSTM: {lstm_after:.4f} vs {lstm_before:.4f} - neither improved by {MIN_AUROC_IMPROVEMENT}."
             ) if lstm_after else (
-                f"XGBoost: {xgb_after:.4f} vs {xgb_before:.4f} — did not improve by {MIN_AUROC_IMPROVEMENT}."
+                f"XGBoost: {xgb_after:.4f} vs {xgb_before:.4f} - did not improve by {MIN_AUROC_IMPROVEMENT}."
             )
             logger.info("[RETRAIN] Candidate rejected: %s", result["rejection_reason"])
         else:
@@ -610,7 +610,7 @@ def run_retraining(triggered_by: str = "manual", db=None) -> dict:
         except Exception as mail_err:
             logger.warning("[RETRAIN] Email notification failed: %s", mail_err)
 
-        logger.info("[RETRAIN] Done in %.1fs — status=%s promoted=%s", duration, result["status"], result["promoted"])
+        logger.info("[RETRAIN] Done in %.1fs - status=%s promoted=%s", duration, result["status"], result["promoted"])
 
     except Exception as e:
         logger.error("[RETRAIN] Pipeline error: %s", e, exc_info=True)

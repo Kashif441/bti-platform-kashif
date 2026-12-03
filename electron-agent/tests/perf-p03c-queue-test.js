@@ -30,7 +30,7 @@ function loadQueue() {
 // Test 1: Successful admission
 // ─────────────────────────────────────────────────────────────────────────────
 async function test01_successfulAdmission() {
-  const label = 'T01 — successful admission returns admitted:true';
+  const label = 'T01 - successful admission returns admitted:true';
   try {
     const q = loadQueue();
     const qf = tmpFile('t01.jsonl');
@@ -58,10 +58,10 @@ async function test01_successfulAdmission() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 2: Persistence failure — appendFileSync throws → admitted:false
+// Test 2: Persistence failure - appendFileSync throws → admitted:false
 // ─────────────────────────────────────────────────────────────────────────────
 async function test02_persistenceFailure() {
-  const label = 'T02 — persistence failure returns admitted:false with reason persist_failed';
+  const label = 'T02 - persistence failure returns admitted:false with reason persist_failed';
   try {
     const q = loadQueue();
     // Use a directory path as the queue file so writes fail
@@ -81,10 +81,10 @@ async function test02_persistenceFailure() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 3: Duplicate path — second admission rejected
+// Test 3: Duplicate path - second admission rejected
 // ─────────────────────────────────────────────────────────────────────────────
 async function test03_duplicatePath() {
-  const label = 'T03 — duplicate path rejected with reason duplicate';
+  const label = 'T03 - duplicate path rejected with reason duplicate';
   try {
     const q = loadQueue();
     const qf = tmpFile('t03.jsonl');
@@ -109,7 +109,7 @@ async function test03_duplicatePath() {
 // Test 4: Two-worker concurrency limit
 // ─────────────────────────────────────────────────────────────────────────────
 async function test04_twoWorkerConcurrencyLimit() {
-  const label = 'T04 — at most 2 workers run concurrently';
+  const label = 'T04 - at most 2 workers run concurrently';
   try {
     const q = loadQueue();
     const qf = tmpFile('t04.jsonl');
@@ -143,10 +143,10 @@ async function test04_twoWorkerConcurrencyLimit() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 5: In-memory capacity limit — 51st job goes PERSISTED_PENDING
+// Test 5: In-memory capacity limit - 51st job goes PERSISTED_PENDING
 // ─────────────────────────────────────────────────────────────────────────────
 async function test05_inMemoryCapacityLimit() {
-  const label = 'T05 — 51st job overflows to PERSISTED_PENDING';
+  const label = 'T05 - 51st job overflows to PERSISTED_PENDING';
   try {
     const q = loadQueue();
     const qf = tmpFile('t05.jsonl');
@@ -172,10 +172,10 @@ async function test05_inMemoryCapacityLimit() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 6: Persisted overflow loading — after workers drain mem, disk jobs load
+// Test 6: Persisted overflow loading - after workers drain mem, disk jobs load
 // ─────────────────────────────────────────────────────────────────────────────
 async function test06_persistedOverflowLoading() {
-  const label = 'T06 — disk overflow jobs load into memory when workers drain';
+  const label = 'T06 - disk overflow jobs load into memory when workers drain';
   try {
     const q = loadQueue();
     const qf = tmpFile('t06.jsonl');
@@ -209,10 +209,10 @@ async function test06_persistedOverflowLoading() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 7: Restart recovery — reinit re-loads surviving enqueue records
+// Test 7: Restart recovery - reinit re-loads surviving enqueue records
 // ─────────────────────────────────────────────────────────────────────────────
 async function test07_restartRecovery() {
-  const label = 'T07 — restart re-loads PERSISTED_PENDING jobs without duplicates';
+  const label = 'T07 - restart re-loads PERSISTED_PENDING jobs without duplicates';
   try {
     const qf = tmpFile('t07.jsonl');
 
@@ -238,10 +238,10 @@ async function test07_restartRecovery() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 8: Truncated final JSONL record — skipped without throwing
+// Test 8: Truncated final JSONL record - skipped without throwing
 // ─────────────────────────────────────────────────────────────────────────────
 async function test08_truncatedFinalRecord() {
-  const label = 'T08 — truncated final JSONL record is skipped, prior records parsed';
+  const label = 'T08 - truncated final JSONL record is skipped, prior records parsed';
   try {
     const qf = tmpFile('t08.jsonl');
     const j1 = { jobId: 'J1', filePath: '/a.pdf', fileSize: 0, fileMtime: 0, enqueuedAt: 1, origin: 't' };
@@ -264,7 +264,7 @@ async function test08_truncatedFinalRecord() {
 // Test 9: Multibyte Unicode paths across chunk boundaries
 // ─────────────────────────────────────────────────────────────────────────────
 async function test09_multibyteUnicode() {
-  const label = 'T09 — multibyte Unicode path recovered intact across chunk boundary';
+  const label = 'T09 - multibyte Unicode path recovered intact across chunk boundary';
   try {
     const qf = tmpFile('t09.jsonl');
     const q = loadQueue();
@@ -297,7 +297,7 @@ async function test09_multibyteUnicode() {
 // Test 10: Compaction preserves unresolved jobs
 // ─────────────────────────────────────────────────────────────────────────────
 async function test10_compactionPreservesUnresolved() {
-  const label = 'T10 — compaction keeps unresolved, removes completed jobs';
+  const label = 'T10 - compaction keeps unresolved, removes completed jobs';
   try {
     const qf = tmpFile('t10.jsonl');
     const j1 = { jobId: 'J1', filePath: '/a.pdf', fileSize: 0, fileMtime: 0, enqueuedAt: 1, origin: 't' };
@@ -326,10 +326,10 @@ async function test10_compactionPreservesUnresolved() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 11: Worker exception — activeScanCount and pendingPaths cleaned up
+// Test 11: Worker exception - activeScanCount and pendingPaths cleaned up
 // ─────────────────────────────────────────────────────────────────────────────
 async function test11_workerExceptionCleanup() {
-  const label = 'T11 — worker exception cleans up activeScanCount and pendingPaths';
+  const label = 'T11 - worker exception cleans up activeScanCount and pendingPaths';
   try {
     const q = loadQueue();
     const qf = tmpFile('t11.jsonl');
@@ -362,7 +362,7 @@ async function test11_workerExceptionCleanup() {
 // Test 12: Shutdown with pending overflow → PERSISTED_FOR_RESTART
 // ─────────────────────────────────────────────────────────────────────────────
 async function test12_shutdownWithPendingOverflow() {
-  const label = 'T12 — closeQueue returns PERSISTED_FOR_RESTART when disk has jobs';
+  const label = 'T12 - closeQueue returns PERSISTED_FOR_RESTART when disk has jobs';
   try {
     const q = loadQueue();
     const qf = tmpFile('t12.jsonl');
@@ -383,7 +383,7 @@ async function test12_shutdownWithPendingOverflow() {
 
     await sleep(30);  // let worker pick up /a
 
-    // Close — /a is active, /b is on disk
+    // Close - /a is active, /b is on disk
     const closePromise = q.closeQueue();
 
     // Release /a
@@ -400,7 +400,7 @@ async function test12_shutdownWithPendingOverflow() {
 // Test 13: DELIVERY_UNKNOWN jobs excluded from automatic recovery
 // ─────────────────────────────────────────────────────────────────────────────
 async function test13_deliveryUnknownNotRetried() {
-  const label = 'T13 — DELIVERY_UNKNOWN done record prevents job from re-loading on restart';
+  const label = 'T13 - DELIVERY_UNKNOWN done record prevents job from re-loading on restart';
   try {
     const qf = tmpFile('t13.jsonl');
     const j1 = { jobId: 'J1', filePath: '/a.pdf', fileSize: 0, fileMtime: 0, enqueuedAt: 1, origin: 't' };
@@ -425,7 +425,7 @@ async function test13_deliveryUnknownNotRetried() {
 // Test 14: Queue closure wakes blocked workers
 // ─────────────────────────────────────────────────────────────────────────────
 async function test14_closureWakesBlockedWorkers() {
-  const label = 'T14 — closeQueue resolves even when workers are idle (no deadlock)';
+  const label = 'T14 - closeQueue resolves even when workers are idle (no deadlock)';
   try {
     const q = loadQueue();
     const qf = tmpFile('t14.jsonl');
@@ -435,7 +435,7 @@ async function test14_closureWakesBlockedWorkers() {
       processor: async (job, signal) => 'completed',
     });
 
-    // No jobs — both workers are blocked on _waitForNotification
+    // No jobs - both workers are blocked on _waitForNotification
     const start = Date.now();
     const result = await q.closeQueue();
     const elapsed = Date.now() - start;
@@ -451,7 +451,7 @@ async function test14_closureWakesBlockedWorkers() {
 // Test 15: Repeated recovery without duplicate loading
 // ─────────────────────────────────────────────────────────────────────────────
 async function test15_repeatedRecoveryNoDuplicates() {
-  const label = 'T15 — calling _loadFromDisk twice returns same jobs, no duplicates';
+  const label = 'T15 - calling _loadFromDisk twice returns same jobs, no duplicates';
   try {
     const qf = tmpFile('t15.jsonl');
     const j1 = { jobId: 'J1', filePath: '/a.pdf', fileSize: 0, fileMtime: 0, enqueuedAt: 1, origin: 't' };
@@ -482,7 +482,7 @@ async function test15_repeatedRecoveryNoDuplicates() {
 // Test 16: Partial .new, valid queue file → .new discarded, queue intact
 // ─────────────────────────────────────────────────────────────────────────────
 async function test16_partialNewDiscarded() {
-  const label = 'T16 — truncated .new discarded, valid queue file preserved';
+  const label = 'T16 - truncated .new discarded, valid queue file preserved';
   try {
     const qf  = tmpFile('t16.jsonl');
     const newf = qf + '.new';
@@ -490,7 +490,7 @@ async function test16_partialNewDiscarded() {
 
     // Write a valid queue file
     fs.writeFileSync(qf, JSON.stringify({ type: 'enqueue', ...j1 }) + '\n', 'utf8');
-    // Write a truncated .new (no sentinel — simulates crash mid-writeFileSync)
+    // Write a truncated .new (no sentinel - simulates crash mid-writeFileSync)
     fs.writeFileSync(newf, '{"type":"enqueue","jobId":"J2","filePath":"/b.pdf","truncated', 'utf8');
 
     const q = loadQueue();
@@ -512,7 +512,7 @@ async function test16_partialNewDiscarded() {
 // Test 17: Valid .new, intact queue file → .new promoted
 // ─────────────────────────────────────────────────────────────────────────────
 async function test17_validNewPromoted() {
-  const label = 'T17 — valid .new (sentinel present) promoted over existing queue file';
+  const label = 'T17 - valid .new (sentinel present) promoted over existing queue file';
   try {
     const qf  = tmpFile('t17.jsonl');
     const newf = qf + '.new';
@@ -550,13 +550,13 @@ async function test17_validNewPromoted() {
 // Test 18: .bak present, queue file absent → .bak restored
 // ─────────────────────────────────────────────────────────────────────────────
 async function test18_bakRestoredWhenQueueMissing() {
-  const label = 'T18 — .bak restored when queue file is absent and no .new';
+  const label = 'T18 - .bak restored when queue file is absent and no .new';
   try {
     const qf  = tmpFile('t18.jsonl');
     const bakf = qf + '.bak';
     const j1 = { jobId: 'J1', filePath: '/a.pdf', fileSize: 0, fileMtime: 0, enqueuedAt: 1, origin: 't' };
 
-    // Only .bak exists — simulates crash after rename(_queueFile → .bak) but before rename(.new → _queueFile)
+    // Only .bak exists - simulates crash after rename(_queueFile → .bak) but before rename(.new → _queueFile)
     // In that case .new would exist too, but here we test the orphan .bak fallback (no .new)
     fs.writeFileSync(bakf, JSON.stringify({ type: 'enqueue', ...j1 }) + '\n', 'utf8');
     // No _queueFile, no .new
@@ -580,7 +580,7 @@ async function test18_bakRestoredWhenQueueMissing() {
 // Test 19: Corrupt .new, valid queue file → .new discarded, queue intact
 // ─────────────────────────────────────────────────────────────────────────────
 async function test19_corruptNewDiscarded() {
-  const label = 'T19 — corrupt .new (no sentinel) discarded, valid queue file preserved';
+  const label = 'T19 - corrupt .new (no sentinel) discarded, valid queue file preserved';
   try {
     const qf  = tmpFile('t19.jsonl');
     const newf = qf + '.new';
@@ -609,7 +609,7 @@ async function test19_corruptNewDiscarded() {
 // Test 20: Processor succeeds, done record fails → persistErrors=1
 // ─────────────────────────────────────────────────────────────────────────────
 async function test20_processorSucceedsDoneRecordFails() {
-  const label = 'T20 — processor success + done record failure → persistErrors=1, job unresolved';
+  const label = 'T20 - processor success + done record failure → persistErrors=1, job unresolved';
   try {
     const q = loadQueue();
     const qf = tmpFile('t20.jsonl');
@@ -640,7 +640,7 @@ async function test20_processorSucceedsDoneRecordFails() {
 // Test 21: Done records fail for all jobs → all jobs remain unresolved
 // ─────────────────────────────────────────────────────────────────────────────
 async function test21_allDoneRecordsFail() {
-  const label = 'T21 — all done record writes fail → all jobs unresolved after drain';
+  const label = 'T21 - all done record writes fail → all jobs unresolved after drain';
   try {
     const q = loadQueue();
     const qf = tmpFile('t21.jsonl');
@@ -672,7 +672,7 @@ async function test21_allDoneRecordsFail() {
 // Test 22: DELIVERY_UNKNOWN audit preserved through compaction; not retried
 // ─────────────────────────────────────────────────────────────────────────────
 async function test22_deliveryUnknownAuditPreservedInCompaction() {
-  const label = 'T22 — DU job preserved as audit record in compact file; not re-queued on restart';
+  const label = 'T22 - DU job preserved as audit record in compact file; not re-queued on restart';
   try {
     const qf = tmpFile('t22.jsonl');
     const j1 = { jobId: 'J1', filePath: '/a.pdf', fileSize: 0, fileMtime: 0, enqueuedAt: 1, origin: 't' };
@@ -720,7 +720,7 @@ async function test22_deliveryUnknownAuditPreservedInCompaction() {
 // Test 23: MAX_TOTAL_JOBS bound enforced including disk overflow
 // ─────────────────────────────────────────────────────────────────────────────
 async function test23_maxTotalJobsBoundEnforced() {
-  const label = 'T23 — MAX_TOTAL_JOBS=3 rejects 4th enqueue with capacity_exceeded';
+  const label = 'T23 - MAX_TOTAL_JOBS=3 rejects 4th enqueue with capacity_exceeded';
   try {
     const q = loadQueue();
     const qf = tmpFile('t23.jsonl');
@@ -752,7 +752,7 @@ async function test23_maxTotalJobsBoundEnforced() {
 // Test 24: Rejected admissions write no enqueue record to disk
 // ─────────────────────────────────────────────────────────────────────────────
 async function test24_rejectedAdmissionWritesNoRecord() {
-  const label = 'T24 — rejected admission (capacity_exceeded) writes no enqueue record';
+  const label = 'T24 - rejected admission (capacity_exceeded) writes no enqueue record';
   try {
     const q = loadQueue();
     const qf = tmpFile('t24.jsonl');
@@ -760,7 +760,7 @@ async function test24_rejectedAdmissionWritesNoRecord() {
 
     q.initQueue({ queueFile: qf, noWorkers: true, processor: async () => 'completed' });
 
-    q.enqueueFile('/a.pdf');         // admitted — 1 record
+    q.enqueueFile('/a.pdf');         // admitted - 1 record
     q.enqueueFile('/b.pdf');         // rejected capacity_exceeded
 
     const records = q._parseAllRecords(qf);
@@ -776,7 +776,7 @@ async function test24_rejectedAdmissionWritesNoRecord() {
 // Test 25: End-to-end restart recovery across fresh module instance
 // ─────────────────────────────────────────────────────────────────────────────
 async function test25_endToEndRestartRecovery() {
-  const label = 'T25 — fresh module instance recovers exactly the unresolved jobs';
+  const label = 'T25 - fresh module instance recovers exactly the unresolved jobs';
   try {
     const qf = tmpFile('t25.jsonl');
 
@@ -788,7 +788,7 @@ async function test25_endToEndRestartRecovery() {
         queueFile: qf,
         processor: async (job, signal) => {
           if (job.filePath === '/c.pdf') {
-            // Simulate a crash — don't return, don't throw, just hang for a bit.
+            // Simulate a crash - don't return, don't throw, just hang for a bit.
             // In this test we stop the queue before this can complete, so
             // we write the enqueue record but don't process it.
             await sleep(100000);
@@ -842,10 +842,10 @@ async function test25_endToEndRestartRecovery() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 26: Malformed middle JSONL record — valid records before and after parsed
+// Test 26: Malformed middle JSONL record - valid records before and after parsed
 // ─────────────────────────────────────────────────────────────────────────────
 async function test26_malformedMiddleRecordPreservesOthers() {
-  const label = 'T26 — malformed middle JSONL record is skipped; valid records before and after parsed';
+  const label = 'T26 - malformed middle JSONL record is skipped; valid records before and after parsed';
   try {
     const qf = tmpFile('t26.jsonl');
     const j1 = { jobId: 'J1', filePath: '/a.pdf', fileSize: 0, fileMtime: 0, enqueuedAt: 1, origin: 't' };
@@ -872,7 +872,7 @@ async function test26_malformedMiddleRecordPreservesOthers() {
 // Test 27: totalTracked reflects ALL disk paths after restart (FIX 1)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test27_totalTrackedCoversAllDiskPaths() {
-  const label = 'T27 — totalTracked reflects ALL disk paths after restart, not just memory-promoted';
+  const label = 'T27 - totalTracked reflects ALL disk paths after restart, not just memory-promoted';
   try {
     const qf = tmpFile('t27.jsonl');
 
@@ -903,11 +903,11 @@ async function test27_totalTrackedCoversAllDiskPaths() {
 // Test 28: New admission rejected when totalTracked >= MAX_TOTAL_JOBS after restart (FIX 1)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test28_admissionRejectedWhenAtCapacityAfterRestart() {
-  const label = 'T28 — new admission rejected (capacity_exceeded) when disk already fills MAX_TOTAL_JOBS';
+  const label = 'T28 - new admission rejected (capacity_exceeded) when disk already fills MAX_TOTAL_JOBS';
   try {
     const qf = tmpFile('t28.jsonl');
 
-    // Write 3 unresolved jobs — which is exactly MAX_TOTAL_JOBS for this test
+    // Write 3 unresolved jobs - which is exactly MAX_TOTAL_JOBS for this test
     let content = '';
     for (let i = 1; i <= 3; i++) {
       const job = { jobId: `J${i}`, filePath: `/file${i}.pdf`, fileSize: 0, fileMtime: 0, enqueuedAt: i, origin: 't' };
@@ -919,7 +919,7 @@ async function test28_admissionRejectedWhenAtCapacityAfterRestart() {
     q._setTestConfig({ MAX_TOTAL_JOBS: 3, MAX_MEMORY_QUEUE: 2 });
     q.initQueue({ queueFile: qf, noWorkers: true, processor: async () => 'completed' });
 
-    // All 3 slots are taken by disk jobs — a new admission must be rejected
+    // All 3 slots are taken by disk jobs - a new admission must be rejected
     const r = q.enqueueFile('/newfile.pdf');
     assert.strictEqual(r.admitted, false, 'new job should be rejected');
     assert.strictEqual(r.reason, 'capacity_exceeded',
@@ -933,11 +933,11 @@ async function test28_admissionRejectedWhenAtCapacityAfterRestart() {
 // Test 29: Disk-only path rejected as duplicate after restart (FIX 1)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test29_diskOnlyPathRejectedAsDuplicate() {
-  const label = 'T29 — disk-only path (beyond MAX_MEMORY_QUEUE) rejected as duplicate after restart';
+  const label = 'T29 - disk-only path (beyond MAX_MEMORY_QUEUE) rejected as duplicate after restart';
   try {
     const qf = tmpFile('t29.jsonl');
 
-    // Write 3 unresolved jobs — with MAX_MEMORY_QUEUE=1, jobs 2 and 3 are disk-only
+    // Write 3 unresolved jobs - with MAX_MEMORY_QUEUE=1, jobs 2 and 3 are disk-only
     const paths = ['/alpha.pdf', '/beta.pdf', '/gamma.pdf'];
     let content = '';
     for (let i = 0; i < paths.length; i++) {
@@ -954,7 +954,7 @@ async function test29_diskOnlyPathRejectedAsDuplicate() {
     assert.strictEqual(stats.totalTracked, 3, 'all 3 paths should be tracked');
     assert.strictEqual(stats.memoryPending, 1, 'only 1 path promoted to memory');
 
-    // /beta.pdf and /gamma.pdf are disk-only — trying to re-enqueue should fail as duplicate
+    // /beta.pdf and /gamma.pdf are disk-only - trying to re-enqueue should fail as duplicate
     const r1 = q.enqueueFile('/beta.pdf');
     assert.strictEqual(r1.admitted, false, '/beta.pdf should be rejected as duplicate');
     assert.strictEqual(r1.reason, 'duplicate');
@@ -971,13 +971,13 @@ async function test29_diskOnlyPathRejectedAsDuplicate() {
 // Test 30: Completing one job releases exactly one capacity slot (FIX 1)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test30_completingJobReleasesOneSlot() {
-  const label = 'T30 — completing one job releases exactly one capacity slot';
+  const label = 'T30 - completing one job releases exactly one capacity slot';
   try {
     const q = loadQueue();
     const qf = tmpFile('t30.jsonl');
     q._setTestConfig({ MAX_TOTAL_JOBS: 2, MAX_MEMORY_QUEUE: 10 });
 
-    // Enqueue 2 jobs — fills capacity
+    // Enqueue 2 jobs - fills capacity
     const processed = [];
     q.initQueue({
       queueFile: qf,
@@ -1014,7 +1014,7 @@ async function test30_completingJobReleasesOneSlot() {
 // Test 31: Memory queue stays bounded by MAX_MEMORY_QUEUE during restart recovery (FIX 1)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test31_memQueueBoundedDuringRestartRecovery() {
-  const label = 'T31 — memQueue never exceeds MAX_MEMORY_QUEUE during restart recovery';
+  const label = 'T31 - memQueue never exceeds MAX_MEMORY_QUEUE during restart recovery';
   try {
     const qf = tmpFile('t31.jsonl');
 
@@ -1044,7 +1044,7 @@ async function test31_memQueueBoundedDuringRestartRecovery() {
 // Test 32: _isValidCompactFileStrict returns true for valid compact file (FIX 2)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test32_strictValidatorAcceptsValidCompactFile() {
-  const label = 'T32 — _isValidCompactFileStrict returns true for a well-formed compact file';
+  const label = 'T32 - _isValidCompactFileStrict returns true for a well-formed compact file';
   try {
     const qf = tmpFile('t32.jsonl');
     const j1 = { jobId: 'J1', filePath: '/a.pdf', fileSize: 0, fileMtime: 0, enqueuedAt: 1, origin: 't' };
@@ -1065,7 +1065,7 @@ async function test32_strictValidatorAcceptsValidCompactFile() {
 // Test 33: Corrupt middle record passes tolerant, fails strict (FIX 2)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test33_corruptMiddleRecordPassesTolerantFailsStrict() {
-  const label = 'T33 — corrupt middle record passes tolerant _isValidCompactFile, fails strict';
+  const label = 'T33 - corrupt middle record passes tolerant _isValidCompactFile, fails strict';
   try {
     const qf = tmpFile('t33.jsonl');
     const j1 = { jobId: 'J1', filePath: '/a.pdf', fileSize: 0, fileMtime: 0, enqueuedAt: 1, origin: 't' };
@@ -1082,9 +1082,9 @@ async function test33_corruptMiddleRecordPassesTolerantFailsStrict() {
     const strict   = q._isValidCompactFileStrict(qf);
 
     assert.strictEqual(tolerant, true,
-      '_isValidCompactFile (tolerant) should pass — last parseable record is sentinel');
+      '_isValidCompactFile (tolerant) should pass - last parseable record is sentinel');
     assert.strictEqual(strict, false,
-      '_isValidCompactFileStrict should fail — corrupt middle record');
+      '_isValidCompactFileStrict should fail - corrupt middle record');
 
     ok(label);
   } catch (e) { fail(label, e.message); }
@@ -1094,7 +1094,7 @@ async function test33_corruptMiddleRecordPassesTolerantFailsStrict() {
 // Test 34: Truncated record before sentinel → strict returns false (FIX 2)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test34_truncatedRecordBeforeSentinelFailsStrict() {
-  const label = 'T34 — truncated record before sentinel → _isValidCompactFileStrict returns false';
+  const label = 'T34 - truncated record before sentinel → _isValidCompactFileStrict returns false';
   try {
     const qf = tmpFile('t34.jsonl');
     fs.writeFileSync(qf,
@@ -1114,7 +1114,7 @@ async function test34_truncatedRecordBeforeSentinelFailsStrict() {
 // Test 35: Missing sentinel → strict returns false (FIX 2)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test35_missingSentinelFailsStrict() {
-  const label = 'T35 — file without sentinel → _isValidCompactFileStrict returns false';
+  const label = 'T35 - file without sentinel → _isValidCompactFileStrict returns false';
   try {
     const qf = tmpFile('t35.jsonl');
     const j1 = { jobId: 'J1', filePath: '/a.pdf', fileSize: 0, fileMtime: 0, enqueuedAt: 1, origin: 't' };
@@ -1134,7 +1134,7 @@ async function test35_missingSentinelFailsStrict() {
 // Test 36: Duplicate sentinel → strict returns false (FIX 2)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test36_duplicateSentinelFailsStrict() {
-  const label = 'T36 — duplicate sentinel → _isValidCompactFileStrict returns false';
+  const label = 'T36 - duplicate sentinel → _isValidCompactFileStrict returns false';
   try {
     const qf = tmpFile('t36.jsonl');
     const j1 = { jobId: 'J1', filePath: '/a.pdf', fileSize: 0, fileMtime: 0, enqueuedAt: 1, origin: 't' };
@@ -1156,7 +1156,7 @@ async function test36_duplicateSentinelFailsStrict() {
 // Test 37: Record after sentinel → strict returns false (FIX 2)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test37_recordAfterSentinelFailsStrict() {
-  const label = 'T37 — record after sentinel → _isValidCompactFileStrict returns false';
+  const label = 'T37 - record after sentinel → _isValidCompactFileStrict returns false';
   try {
     const qf = tmpFile('t37.jsonl');
     const j1 = { jobId: 'J1', filePath: '/a.pdf', fileSize: 0, fileMtime: 0, enqueuedAt: 1, origin: 't' };
@@ -1179,7 +1179,7 @@ async function test37_recordAfterSentinelFailsStrict() {
 // Test 38: Enqueue record missing jobId → strict returns false (FIX 2)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test38_enqueueRecordMissingJobIdFailsStrict() {
-  const label = 'T38 — enqueue record without jobId → _isValidCompactFileStrict returns false';
+  const label = 'T38 - enqueue record without jobId → _isValidCompactFileStrict returns false';
   try {
     const qf = tmpFile('t38.jsonl');
     // Valid JSON but jobId is absent
@@ -1200,7 +1200,7 @@ async function test38_enqueueRecordMissingJobIdFailsStrict() {
 // Test 39: .new strict-invalid but tolerant-valid → discarded, canonical preserved (FIX 2)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test39_newStrictInvalidTolerntValidDiscardedCanonicalPreserved() {
-  const label = 'T39 — .new with corrupt middle record (tolerant-valid) → discarded, canonical preserved';
+  const label = 'T39 - .new with corrupt middle record (tolerant-valid) → discarded, canonical preserved';
   try {
     const qf  = tmpFile('t39.jsonl');
     const newf = qf + '.new';
@@ -1210,7 +1210,7 @@ async function test39_newStrictInvalidTolerntValidDiscardedCanonicalPreserved() 
     // Canonical queue file with J1
     fs.writeFileSync(qf, JSON.stringify({ type: 'enqueue', ...j1 }) + '\n', 'utf8');
 
-    // .new has a corrupt middle record — passes tolerant (last parseable record is sentinel)
+    // .new has a corrupt middle record - passes tolerant (last parseable record is sentinel)
     // but FAILS strict (corrupt line present)
     fs.writeFileSync(newf,
       JSON.stringify({ type: 'enqueue', ...j3 }) + '\n' +
@@ -1239,7 +1239,7 @@ async function test39_newStrictInvalidTolerntValidDiscardedCanonicalPreserved() 
 // Test 40: .new strict-invalid, _queueFile absent, .bak valid → .bak restored (FIX 2)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test40_newInvalidQueueAbsentBakRestored() {
-  const label = 'T40 — .new invalid + _queueFile absent + .bak valid → .bak restored as _queueFile';
+  const label = 'T40 - .new invalid + _queueFile absent + .bak valid → .bak restored as _queueFile';
   try {
     const qf  = tmpFile('t40.jsonl');
     const newf = qf + '.new';
@@ -1274,7 +1274,7 @@ async function test40_newInvalidQueueAbsentBakRestored() {
 // Test 41: Second initQueue call throws 'already initialized' (FIX 3)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test41_doubleInitThrows() {
-  const label = "T41 — second initQueue call throws 'already initialized'";
+  const label = "T41 - second initQueue call throws 'already initialized'";
   try {
     const q = loadQueue();
     const qf = tmpFile('t41.jsonl');
@@ -1301,7 +1301,7 @@ async function test41_doubleInitThrows() {
 // Test 42: Unknown record type before valid sentinel → strict false (FIX 1)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test42_unknownRecordTypeFailsStrict() {
-  const label = 'T42 — unknown record type before sentinel → _isValidCompactFileStrict false';
+  const label = 'T42 - unknown record type before sentinel → _isValidCompactFileStrict false';
   try {
     const qf = tmpFile('t42.jsonl');
     const j1 = { jobId: 'J1', filePath: '/a.pdf', fileSize: 0, fileMtime: 0, enqueuedAt: 1, origin: 't' };
@@ -1322,7 +1322,7 @@ async function test42_unknownRecordTypeFailsStrict() {
 // Test 43: Enqueue record with missing or wrong-typed required field (FIX 1)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test43_enqueueWithBadFieldFailsStrict() {
-  const label = 'T43 — enqueue with missing/wrong-typed field → strict false';
+  const label = 'T43 - enqueue with missing/wrong-typed field → strict false';
   try {
     const q = loadQueue();
     const sentinel = JSON.stringify({ type: 'compact_complete', timestamp: Date.now() });
@@ -1356,7 +1356,7 @@ async function test43_enqueueWithBadFieldFailsStrict() {
 // Test 44: Done record with missing or wrong-typed required field (FIX 1)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test44_doneWithBadFieldFailsStrict() {
-  const label = 'T44 — done with missing/wrong-typed field → strict false';
+  const label = 'T44 - done with missing/wrong-typed field → strict false';
   try {
     const q = loadQueue();
     const j1 = { jobId: 'J1', filePath: '/a.pdf', fileSize: 0, fileMtime: 0, enqueuedAt: 1, origin: 't' };
@@ -1386,7 +1386,7 @@ async function test44_doneWithBadFieldFailsStrict() {
 // Test 45: Done record referencing nonexistent enqueue jobId (FIX 1)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test45_doneWithoutMatchingEnqueueFailsStrict() {
-  const label = 'T45 — done referring to nonexistent enqueue jobId → strict false';
+  const label = 'T45 - done referring to nonexistent enqueue jobId → strict false';
   try {
     const q = loadQueue();
     const j1 = { jobId: 'J1', filePath: '/a.pdf', fileSize: 0, fileMtime: 0, enqueuedAt: 1, origin: 't' };
@@ -1407,7 +1407,7 @@ async function test45_doneWithoutMatchingEnqueueFailsStrict() {
 // Test 46: Duplicate enqueue for same jobId → strict false (FIX 1)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test46_duplicateEnqueueFailsStrict() {
-  const label = 'T46 — duplicate enqueue for same jobId → strict false';
+  const label = 'T46 - duplicate enqueue for same jobId → strict false';
   try {
     const q = loadQueue();
     const j1 = { jobId: 'J1', filePath: '/a.pdf', fileSize: 0, fileMtime: 0, enqueuedAt: 1, origin: 't' };
@@ -1427,7 +1427,7 @@ async function test46_duplicateEnqueueFailsStrict() {
 // Test 47: Valid enqueue/done DU pair passes strict validator (FIX 1)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test47_validEnqueueDonePairPassesStrict() {
-  const label = 'T47 — valid enqueue/done (DELIVERY_UNKNOWN audit pair) passes strict';
+  const label = 'T47 - valid enqueue/done (DELIVERY_UNKNOWN audit pair) passes strict';
   try {
     const q = loadQueue();
     const j1 = { jobId: 'J1', filePath: '/a.pdf', fileSize: 0, fileMtime: 0, enqueuedAt: 1, origin: 't' };
@@ -1444,14 +1444,14 @@ async function test47_validEnqueueDonePairPassesStrict() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 48: Mixed completed/pending/DU jobs after restart — exact outstanding capacity (FIX 1)
+// Test 48: Mixed completed/pending/DU jobs after restart - exact outstanding capacity (FIX 1)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test48_mixedJobTypesAfterRestart() {
-  const label = 'T48 — mixed completed/pending/DU after restart: only pending counted in capacity';
+  const label = 'T48 - mixed completed/pending/DU after restart: only pending counted in capacity';
   try {
     const qf = tmpFile('t48.jsonl');
     // J1 completed: not outstanding after restart
-    // J2 pending: outstanding — occupies one capacity slot
+    // J2 pending: outstanding - occupies one capacity slot
     // J3 delivery_unknown: not outstanding after restart (terminal)
     const j1 = { jobId: 'J1', filePath: '/completed.pdf', fileSize: 0, fileMtime: 0, enqueuedAt: 1, origin: 't' };
     const j2 = { jobId: 'J2', filePath: '/pending.pdf',   fileSize: 0, fileMtime: 0, enqueuedAt: 2, origin: 't' };
@@ -1471,7 +1471,7 @@ async function test48_mixedJobTypesAfterRestart() {
     const stats = q.queueStats();
     assert.strictEqual(stats.totalTracked, 1, 'only J2 (pending) should be tracked');
 
-    // Pending path is a duplicate — it's in _pendingPaths
+    // Pending path is a duplicate - it's in _pendingPaths
     const rPending = q.enqueueFile('/pending.pdf');
     assert.strictEqual(rPending.admitted, false);
     assert.strictEqual(rPending.reason, 'duplicate', 'pending path should be duplicate');
@@ -1489,10 +1489,10 @@ async function test48_mixedJobTypesAfterRestart() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 49: Persist-fail job after restart — capacity consumed + path is duplicate (FIX 1)
+// Test 49: Persist-fail job after restart - capacity consumed + path is duplicate (FIX 1)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test49_persistFailAfterRestart() {
-  const label = 'T49 — persist-fail job after restart: slot still consumed, path is duplicate';
+  const label = 'T49 - persist-fail job after restart: slot still consumed, path is duplicate';
   try {
     const qf = tmpFile('t49.jsonl');
 
@@ -1508,7 +1508,7 @@ async function test49_persistFailAfterRestart() {
       await q.closeQueue();
     }
 
-    // Phase 2: restart — job is still on disk (no done record was written)
+    // Phase 2: restart - job is still on disk (no done record was written)
     {
       const q2 = loadQueue();
       q2.initQueue({ queueFile: qf, noWorkers: true, processor: async () => 'completed' });
@@ -1517,7 +1517,7 @@ async function test49_persistFailAfterRestart() {
       assert.strictEqual(stats.totalTracked, 1,
         'persist-fail job should be tracked after restart (slot consumed)');
 
-      // Same path is a duplicate — it was reconstructed into _pendingPaths
+      // Same path is a duplicate - it was reconstructed into _pendingPaths
       const rDup = q2.enqueueFile('/persist-fail.pdf');
       assert.strictEqual(rDup.admitted, false);
       assert.strictEqual(rDup.reason, 'duplicate',
@@ -1536,7 +1536,7 @@ async function test49_persistFailAfterRestart() {
 // Test 50: Reset followed by reinitialization on the same module instance (FIX 3)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test50_resetAndReinitOnSameInstance() {
-  const label = 'T50 — _resetForTests() + initQueue() on same module instance works correctly';
+  const label = 'T50 - _resetForTests() + initQueue() on same module instance works correctly';
   try {
     const q = loadQueue();
     const qf1 = tmpFile('t50a.jsonl');
@@ -1552,7 +1552,7 @@ async function test50_resetAndReinitOnSameInstance() {
     q._resetForTests();
     assert.strictEqual(q.queueStats().totalTracked, 0, 'stats should be cleared after reset');
 
-    // Second init on the same module instance — should not throw
+    // Second init on the same module instance - should not throw
     q.initQueue({ queueFile: qf2, noWorkers: true, processor: async () => 'completed' });
 
     // State from the first session is gone
@@ -1574,7 +1574,7 @@ async function test50_resetAndReinitOnSameInstance() {
 //          safely rejected; old worker cannot mutate the new session (FIX 3)
 // ─────────────────────────────────────────────────────────────────────────────
 async function test51_resetRejectedWhileProcessorActive() {
-  const label = 'T51 — _resetForTests() throws while real processor active; old worker cannot mutate new session';
+  const label = 'T51 - _resetForTests() throws while real processor active; old worker cannot mutate new session';
   try {
     const q   = loadQueue();
     const qf1 = tmpFile('t51a.jsonl');
@@ -1600,7 +1600,7 @@ async function test51_resetRejectedWhileProcessorActive() {
     // Wait until the processor has actually started executing.
     while (!processorStarted) await sleep(5);
 
-    // Attempt reset while the processor is blocked — must throw.
+    // Attempt reset while the processor is blocked - must throw.
     let resetThrew = false;
     let resetMsg   = '';
     try { q._resetForTests(); }
@@ -1611,7 +1611,7 @@ async function test51_resetRejectedWhileProcessorActive() {
     assert.ok(resetMsg.includes('active'),
       `error message should mention active processors, got: "${resetMsg}"`);
 
-    // Queue state must be completely unchanged — the job is still processing.
+    // Queue state must be completely unchanged - the job is still processing.
     const statsAfterRejectedReset = q.queueStats();
     assert.ok(statsAfterRejectedReset.activeScanCount >= 1,
       'activeScanCount must still be >= 1 after a rejected reset');
@@ -1621,7 +1621,7 @@ async function test51_resetRejectedWhileProcessorActive() {
     const closeResult = await q.closeQueue();
     assert.strictEqual(closeResult.outcome, 'DRAINED');
 
-    // Now _activeScanCount is 0 — reset must succeed.
+    // Now _activeScanCount is 0 - reset must succeed.
     q._resetForTests();
 
     // Start a new session on the same module instance.

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * phase1-config01-test.js — CONFIG-01 fix verification
+ * phase1-config01-test.js - CONFIG-01 fix verification
  *
  * Verifies that the Electron agent's HTTP clients (watcher.js, uploader.js)
  * use whatever URL is provided via process.env.BTI_API_URL, and that the
@@ -25,7 +25,7 @@ function ok(label)        { console.log(`  ✓ ${label}`); passed++; }
 function fail(label, msg) { console.error(`  ✗ ${label}\n    ${msg}`); failed++; }
 
 console.log('');
-console.log('=== Phase 1 — CONFIG-01: Backend URL Configuration ===');
+console.log('=== Phase 1 - CONFIG-01: Backend URL Configuration ===');
 console.log(`Start time: ${new Date().toISOString()}`);
 console.log('');
 
@@ -41,7 +41,7 @@ function loadFresh(moduleName, apiUrl) {
     return require(`../${moduleName}`);
 }
 
-// ── T1: uploader.js — explicit URL ───────────────────────────────────────────
+// ── T1: uploader.js - explicit URL ───────────────────────────────────────────
 console.log('--- [T1] uploader.js captures BTI_API_URL at load time ---');
 {
     const TEST_URL = 'http://bti-server.internal:9000/api/v1';
@@ -55,7 +55,7 @@ console.log('--- [T1] uploader.js captures BTI_API_URL at load time ---');
     } catch (e) { fail('T1', e.message); }
 }
 
-// ── T2: uploader.js — default fallback when BTI_API_URL is unset ─────────────
+// ── T2: uploader.js - default fallback when BTI_API_URL is unset ─────────────
 console.log('--- [T2] uploader.js fallback when BTI_API_URL is unset ---');
 {
     const { BACKUP_ENDPOINT } = loadFresh('uploader', undefined);
@@ -117,7 +117,7 @@ console.log('--- [T4] main.js reads server_url from agent-config.json ---');
     }
 }
 
-// ── T5: API prefix normalization — no duplicate /api/v1 ──────────────────────
+// ── T5: API prefix normalization - no duplicate /api/v1 ──────────────────────
 console.log('--- [T5] No duplicated /api/v1 in constructed endpoints ---');
 {
     const BASE = 'http://myserver:8000/api/v1';

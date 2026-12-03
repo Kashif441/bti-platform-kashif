@@ -1,8 +1,8 @@
-The browser never directly calls the model. There are two separate flows — let me show both clearly.
+The browser never directly calls the model. There are two separate flows - let me show both clearly.
 
 ---
 
-## Flow 1 — Risk Score (Automatic, Browser Just Displays)
+## Flow 1 - Risk Score (Automatic, Browser Just Displays)
 
 The ML model already ran **before** the browser ever sees anything. The browser only fetches the saved result.
 
@@ -37,12 +37,12 @@ REACT BROWSER (Analyst)
       ↓  GET /alerts  (15-second polling)
       
       → shows alert card with score, severity, user, hostname
-         model already ran — browser just reads the saved row
+         model already ran - browser just reads the saved row
 ```
 
 ---
 
-## Flow 2 — SHAP Explain (Analyst Clicks "Explain" Button)
+## Flow 2 - SHAP Explain (Analyst Clicks "Explain" Button)
 
 This is the only time the browser **directly triggers** a model call:
 
@@ -94,7 +94,7 @@ bti_backend container
         └── feature_columns.json  ← must match 13 FEATURE_NAMES exactly
 ```
 
-These are loaded once at container startup — `XGBoostService.get_instance()` and `LSTMService.get_instance()` are singletons. Every prediction reuses the same loaded model in memory.
+These are loaded once at container startup - `XGBoostService.get_instance()` and `LSTMService.get_instance()` are singletons. Every prediction reuses the same loaded model in memory.
 
 ---
 
@@ -108,5 +108,5 @@ These are loaded once at container startup — `XGBoostService.get_instance()` a
 | Worker → XGBoost | `model.predict(feature_vector)` → anomaly score |
 | Worker → DB | Saves score, creates alert if HIGH/CRITICAL |
 | DB → browser | SSE push or 15s poll, browser reads saved result |
-| Browser → SHAP | Only on demand — analyst clicks Explain |
+| Browser → SHAP | Only on demand - analyst clicks Explain |
 | SHAP → browser | Top 5 feature contributions + MITRE mapping |

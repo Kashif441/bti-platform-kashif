@@ -198,7 +198,7 @@ def poll_drive_activity():
         if not page_token:
             break
 
-    print(f"\n✅  Done — shipped {total} Drive activity events to BTI backend.")
+    print(f"\n✅  Done - shipped {total} Drive activity events to BTI backend.")
 
 
 if __name__ == "__main__":

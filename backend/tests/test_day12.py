@@ -22,7 +22,7 @@ except Exception as e:
 
 def run_day12_tests():
     print("=" * 80)
-    print("🚀 BTI PLATFORM — DAY 12 SPRINT VERIFICATION SUITE (KASHIF & HAMZA)")
+    print("🚀 BTI PLATFORM - DAY 12 SPRINT VERIFICATION SUITE (KASHIF & HAMZA)")
     print("=" * 80)
 
     # 1. Kashif: Department Heatmap

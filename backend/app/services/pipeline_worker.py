@@ -23,7 +23,7 @@ def process_event_risk(
         signal_b = baseline_svc.compute_deviation(user_id)
         logger.debug("Signal B for %s: %.4f", user_id, signal_b)
     except Exception as exc:
-        logger.warning("Signal B failed for %s (%s) — defaulting to 0.0", user_id, exc)
+        logger.warning("Signal B failed for %s (%s) - defaulting to 0.0", user_id, exc)
         signal_b = 0.0
 
     # Signal C: Context score

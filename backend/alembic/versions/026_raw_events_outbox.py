@@ -1,4 +1,4 @@
-"""026 — transactional outbox for raw_events publishing (IDEM-01 Phase 2)
+"""026 - transactional outbox for raw_events publishing (IDEM-01 Phase 2)
 
 Revision ID: 026
 Revises: 025

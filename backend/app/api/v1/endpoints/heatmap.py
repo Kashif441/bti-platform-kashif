@@ -1,6 +1,6 @@
 """
 app/api/v1/endpoints/heatmap.py
-M8 Heatmap — departmental risk posture built from real risk scores.
+M8 Heatmap - departmental risk posture built from real risk scores.
 
 Departments come from the users/departments tables (monitored ids such as
 'alice_chen' match the user alice.chen@...). Accounts that match no employee are
@@ -21,10 +21,11 @@ from app.models.user import User, Department
 from app.models.risk import RiskScore
 from app.models.event import NormalizedEvent
 from app.api.v1.endpoints.auth import get_current_user
+from app.services.access import require_roles, MANAGER_ROLES
 from app.services.risk_engine import sigmoid_transform, to_display_score, classify_band
 
 logger = logging.getLogger("bti.heatmap")
-router = APIRouter(tags=["Heatmap — M8"])
+router = APIRouter(tags=["Heatmap - M8"])
 
 UNASSIGNED = "Unassigned"
 
@@ -67,6 +68,7 @@ def _collect(db: Session):
 
 @router.get("/departments", status_code=200)
 def get_department_risk(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_roles(current_user, MANAGER_ROLES)
     latest, _, events, dept_of = _collect(db)
 
     members: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
@@ -101,6 +103,7 @@ def get_department_grid(days: Optional[int] = Query(None, ge=1, le=90), db: Sess
                         current_user: User = Depends(get_current_user)):
     """Department x day matrix ending on the most recent scored day.
     Without `days`, it spans all scored days (capped at 30)."""
+    require_roles(current_user, MANAGER_ROLES)
     _, daily, _, dept_of = _collect(db)
     all_days = [d for per_user in daily.values() for d in per_user]
     if not all_days:
@@ -133,6 +136,7 @@ def get_department_grid(days: Optional[int] = Query(None, ge=1, le=90), db: Sess
 @router.get("/departments/{department}/trend", status_code=200)
 def get_department_trend(department: str, days: Optional[int] = Query(None, ge=1, le=90), db: Session = Depends(get_db),
                          current_user: User = Depends(get_current_user)):
+    require_roles(current_user, MANAGER_ROLES)
     grid = get_department_grid(days, db, current_user)
     row: Optional[Dict[str, Any]] = next((r for r in grid["rows"] if r["department"] == department), None)
     if row is None:

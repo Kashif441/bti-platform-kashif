@@ -1,4 +1,4 @@
-# 📊 BTI Platform — Day 3 Sprint Report
+# 📊 BTI Platform - Day 3 Sprint Report
 **Date:** 2026-09-15  
 **Sprint:** Day 3 of 15  
 **Theme:** M1 Log Ingestion + LSTM Autoencoder Training + S3/MinIO Setup  
@@ -22,7 +22,7 @@ Day 3 achieved full completion of the deep learning sequence modeling phase, con
 ## 🧠 Machine Learning: LSTM Autoencoder (M3 / Moueed)
 
 ### 1. Training Setup & Architecture
-* **Dataset:** Daily aggregated feature matrix from Day 2 (`features_v1.csv` — 330,452 rows across 1,000 users).
+* **Dataset:** Daily aggregated feature matrix from Day 2 (`features_v1.csv` - 330,452 rows across 1,000 users).
 * **Temporal Modeling:** 10-day sliding window sequences ($10 \times 13$ features).
 * **Philosophy:** Unsupervised anomaly detection. The autoencoder was trained **strictly on normal user sequences** ($y = 0$, 306,632 sequences) so it learns baseline enterprise behavior patterns. Any high reconstruction loss at test time signals an anomalous/insider event.
 * **Architecture:**
@@ -48,7 +48,7 @@ Reconstruction errors computed on full evaluation sequences ($N = 321,452$):
 |---|:---:|:---:|
 | **Normal Behavior** | `0.001124` | `0.001362` |
 | **Insider Threats** | `0.001808` | `0.002055` |
-| **Separation Factor** | **1.61× Higher Error for Insiders** | — |
+| **Separation Factor** | **1.61× Higher Error for Insiders** | - |
 
 * **Anomaly Threshold (95th percentile of normal reconstruction):** `0.003902`
 

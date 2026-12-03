@@ -1,9 +1,9 @@
 /**
  * file-scanner.js
  * Two-layer file threat scanner:
- *   Layer 1 — Extension-based risk classification
- *   Layer 2 — Magic bytes real type detection (file-type)
- *   Layer 3 — VirusTotal SHA256 hash lookup (known malware DB)
+ *   Layer 1 - Extension-based risk classification
+ *   Layer 2 - Magic bytes real type detection (file-type)
+ *   Layer 3 - VirusTotal SHA256 hash lookup (known malware DB)
  */
 
 const crypto = require('crypto');
@@ -110,11 +110,11 @@ async function checkVirusTotal(hash) {
 
     } catch (err) {
         if (err.response?.status === 404) {
-            // Hash not in VT database — unknown file, not confirmed clean
+            // Hash not in VT database - unknown file, not confirmed clean
             return { checked: true, malicious: 0, suspicious: 0, unknown: true };
         }
         if (err.response?.status === 429) {
-            console.warn('[SCANNER] VirusTotal rate limit hit — skipping VT check');
+            console.warn('[SCANNER] VirusTotal rate limit hit - skipping VT check');
             return { checked: false, reason: 'rate_limited' };
         }
         console.warn(`[SCANNER] VirusTotal error: ${err.message}`);
@@ -134,7 +134,7 @@ async function scanFile(filePath) {
 
     console.log(`[SCANNER] Scanning: ${filename}`);
 
-    // Layer 2 — real type detection
+    // Layer 2 - real type detection
     const realType    = await detectRealType(filePath);
     const realExt     = realType ? `.${realType.ext}` : ext;
     const isDisguised = realType && realExt !== ext && EXT_CRITICAL.has(realExt);
@@ -143,7 +143,7 @@ async function scanFile(filePath) {
         console.warn(`[SCANNER] ⚠️  DISGUISED FILE: ${filename} claims ${ext} but is actually ${realExt}`);
     }
 
-    // Layer 3 — VirusTotal
+    // Layer 3 - VirusTotal
     const sha256   = await computeSHA256(filePath);
     const vtResult = await checkVirusTotal(sha256);
 
@@ -189,13 +189,13 @@ async function scanFile(filePath) {
 
     // Console summary
     if (isMalicious) {
-        console.error(`[SCANNER] 🔴 MALICIOUS: ${filename} — ${vtResult.malicious} engines — ${vtResult.threat_name || 'unknown threat'}`);
+        console.error(`[SCANNER] 🔴 MALICIOUS: ${filename} - ${vtResult.malicious} engines - ${vtResult.threat_name || 'unknown threat'}`);
     } else if (isDisguised) {
         console.error(`[SCANNER] 🟠 DISGUISED: ${filename} pretends to be ${ext} but is ${realExt}`);
     } else if (isSuspicious) {
-        console.warn(`[SCANNER] 🟡 SUSPICIOUS: ${filename} — ${vtResult.suspicious} engines flagged it`);
+        console.warn(`[SCANNER] 🟡 SUSPICIOUS: ${filename} - ${vtResult.suspicious} engines flagged it`);
     } else {
-        console.log(`[SCANNER] ✅ ${filename} — tier=${finalTier} vt=${vtResult.checked ? 'clean' : 'skipped'}`);
+        console.log(`[SCANNER] ✅ ${filename} - tier=${finalTier} vt=${vtResult.checked ? 'clean' : 'skipped'}`);
     }
 
     return result;

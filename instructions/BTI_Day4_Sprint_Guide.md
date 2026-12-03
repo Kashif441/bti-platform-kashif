@@ -1,6 +1,6 @@
-# 🚀 BTI Platform — Day 4 Sprint Guide
+# 🚀 BTI Platform - Day 4 Sprint Guide
 **Date:** 2026-09-16 (Day 4 of 15)  
-**Phase:** Phase 2 — Core ML Pipeline  
+**Phase:** Phase 2 - Core ML Pipeline  
 **Theme:** M2 Behavioral Baseline + M3 Inference Services + Incident Management  
 **Branch:** `feature/moueed-m3-m4-m5`  
 
@@ -452,11 +452,11 @@ alembic upgrade head
 
 ### 2. Incident API Router (`backend/app/routers/incidents.py`)
 Exposes:
-* `POST /api/v1/incidents` — Auto-created when risk score $> 0.70$
-* `GET /api/v1/incidents` — Triage list view for SOC analysts
-* `GET /api/v1/incidents/{id}` — Case detail view with audit timeline
-* `PUT /api/v1/incidents/{id}/status` — Status workflow transition
-* `PUT /api/v1/incidents/{id}/assign` — SOC analyst assignment
+* `POST /api/v1/incidents` - Auto-created when risk score $> 0.70$
+* `GET /api/v1/incidents` - Triage list view for SOC analysts
+* `GET /api/v1/incidents/{id}` - Case detail view with audit timeline
+* `PUT /api/v1/incidents/{id}/status` - Status workflow transition
+* `PUT /api/v1/incidents/{id}/assign` - SOC analyst assignment
 
 ---
 

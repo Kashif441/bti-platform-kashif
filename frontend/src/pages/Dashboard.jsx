@@ -89,7 +89,7 @@ function MetricBubble({ value, label, icon: Icon, color, size = 88, style, loadi
       ) : (
         <p className="font-black leading-none font-mono"
           style={{ color, fontSize: size >= 105 ? 22 : size >= 88 ? 19 : 16 }}>
-          {value ?? '—'}
+          {value ?? '-'}
         </p>
       )}
       <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400 mt-0.5 leading-tight px-2 text-center">{label}</p>
@@ -220,12 +220,12 @@ export default function Dashboard() {
         <div className="absolute inset-0 pointer-events-none"
           style={{ backgroundImage: 'radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1px)', backgroundSize: '28px 28px' }} />
 
-        {/* Radial glow — cyan matches landing/login accent */}
+        {/* Radial glow - cyan matches landing/login accent */}
         <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
           <div style={{ width: 420, height: 420, background: 'radial-gradient(circle, rgba(14,165,233,0.12) 0%, transparent 65%)', borderRadius: '50%' }} />
         </div>
 
-        {/* Concentric rings — cyan matches #38bdf8 landing/login accent */}
+        {/* Concentric rings - cyan matches #38bdf8 landing/login accent */}
         <div className="absolute inset-0 pointer-events-none">
           {[78, 128, 178, 230].map((r, i) => (
             <div key={r} className="absolute rounded-full" style={{
@@ -287,7 +287,7 @@ export default function Dashboard() {
           </p>
         </div>
 
-        {/* Metric bubbles — desktop/tablet only */}
+        {/* Metric bubbles - desktop/tablet only */}
         {BUBBLE_POSITIONS.map((pos, i) => {
           const b = bubbles[i]
           if (!b) return null
@@ -312,14 +312,14 @@ export default function Dashboard() {
             <div key={b.label} className="flex flex-col items-center gap-0.5">
               {loading
                 ? <div className="w-7 h-3 rounded shimmer" />
-                : <p className="font-black font-mono text-[13px] leading-none" style={{ color: '#38bdf8' }}>{b.value ?? '—'}</p>
+                : <p className="font-black font-mono text-[13px] leading-none" style={{ color: '#38bdf8' }}>{b.value ?? '-'}</p>
               }
               <p className="text-[8px] font-semibold uppercase tracking-wide" style={{ color: 'rgba(255,255,255,0.45)' }}>{b.label}</p>
             </div>
           ))}
         </div>
 
-        {/* Insights card — floating left, hidden on mobile */}
+        {/* Insights card - floating left, hidden on mobile */}
         <div
           className="hidden sm:block absolute z-20"
           style={{
@@ -340,7 +340,7 @@ export default function Dashboard() {
           <p className="text-[10px] text-slate-500 leading-snug">{insightText}</p>
         </div>
 
-        {/* Risk posture card — floating right, hidden on mobile */}
+        {/* Risk posture card - floating right, hidden on mobile */}
         <div
           className="hidden sm:block absolute z-20"
           style={{
@@ -372,7 +372,7 @@ export default function Dashboard() {
                   <div className="w-2 h-2 rounded-full shrink-0" style={{ background: d.color }} />
                   <span className="text-[10px] text-slate-500 font-medium">{d.key}</span>
                 </div>
-                <span className="text-[10px] font-bold text-slate-700">{loading ? '—' : `${d.pct}%`}</span>
+                <span className="text-[10px] font-bold text-slate-700">{loading ? '-' : `${d.pct}%`}</span>
               </div>
             ))}
           </div>
@@ -403,7 +403,7 @@ export default function Dashboard() {
         {/* Row 1: At-Risk Users + Recent Incidents */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
 
-          {/* At-Risk Users — wider */}
+          {/* At-Risk Users - wider */}
           <Card
             className="lg:col-span-2"
             icon={AlertTriangle}
@@ -527,7 +527,7 @@ export default function Dashboard() {
 
         </div>
 
-        {/* Row 2: Alert Activity — full width, split layout */}
+        {/* Row 2: Alert Activity - full width, split layout */}
         <Card
           icon={Activity}
           iconColor="#ea580c"
@@ -548,7 +548,7 @@ export default function Dashboard() {
                     <s.icon size={11} style={{ color: s.color }} />
                     <span className="text-[10px] font-semibold text-text-muted uppercase tracking-wide">{s.label}</span>
                   </div>
-                  <p className="font-black text-2xl leading-none" style={{ color: s.color }}>{loading ? '—' : s.value}</p>
+                  <p className="font-black text-2xl leading-none" style={{ color: s.color }}>{loading ? '-' : s.value}</p>
                 </div>
               ))}
             </div>

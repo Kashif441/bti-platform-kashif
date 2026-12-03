@@ -36,14 +36,14 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Public routes — no auth required */}
+        {/* Public routes - no auth required */}
         <Route path="/login"              element={<Login />} />
         <Route path="/set-password"       element={<SetPassword />} />
         <Route path="/security-challenge" element={<SecurityChallenge />} />
         <Route path="/reset-totp"         element={<ResetTotp />} />
         <Route path="/"                   element={<DefaultRedirect />} />
 
-        {/* First-login onboarding — authenticated, all roles */}
+        {/* First-login onboarding - authenticated, all roles */}
         <Route path="/setup-totp"              element={<PrivateRoute roles={['admin','it_head','analyst','employee']}><TotpSetup /></PrivateRoute>} />
         <Route path="/setup-security-questions" element={<PrivateRoute roles={['admin','it_head','analyst','employee']}><SetSecurityQuestions /></PrivateRoute>} />
 

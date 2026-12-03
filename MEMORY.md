@@ -1,13 +1,13 @@
-# BTI Platform — Memory Index
+# BTI Platform - Memory Index
 
 This file is a **repository document** that indexes all project knowledge files.
 
-> **IMPORTANT — Two Separate Memory Systems:**
+> **IMPORTANT - Two Separate Memory Systems:**
 >
-> 1. **This file (`MEMORY.md`)** — a project document in the repository. Used by developers
+> 1. **This file (`MEMORY.md`)** - a project document in the repository. Used by developers
 >    and Claude to navigate project documentation. Committed to Git.
 >
-> 2. **Claude Code automatic memory** — stored at:
+> 2. **Claude Code automatic memory** - stored at:
 >    `C:\Users\MOUEED\.claude\projects\f--fyp-project-sprint-work\memory\`
 >    This is Claude's personal session memory across conversations. It lives OUTSIDE
 >    the repository and is NOT committed to Git. It is managed separately by Claude Code.
@@ -27,8 +27,8 @@ This file is a **repository document** that indexes all project knowledge files.
 | [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) | Confirmed bugs and unresolved problems | 2026-11-16 |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Approved and rejected architectural decisions | 2026-11-16 |
 | [`docs/PROJECT_LOG.md`](docs/PROJECT_LOG.md) | Development history and session log | 2026-11-16 |
-| [`docs/BTI_API_Collection.postman.json`](docs/BTI_API_Collection.postman.json) | Postman API collection (machine-readable) | — |
-| [`docs/module-implementation-comparison.md`](docs/module-implementation-comparison.md) | Module comparison reference | — |
+| [`docs/BTI_API_Collection.postman.json`](docs/BTI_API_Collection.postman.json) | Postman API collection (machine-readable) | - |
+| [`docs/module-implementation-comparison.md`](docs/module-implementation-comparison.md) | Module comparison reference | - |
 
 ---
 
@@ -63,8 +63,8 @@ This file is a **repository document** that indexes all project knowledge files.
 
 | ID | Severity | Summary |
 |----|----------|---------|
-| B1 | Critical | PDF export crash — bad import in `incidents.py:443` |
-| B2 | Critical | CORS wildcard + credentials — browser spec violation in `main.py` |
+| B1 | Critical | PDF export crash - bad import in `incidents.py:443` |
+| B2 | Critical | CORS wildcard + credentials - browser spec violation in `main.py` |
 | B3 | Critical | `JWT_SECRET_KEY = "changeme"` default in `config.py` |
 | B4 | High | `localhost:9000` hardcoded in `storage.py` presigned URLs |
 | B5 | High | Synthetic fake data served silently in `risk.py` |

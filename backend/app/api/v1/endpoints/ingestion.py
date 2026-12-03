@@ -1,6 +1,6 @@
 """
 app/api/v1/endpoints/ingestion.py
-M1 Ingestion Pipeline — event submission, connector webhooks, CERT v4.2 bulk import.
+M1 Ingestion Pipeline - event submission, connector webhooks, CERT v4.2 bulk import.
 """
 import csv
 import io
@@ -25,7 +25,7 @@ from app.api.v1.endpoints.usb import notify_usb_event
 from app.services.access import require_roles, agent_identity, user_identities, MANAGER_ROLES, STAFF_ROLES
 
 logger = logging.getLogger(__name__)
-router = APIRouter(tags=["Ingestion — M1"])
+router = APIRouter(tags=["Ingestion - M1"])
 
 # ── connector source → event_type normalisation ──────────────────────────────
 _SOURCE_EVENT_TYPE = {
@@ -216,7 +216,7 @@ def ingest_connector_log(source: str, payload: dict, db: Session = Depends(get_d
             detail=f"Unknown source '{source}'. Valid: {list(_SOURCE_EVENT_TYPE)}",
         )
 
-    # Extract common fields — connectors may use different field names
+    # Extract common fields - connectors may use different field names
     user_id = str(
         payload.get("user_id") or
         payload.get("user") or
@@ -293,7 +293,7 @@ async def upload_log_file(
     current_user: User = Depends(_require_manager),
 ):
     """
-    POST /ingestion/upload — manual CSV or JSON log file upload.
+    POST /ingestion/upload - manual CSV or JSON log file upload.
     Accepts any CSV/JSON, maps to NormalizedEvents, and queues for pipeline processing.
     """
     filename = file.filename or ""
@@ -371,7 +371,7 @@ async def upload_log_file(
 
         return {"status": "imported", "accepted": accepted, "skipped": errors, "format": "json"}
 
-    # CSV path — reuse the CERT import logic
+    # CSV path - reuse the CERT import logic
     try:
         text_io = io.StringIO(contents.decode("utf-8", errors="replace"))
     except Exception as e:
@@ -635,7 +635,7 @@ def get_file_scans(
             "event_type":    ev.event_type,
             "filename":      ev.resource_accessed or scan.get("filename") or "unknown",
             "timestamp":     ev.timestamp.isoformat() if ev.timestamp else None,
-            # scan result fields — fallback to detail summary if no full scan_result
+            # scan result fields - fallback to detail summary if no full scan_result
             "final_risk_tier":  scan.get("final_risk_tier")  or detail.get("risk_tier") or "UNKNOWN",
             "final_risk_score": scan.get("final_risk_score"),
             "is_malicious":     scan.get("is_malicious", ev.event_type == "malware_detected"),

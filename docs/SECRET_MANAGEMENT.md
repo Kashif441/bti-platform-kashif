@@ -1,4 +1,4 @@
-# BTI Platform — Secret Management: DB_HMAC_SECRET
+# BTI Platform - Secret Management: DB_HMAC_SECRET
 
 ## Purpose
 
@@ -18,7 +18,7 @@ python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
 This produces 64 hex characters (256 bits of entropy), well above the required minimum of
-32 characters. Store the output immediately — it will not be shown again.
+32 characters. Store the output immediately - it will not be shown again.
 
 **Minimum length**: 32 characters. The application refuses to start if the secret is
 shorter (checked at startup by `validate_startup_config()`).
@@ -29,7 +29,7 @@ shorter (checked at startup by `validate_startup_config()`).
 
 | Environment | Recommended storage |
 |-------------|---------------------|
-| Development | `.env` file (never committed — `.gitignore` covers it) |
+| Development | `.env` file (never committed - `.gitignore` covers it) |
 | CI/CD | Pipeline secrets or encrypted environment variables |
 | Production (VM/bare metal) | `/etc/systemd/system/bti.service` environment directive, or a secrets manager |
 | Production (container) | Docker/Kubernetes secret injected as an environment variable at runtime |
@@ -90,7 +90,7 @@ Deployment sequence:
 2. Run `alembic upgrade head` to execute migration 024 against the database.
 3. Deploy the new application code (which expects digests, not plaintext).
 
-Do **not** deploy the new code before running the migration — agents will receive 401
+Do **not** deploy the new code before running the migration - agents will receive 401
 errors for every request until migration 024 completes, because new code hashes the
 incoming token and finds no matching digest in the still-plaintext database.
 

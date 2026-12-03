@@ -204,6 +204,6 @@ class TestAmqpEventIdPropagation:
             mock_publish({"user_id": "u7", "event_id": "dup-id"})
         except IntegrityError:
             mock_db.rollback()
-            # Return early — no publish_event call
+            # Return early - no publish_event call
 
         assert len(publish_calls) == 0, "publish_event must not be called for duplicates"

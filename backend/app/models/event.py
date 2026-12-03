@@ -25,7 +25,7 @@ class NormalizedEvent(Base):
     detail            = Column(JSONB, nullable=True)
 
     __table_args__ = (
-        # Partial unique index — enforces idempotency for events with a known event_id.
+        # Partial unique index - enforces idempotency for events with a known event_id.
         # Created by migration 025. source/event_id columns already exist in the DB.
         Index(
             "ix_norm_events_identity",

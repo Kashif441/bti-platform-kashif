@@ -1,6 +1,6 @@
-# 🚀 BTI Platform — Day 14 Sprint Guide (PATCHED)
+# 🚀 BTI Platform - Day 14 Sprint Guide (PATCHED)
 **Date:** 2026-09-26 (Day 14 of 15)
-**Phase:** Phase 4 — Frontend/Backend Integration Testing
+**Phase:** Phase 4 - Frontend/Backend Integration Testing
 **Theme:** End-to-End Verification + Demo Recording + Bug Fixing
 **Branch:** `feature/frontend-core` → merge to `main`
 
@@ -10,7 +10,7 @@
 
 ## 🎯 Day 14 Goal & Overview
 
-Day 14 is the **full-system integration testing day**. All features are built — now we verify they work together end-to-end with real data flowing from the backend through the frontend.
+Day 14 is the **full-system integration testing day**. All features are built - now we verify they work together end-to-end with real data flowing from the backend through the frontend.
 
 **Success condition:** The complete Zara Ahmed insider threat scenario must run through the UI without any manual backend calls.
 
@@ -38,7 +38,7 @@ cd frontend && npm run dev
 
 ---
 
-## 👤 Kashif's Tasks — Full Integration Test
+## 👤 Kashif's Tasks - Full Integration Test
 
 ### Task 1: CERT Import & Synthetic Event Pipeline
 
@@ -105,7 +105,7 @@ Create `docs/day14_bugs.md` and record any bugs found:
 
 ---
 
-## 👤 Moueed's Tasks — Zara Scenario Demo Recording
+## 👤 Moueed's Tasks - Zara Scenario Demo Recording
 
 ### Task 1: Run the Full Zara Scenario Through the UI
 
@@ -130,8 +130,8 @@ Step 4: Click on SHAP Waterfall chart
         → Screenshot: Tooltip showing "Impact: 0.42, Observed: 220 MB"
 
 Step 5: Submit True Positive verdict
-        → Type note: "Confirmed exfiltration — payroll data breach"
-        → Click "True Positive — Confirm Threat"
+        → Type note: "Confirmed exfiltration - payroll data breach"
+        → Click "True Positive - Confirm Threat"
         → Screenshot: Confirmation shown
 
 Step 6: Navigate to http://localhost:5173/incidents
@@ -187,7 +187,7 @@ useEffect(() => {
 
 ---
 
-## 👤 Hamza's Tasks — M9 File Vault & Alert Escalation
+## 👤 Hamza's Tasks - M9 File Vault & Alert Escalation
 
 ### Task 1: File Vault End-to-End Test
 
@@ -241,19 +241,19 @@ useEffect(() => {
 The **end of Day 14 demo** should show this complete flow to the team:
 
 ```
-00:00 — Login as analyst at /login
-00:30 — Show Executive Dashboard — Finance dept RED, 7 high-risk users
-01:00 — Navigate to /users/101 (Zara Ahmed)
-01:30 — Risk gauge: 97 CRITICAL
-02:00 — Zoom into Anomaly Timeline — spike at 2:00 AM
-02:30 — Zoom into SHAP chart — http_upload_bytes dominant factor
-03:00 — Navigate to /incidents — CRITICAL incident for Zara visible
-03:30 — Open incident detail — MITRE TTPs T1078, T1005, T1048.003
-04:00 — Navigate to /alerts — unacknowledged alert card
-04:30 — Acknowledge alert → card disappears
-05:00 — Navigate to /audit — full chain logged
-05:30 — Navigate to /storage (login as manager) — show uploaded files
-06:00 — Navigate to /heatmap — Finance tile is RED
+00:00 - Login as analyst at /login
+00:30 - Show Executive Dashboard - Finance dept RED, 7 high-risk users
+01:00 - Navigate to /users/101 (Zara Ahmed)
+01:30 - Risk gauge: 97 CRITICAL
+02:00 - Zoom into Anomaly Timeline - spike at 2:00 AM
+02:30 - Zoom into SHAP chart - http_upload_bytes dominant factor
+03:00 - Navigate to /incidents - CRITICAL incident for Zara visible
+03:30 - Open incident detail - MITRE TTPs T1078, T1005, T1048.003
+04:00 - Navigate to /alerts - unacknowledged alert card
+04:30 - Acknowledge alert → card disappears
+05:00 - Navigate to /audit - full chain logged
+05:30 - Navigate to /storage (login as manager) - show uploaded files
+06:00 - Navigate to /heatmap - Finance tile is RED
 ```
 
 ---
@@ -263,7 +263,7 @@ The **end of Day 14 demo** should show this complete flow to the team:
 | Track | Deliverable | Acceptance Criteria |
 |:---:|---|---|
 | **K** | Full integration test | CERT import + synthetic event → pipeline → risk score 97 in DB |
-| **K** | Clean migration test | `alembic upgrade head` from scratch — no errors |
+| **K** | Clean migration test | `alembic upgrade head` from scratch - no errors |
 | **K** | Frontend dashboard sync | All 6 pages showing real data from the backend |
 | **K** | `docs/day14_bugs.md` | Bug log created (even if empty) |
 | **M** | Zara scenario screenshots | 7 screenshots from login → audit log chain |

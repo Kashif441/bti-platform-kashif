@@ -22,7 +22,7 @@ FEATURE_TO_TTP: Dict[str, Dict[str, str]] = {
     },
     "logoff_count": {
         "technique_id": "T1078",
-        "technique_name": "Valid Accounts — Persistent Session",
+        "technique_name": "Valid Accounts - Persistent Session",
         "tactic": "Persistence",
         "description": "Low logoff frequency suggests sessions are intentionally kept open to maintain persistent access.",
     },
@@ -76,7 +76,7 @@ FEATURE_TO_TTP: Dict[str, Dict[str, str]] = {
     },
     "session_ratio": {
         "technique_id": "T1078",
-        "technique_name": "Valid Accounts — Sustained Session",
+        "technique_name": "Valid Accounts - Sustained Session",
         "tactic": "Persistence",
         "description": "Sustained high session activity ratio indicates continuous operation inconsistent with normal work patterns.",
     },
@@ -91,7 +91,7 @@ FEATURE_TO_TTP: Dict[str, Dict[str, str]] = {
         "technique_id": "T1005",
         "technique_name": "Data from Local System",
         "tactic": "Collection",
-        "description": "Excessive local file copy operations observed — bulk data staging pattern.",
+        "description": "Excessive local file copy operations observed - bulk data staging pattern.",
     },
     "http_upload_bytes": {
         "technique_id": "T1048.003",
@@ -137,7 +137,7 @@ FEATURE_TO_TTP: Dict[str, Dict[str, str]] = {
     },
     "is_new_device": {
         "technique_id": "T1078",
-        "technique_name": "Valid Accounts — New Device",
+        "technique_name": "Valid Accounts - New Device",
         "tactic": "Initial Access",
         "description": "Authentication initiated from a device not previously registered to this user.",
     },

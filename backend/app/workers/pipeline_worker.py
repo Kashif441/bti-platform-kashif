@@ -118,14 +118,14 @@ def _claim_epr(db: Session, event_id: str, worker_id: str) -> Tuple[bool, Option
     Attempt to claim an EPR for processing.
     Returns (True, claim_token, None) if claimed.
     Returns (False, None, skip_reason) if skipped, where skip_reason is one of:
-      'complete'     — event already successfully processed
-      'active_lease' — another worker holds an active processing lease
-      'exhausted'    — max attempt budget reached; event permanently abandoned
+      'complete'     - event already successfully processed
+      'active_lease' - another worker holds an active processing lease
+      'exhausted'    - max attempt budget reached; event permanently abandoned
 
     Concurrent first-claim race: SELECT FOR UPDATE locks existing rows only.
     For a novel event_id (no row yet), both workers proceed to INSERT.
     The loser gets IntegrityError from the unique constraint; the caller must
-    catch IntegrityError specifically and treat it as a skip — NOT as a
+    catch IntegrityError specifically and treat it as a skip - NOT as a
     proceed-without-EPR path.
 
     Lock order: EPR row lock only here. Advisory lock is acquired later inside
@@ -169,7 +169,7 @@ def _claim_epr(db: Session, event_id: str, worker_id: str) -> Tuple[bool, Option
         if lease_active:
             return False, None, "active_lease"
 
-    # status == 'failed' OR lease expired — check attempt budget
+    # status == 'failed' OR lease expired - check attempt budget
     if row.attempt_count >= _EPR_MAX_ATTEMPTS:
         # Distinguish first exhaustion (write audit) from re-encounter (quiet skip).
         if row.status == "failed" and row.error == "Max attempts exceeded":
@@ -185,7 +185,7 @@ def _claim_epr(db: Session, event_id: str, worker_id: str) -> Tuple[bool, Option
         )
         return False, None, "exhausted"
 
-    # Replay claim: new token, increment attempt_count (Model A — increment on claim)
+    # Replay claim: new token, increment attempt_count (Model A - increment on claim)
     token = str(uuid.uuid4())
     now = datetime.now(timezone.utc)
     db.execute(
@@ -237,7 +237,7 @@ def _complete_epr(
     """
     from app.services.audit_service import write_audit_no_commit
 
-    # 1. EPR row lock — MUST precede advisory lock; also reads current ownership
+    # 1. EPR row lock - MUST precede advisory lock; also reads current ownership
     row = db.execute(
         text("""
             SELECT id, status, claim_token
@@ -275,7 +275,7 @@ def _complete_epr(
         },
     )
 
-    # 3. Mark EPR complete — token check in WHERE guards against race after the SELECT above
+    # 3. Mark EPR complete - token check in WHERE guards against race after the SELECT above
     db.execute(
         text("""
             UPDATE event_processing_records
@@ -285,7 +285,7 @@ def _complete_epr(
         {"eid": event_id, "token": claim_token},
     )
 
-    # 4. Single commit — audit entry and EPR status update are atomic
+    # 4. Single commit - audit entry and EPR status update are atomic
     db.commit()
 
 
@@ -293,7 +293,7 @@ def _fail_epr(db: Session, event_id: str, claim_token: Optional[str], error_msg:
     """
     Mark EPR as failed for the specific claim_token.
     Silently skips if claim_token is None (pre-claim failure) or no longer matches
-    (stale worker — a newer worker now owns this event).
+    (stale worker - a newer worker now owns this event).
     """
     if not claim_token:
         return
@@ -326,7 +326,7 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
     user_id = str(event_data.get("user_id", "ANONYMOUS"))
     _claim_token: Optional[str] = None
 
-    # AGENT_SHUTDOWN: control signal — no EPR, no pipeline, no DB session needed.
+    # AGENT_SHUTDOWN: control signal - no EPR, no pipeline, no DB session needed.
     # Excluded from EPR to avoid consuming replay budget on a control message.
     if event_type == "AGENT_SHUTDOWN":
         try:
@@ -334,14 +334,14 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
             from app.core.config import settings as _settings
             r = redis_lib.from_url(_settings.REDIS_URL)
             r.setex(f"agent_offline:{user_id}", 86400, "graceful")
-            logger.info("AGENT_SHUTDOWN received for user %s — marked gracefully offline", user_id)
+            logger.info("AGENT_SHUTDOWN received for user %s - marked gracefully offline", user_id)
         except Exception as _e:
             logger.warning("Could not set agent_offline key: %s", _e)
         return {}
 
     db: Session = SessionLocal()
     try:
-        # Phase 3: EPR idempotency — claim before any pipeline work
+        # Phase 3: EPR idempotency - claim before any pipeline work
         if _event_id:
             worker_id = f"worker-{os.getpid()}"
             try:
@@ -349,22 +349,22 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
                 db.commit()
             except IntegrityError:
                 # Concurrent first-claim race: another worker won the unique INSERT.
-                # This is a valid duplicate — skip, do not process.
+                # This is a valid duplicate - skip, do not process.
                 db.rollback()
                 claimed = False
                 _claim_token = None
                 skip_reason = "duplicate"
             except ProgrammingError as pg_err:
-                # EPR table doesn't exist. This deployment requires EPR — do not
+                # EPR table doesn't exist. This deployment requires EPR - do not
                 # silently process without protection. Raise to surface the issue.
                 logger.error("EPR table missing for event_id=%s: %s", _event_id, pg_err)
                 db.rollback()
                 raise
             if not claimed:
                 if skip_reason == "exhausted":
-                    # F4: first exhaustion transition — log at WARNING and write one audit entry.
+                    # F4: first exhaustion transition - log at WARNING and write one audit entry.
                     logger.warning(
-                        "EPR EXHAUSTED: event_id=%s reached max %d attempts — event permanently abandoned",
+                        "EPR EXHAUSTED: event_id=%s reached max %d attempts - event permanently abandoned",
                         _event_id, _EPR_MAX_ATTEMPTS,
                     )
                     try:
@@ -385,10 +385,10 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
                         logger.warning("Exhaustion audit write failed: %s", _audit_err)
                     return {"status": "exhausted", "event_id": _event_id}
                 elif skip_reason == "exhausted_prior":
-                    # F4: event was already exhausted in a prior run — skip quietly,
+                    # F4: event was already exhausted in a prior run - skip quietly,
                     # no duplicate audit entry.
                     logger.info(
-                        "EPR: event_id=%s skip (exhausted_prior — already permanently abandoned)",
+                        "EPR: event_id=%s skip (exhausted_prior - already permanently abandoned)",
                         _event_id,
                     )
                     return {"status": "exhausted", "event_id": _event_id}
@@ -405,7 +405,7 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
             or event_data.get("device_id", "")
         )
 
-        # Update heartbeat on every event — agent is alive
+        # Update heartbeat on every event - agent is alive
         try:
             from app.services.heartbeat_monitor import update_heartbeat
             if user_id and user_id != "ANONYMOUS":
@@ -438,7 +438,7 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
         risk_band = classify_band(display_score)
 
         # Step 6: Persist Risk Score record (with probability_p and weight snapshot)
-        # F3: event_id uniqueness — if another worker already committed a RiskScore for
+        # F3: event_id uniqueness - if another worker already committed a RiskScore for
         # this event_id (IntegrityError on the partial index), fetch and reuse that row.
         from app.services.risk_engine import get_current_weights
         w = get_current_weights()
@@ -471,14 +471,14 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
             if existing:
                 risk_record = db.get(RiskScore, existing.id)
                 logger.info(
-                    "RiskScore duplicate for event_id=%s — reusing existing id=%d",
+                    "RiskScore duplicate for event_id=%s - reusing existing id=%d",
                     _event_id, risk_record.id,
                 )
             else:
                 raise
 
         # Save individual model scores to AnomalyScore for timeline chart
-        # F3: event_id uniqueness — catch IntegrityError specifically (duplicate from stale worker);
+        # F3: event_id uniqueness - catch IntegrityError specifically (duplicate from stale worker);
         # unrelated errors propagate to the outer handler so they are not silently absorbed.
         try:
             anomaly_record = AnomalyScore(
@@ -493,13 +493,13 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
         except IntegrityError:
             db.rollback()
             logger.info(
-                "AnomalyScore duplicate for event_id=%s — first worker's record persists",
+                "AnomalyScore duplicate for event_id=%s - first worker's record persists",
                 _event_id,
             )
 
         explanation_saved = False
 
-        # Step 7: Explainability Layer — generate for all risk bands
+        # Step 7: Explainability Layer - generate for all risk bands
         if display_score >= 0:
             try:
                 from app.models.explain import EventExplanation
@@ -536,7 +536,7 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
                     # F3: duplicate risk_score_id from stale worker reusing existing RiskScore.
                     db.rollback()
                     logger.info(
-                        "EventExplanation duplicate for risk_score_id=%s — first worker's record persists",
+                        "EventExplanation duplicate for risk_score_id=%s - first worker's record persists",
                         risk_record.id,
                     )
             except Exception as explain_err:
@@ -561,7 +561,7 @@ def process_event(event_data: Dict[str, Any]) -> Dict[str, Any]:
         if display_score >= 50:
             invalidate_heatmap_cache()
 
-        # Step 10: EPR completion — EPR row lock → advisory lock → audit → single commit
+        # Step 10: EPR completion - EPR row lock → advisory lock → audit → single commit
         if _event_id:
             try:
                 _complete_epr(

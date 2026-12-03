@@ -3,27 +3,27 @@
  * VPN Extension Scanner Tests
  *
  * Tests vpn-extension-scanner.js, covering:
- *   T1  — readExtensionManifest: returns parsed manifest for a valid extension
- *   T2  — readExtensionManifest: returns null for non-existent extension
- *   T3  — readExtensionManifest: picks highest version directory
- *   T4  — classifyExtension: vpnProvider permission → confirmed_vpn_capable
- *   T5  — classifyExtension: proxy permission + known ID → confirmed_vpn_capable
- *   T6  — classifyExtension: proxy permission only → proxy_capable
- *   T7  — classifyExtension: proxy + VPN keyword in name → suspected_vpn
- *   T8  — classifyExtension: known VPN ID, no manifest → suspected_vpn
- *   T9  — classifyExtension: name keyword only → suspected_vpn_name_only
- *   T10 — classifyExtension: ordinary extension → ordinary
- *   T11 — classifyExtension: null manifest → unknown classification
- *   T12 — getChromeProxySettings: returns null when mode is 'system'
- *   T13 — getChromeProxySettings: returns config when mode is 'fixed_servers'
- *   T14 — getChromeProxySettings: returns null when no proxy key
- *   T15 — getChromeProxySettings: returns null for malformed JSON (no crash)
- *   T16 — getEnabledExtensions: returns IDs with state=1
- *   T17 — getEnabledExtensions: returns empty Set for missing Preferences file
- *   T18 — reportVpnEvent posts to /ingestion/events (not /connectors/vpn)
- *   T19 — no sensitive data: manifest body not included in reported event
+ *   T1  - readExtensionManifest: returns parsed manifest for a valid extension
+ *   T2  - readExtensionManifest: returns null for non-existent extension
+ *   T3  - readExtensionManifest: picks highest version directory
+ *   T4  - classifyExtension: vpnProvider permission → confirmed_vpn_capable
+ *   T5  - classifyExtension: proxy permission + known ID → confirmed_vpn_capable
+ *   T6  - classifyExtension: proxy permission only → proxy_capable
+ *   T7  - classifyExtension: proxy + VPN keyword in name → suspected_vpn
+ *   T8  - classifyExtension: known VPN ID, no manifest → suspected_vpn
+ *   T9  - classifyExtension: name keyword only → suspected_vpn_name_only
+ *   T10 - classifyExtension: ordinary extension → ordinary
+ *   T11 - classifyExtension: null manifest → unknown classification
+ *   T12 - getChromeProxySettings: returns null when mode is 'system'
+ *   T13 - getChromeProxySettings: returns config when mode is 'fixed_servers'
+ *   T14 - getChromeProxySettings: returns null when no proxy key
+ *   T15 - getChromeProxySettings: returns null for malformed JSON (no crash)
+ *   T16 - getEnabledExtensions: returns IDs with state=1
+ *   T17 - getEnabledExtensions: returns empty Set for missing Preferences file
+ *   T18 - reportVpnEvent posts to /ingestion/events (not /connectors/vpn)
+ *   T19 - no sensitive data: manifest body not included in reported event
  *
- * No real network calls — axios is stubbed.
+ * No real network calls - axios is stubbed.
  *
  * Run from electron-agent/ directory:
  *   node tests/vpn-extension-test.js
@@ -91,7 +91,7 @@ console.log(`Start time: ${new Date().toISOString()}`);
 console.log(`TMP_BASE:   ${TMP_BASE}`);
 console.log('');
 
-// ── T1: readExtensionManifest — valid extension ───────────────────────────────
+// ── T1: readExtensionManifest - valid extension ───────────────────────────────
 console.log('--- [T1] readExtensionManifest: valid extension ---');
 try {
     const manifest = { name: 'Test Extension', version: '1.0.0', permissions: ['storage'] };
@@ -102,7 +102,7 @@ try {
     ok('T1: readExtensionManifest returns parsed manifest for valid extension');
 } catch (e) { fail('T1', e.message); }
 
-// ── T2: readExtensionManifest — non-existent extension ───────────────────────
+// ── T2: readExtensionManifest - non-existent extension ───────────────────────
 console.log('--- [T2] readExtensionManifest: non-existent ---');
 try {
     const result = readExtensionManifest(path.join(TMP_BASE, 'nonexistent'), 'doesnotexist');
@@ -110,12 +110,12 @@ try {
     ok('T2: readExtensionManifest returns null for non-existent extension');
 } catch (e) { fail('T2', e.message); }
 
-// ── T3: readExtensionManifest — picks highest version ────────────────────────
+// ── T3: readExtensionManifest - picks highest version ────────────────────────
 console.log('--- [T3] readExtensionManifest: picks highest version ---');
 try {
     const extId  = 'versiontest1234567890abcdefabcdef';
     const extDir = path.join(TMP_BASE, 'ext-version');
-    // Write three versions — scanner must pick the highest (lexicographically)
+    // Write three versions - scanner must pick the highest (lexicographically)
     for (const ver of ['1.0.0_0', '1.2.0_0', '1.1.0_0']) {
         const verDir = path.join(extDir, extId, ver);
         fs.mkdirSync(verDir, { recursive: true });
@@ -129,7 +129,7 @@ try {
     ok('T3: readExtensionManifest picks the highest version directory');
 } catch (e) { fail('T3', e.message); }
 
-// ── T4: classifyExtension — vpnProvider permission ───────────────────────────
+// ── T4: classifyExtension - vpnProvider permission ───────────────────────────
 console.log('--- [T4] classifyExtension: vpnProvider → confirmed_vpn_capable ---');
 try {
     const manifest = { name: 'SomeVPN', permissions: ['vpnProvider', 'storage'] };
@@ -139,7 +139,7 @@ try {
     ok('T4: vpnProvider permission → confirmed_vpn_capable');
 } catch (e) { fail('T4', e.message); }
 
-// ── T5: classifyExtension — proxy + known VPN ID ─────────────────────────────
+// ── T5: classifyExtension - proxy + known VPN ID ─────────────────────────────
 console.log('--- [T5] classifyExtension: proxy + known ID → confirmed_vpn_capable ---');
 try {
     const knownId  = Object.keys(VPN_EXTENSIONS)[0];
@@ -151,7 +151,7 @@ try {
     ok('T5: proxy permission + known VPN ID → confirmed_vpn_capable');
 } catch (e) { fail('T5', e.message); }
 
-// ── T6: classifyExtension — proxy only ───────────────────────────────────────
+// ── T6: classifyExtension - proxy only ───────────────────────────────────────
 console.log('--- [T6] classifyExtension: proxy only → proxy_capable ---');
 try {
     const manifest = { name: 'Clipboard Manager', permissions: ['proxy', 'storage'] };
@@ -161,7 +161,7 @@ try {
     ok('T6: proxy permission only (no VPN name, no known ID) → proxy_capable');
 } catch (e) { fail('T6', e.message); }
 
-// ── T7: classifyExtension — proxy + VPN keyword name ─────────────────────────
+// ── T7: classifyExtension - proxy + VPN keyword name ─────────────────────────
 console.log('--- [T7] classifyExtension: proxy + VPN keyword → suspected_vpn ---');
 try {
     const manifest = { name: 'Free VPN Proxy Tool', permissions: ['proxy'] };
@@ -173,7 +173,7 @@ try {
     ok('T7: proxy permission + VPN keyword in name → suspected_vpn');
 } catch (e) { fail('T7', e.message); }
 
-// ── T8: classifyExtension — known ID but no manifest (null) ──────────────────
+// ── T8: classifyExtension - known ID but no manifest (null) ──────────────────
 console.log('--- [T8] classifyExtension: known ID, null manifest → unknown ---');
 try {
     const knownId = Object.keys(VPN_EXTENSIONS)[0];
@@ -184,7 +184,7 @@ try {
     ok('T8: null manifest → unknown classification regardless of ID');
 } catch (e) { fail('T8', e.message); }
 
-// ── T9: classifyExtension — name keyword only ────────────────────────────────
+// ── T9: classifyExtension - name keyword only ────────────────────────────────
 console.log('--- [T9] classifyExtension: name keyword only → suspected_vpn_name_only ---');
 try {
     const manifest = { name: 'Tunnel Extension', permissions: ['storage', 'tabs'] };
@@ -194,7 +194,7 @@ try {
     ok('T9: name keyword only (no proxy/vpnProvider perm, no known ID) → suspected_vpn_name_only');
 } catch (e) { fail('T9', e.message); }
 
-// ── T10: classifyExtension — ordinary extension ───────────────────────────────
+// ── T10: classifyExtension - ordinary extension ───────────────────────────────
 console.log('--- [T10] classifyExtension: ordinary → ordinary ---');
 try {
     const manifest = { name: 'Grammarly', permissions: ['storage', 'activeTab', 'tabs'] };
@@ -204,7 +204,7 @@ try {
     ok('T10: extension with no VPN signals → ordinary');
 } catch (e) { fail('T10', e.message); }
 
-// ── T11: classifyExtension — null manifest ────────────────────────────────────
+// ── T11: classifyExtension - null manifest ────────────────────────────────────
 console.log('--- [T11] classifyExtension: null manifest → unknown ---');
 try {
     const { classification, evidence, displayName } = classifyExtension('anyid', null);
@@ -214,7 +214,7 @@ try {
     ok('T11: null manifest → {classification:"unknown", evidence:[], displayName:extId}');
 } catch (e) { fail('T11', e.message); }
 
-// ── T12: getChromeProxySettings — system mode → null ─────────────────────────
+// ── T12: getChromeProxySettings - system mode → null ─────────────────────────
 console.log('--- [T12] getChromeProxySettings: system → null ---');
 try {
     const prefsPath = path.join(TMP_BASE, 'prefs_system.json');
@@ -224,7 +224,7 @@ try {
     ok('T12: proxy mode=system returns null');
 } catch (e) { fail('T12', e.message); }
 
-// ── T13: getChromeProxySettings — fixed_servers → config object ──────────────
+// ── T13: getChromeProxySettings - fixed_servers → config object ──────────────
 console.log('--- [T13] getChromeProxySettings: fixed_servers → config ---');
 try {
     const prefsPath = path.join(TMP_BASE, 'prefs_fixed.json');
@@ -238,7 +238,7 @@ try {
     ok('T13: proxy mode=fixed_servers returns config with mode and proxy_server');
 } catch (e) { fail('T13', e.message); }
 
-// ── T14: getChromeProxySettings — no proxy key → null ────────────────────────
+// ── T14: getChromeProxySettings - no proxy key → null ────────────────────────
 console.log('--- [T14] getChromeProxySettings: no proxy key ---');
 try {
     const prefsPath = path.join(TMP_BASE, 'prefs_none.json');
@@ -248,7 +248,7 @@ try {
     ok('T14: Preferences with no proxy section returns null');
 } catch (e) { fail('T14', e.message); }
 
-// ── T15: getChromeProxySettings — malformed JSON → null (no crash) ────────────
+// ── T15: getChromeProxySettings - malformed JSON → null (no crash) ────────────
 console.log('--- [T15] getChromeProxySettings: malformed JSON ---');
 try {
     const prefsPath = path.join(TMP_BASE, 'prefs_bad.json');
@@ -258,7 +258,7 @@ try {
     ok('T15: malformed Preferences JSON returns null without throwing');
 } catch (e) { fail('T15', e.message); }
 
-// ── T16: getEnabledExtensions — returns IDs with state=1 ─────────────────────
+// ── T16: getEnabledExtensions - returns IDs with state=1 ─────────────────────
 console.log('--- [T16] getEnabledExtensions: state=1 ---');
 try {
     const prefsPath = path.join(TMP_BASE, 'prefs_enabled.json');
@@ -279,7 +279,7 @@ try {
     ok('T16: getEnabledExtensions returns Set of IDs with state=1');
 } catch (e) { fail('T16', e.message); }
 
-// ── T17: getEnabledExtensions — missing Preferences file → empty Set ──────────
+// ── T17: getEnabledExtensions - missing Preferences file → empty Set ──────────
 console.log('--- [T17] getEnabledExtensions: missing file ---');
 try {
     const result = getEnabledExtensions(path.join(TMP_BASE, 'does_not_exist_prefs.json'));
@@ -300,7 +300,7 @@ try {
     ok('T18: scanner posts to /ingestion/events with event_type=vpn_connection');
 } catch (e) { fail('T18', e.message); }
 
-// ── T19: No sensitive data — manifest body not in reported event detail ────────
+// ── T19: No sensitive data - manifest body not in reported event detail ────────
 console.log('--- [T19] No sensitive data in reported detail ---');
 try {
     // The event payload must contain classification + evidence, but NOT the raw
@@ -314,7 +314,7 @@ try {
     ok('T19: raw manifest object is not included in reported event (privacy safe)');
 } catch (e) { fail('T19', e.message); }
 
-// ── T20: processNativeEvent — vpn_connection_reported ───────────────────────
+// ── T20: processNativeEvent - vpn_connection_reported ───────────────────────
 console.log('--- [T20] processNativeEvent: controlled_by_extension → vpn_connection_reported ---');
 (async () => {
     // Re-load scanner fresh to capture requests
@@ -348,7 +348,7 @@ console.log('--- [T20] processNativeEvent: controlled_by_extension → vpn_conne
         ok('T20: processNativeEvent sends vpn_connection_reported for controlled_by_extension proxy');
     } catch (e) { fail('T20', e.message); }
 
-    // ── T21: processNativeEvent — browser_proxy_configured ───────────────────
+    // ── T21: processNativeEvent - browser_proxy_configured ───────────────────
     console.log('--- [T21] processNativeEvent: fixed_servers → browser_proxy_configured ---');
     capturedRequests.length = 0;
 

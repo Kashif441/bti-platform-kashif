@@ -20,7 +20,7 @@ class AlertDispatchRequest(BaseModel):
     signal_a: float = Field(..., ge=0.0, le=1.0, description="Current fused anomaly score")
     incident_id: Optional[int] = Field(None, description="Optional linked incident case ID")
 
-    # Optional overrides — if omitted, dispatcher uses env-configured defaults
+    # Optional overrides - if omitted, dispatcher uses env-configured defaults
     email_recipient: Optional[str] = Field(
         None, description="Override email recipient (e.g. SOC analyst address)"
     )

@@ -1,6 +1,6 @@
 """
 app/api/v1/endpoints/audit.py
-M7 Audit Trail — tamper-evident chain, human/system categorisation, before/after state.
+M7 Audit Trail - tamper-evident chain, human/system categorisation, before/after state.
 Records are written only through audit_service.write_audit; this router is read-only.
 """
 import csv
@@ -22,7 +22,7 @@ from app.api.v1.endpoints.auth import get_current_user
 from app.services.audit_service import verify_audit_chain
 
 logger = logging.getLogger("bti.audit")
-router = APIRouter(tags=["Audit — M7"])
+router = APIRouter(tags=["Audit - M7"])
 
 _AUDIT_ROLES = (UserRole.admin, UserRole.it_head)
 
@@ -144,18 +144,18 @@ def _export_pdf(records: list) -> StreamingResponse:
     doc = SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=20, rightMargin=20, topMargin=30, bottomMargin=20)
     styles = getSampleStyleSheet()
     elements = [
-        Paragraph("BTI Platform — Audit Trail Report", styles["Title"]),
+        Paragraph("BTI Platform - Audit Trail Report", styles["Title"]),
         Paragraph(f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}  |  Records: {len(records)}", styles["Normal"]),
         Spacer(1, 12),
     ]
     data = [["ID", "Timestamp", "Actor", "Action", "Entity", "Category", "Outcome", "Before → After"]]
     for r in records[:500]:
-        ts = r["timestamp"][:19].replace("T", " ") if r["timestamp"] else "—"
-        before_after = "—"
+        ts = r["timestamp"][:19].replace("T", " ") if r["timestamp"] else "-"
+        before_after = "-"
         if r.get("before_value") or r.get("after_value"):
             before_after = f"{json.dumps(r['before_value'] or {}, default=str)[:30]} → {json.dumps(r['after_value'] or {}, default=str)[:30]}"
         data.append([str(r["id"]), ts, (r["actor"] or "")[:22], (r["action"] or "")[:28],
-                     r["entity_type"] or "—", r["category"], r["outcome"], before_after])
+                     r["entity_type"] or "-", r["category"], r["outcome"], before_after])
 
     tbl = Table(data, colWidths=[28, 105, 90, 130, 60, 50, 60, 130], repeatRows=1)
     tbl.setStyle(TableStyle([

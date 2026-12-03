@@ -2,10 +2,12 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import QRCode from 'qrcode'
 import api from '../api/client'
+import { getUser } from '../utils/auth'
 import { getApiError } from '../utils/format'
 
 export default function TotpSetup() {
   const navigate = useNavigate()
+  const user = getUser()
   const [totpUri, setTotpUri] = useState('')
   const [qrDataUrl, setQrDataUrl] = useState('')
   const [code, setCode] = useState('')
@@ -49,11 +51,11 @@ export default function TotpSetup() {
           <div className="text-4xl mb-4">✅</div>
           <h2 className="text-xl font-semibold text-text-primary mb-2">Google Authenticator Linked!</h2>
           <p className="text-text-secondary text-sm mb-6">
-            Your vault is now protected by two-factor authentication.
-            You will need your phone to access the vault from now on.
+            Your account is now protected by two-factor authentication.
+            You will need your phone to log in from now on.
           </p>
-          <button onClick={() => navigate('/storage')} className="btn-primary w-full">
-            Go to Vault
+          <button onClick={() => navigate(user?.role === 'employee' ? '/storage' : '/dashboard')} className="btn-primary w-full">
+            {user?.role === 'employee' ? 'Go to Vault' : 'Go to Dashboard'}
           </button>
         </div>
       </div>
@@ -110,10 +112,6 @@ export default function TotpSetup() {
             {confirming ? 'Verifying...' : 'Confirm Setup'}
           </button>
         </form>
-
-        <button onClick={() => navigate(-1)} className="btn-secondary w-full mt-3 text-sm">
-          Skip for now
-        </button>
       </div>
     </div>
   )

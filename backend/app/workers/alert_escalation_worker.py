@@ -47,7 +47,7 @@ def _run_scheduled_retrain():
         from app.services.retrain_service import run_retraining
         result = run_retraining(triggered_by="scheduler")
         logger.info(
-            "Scheduled retrain complete — status=%s promoted=%s xgb=%.4f→%.4f",
+            "Scheduled retrain complete - status=%s promoted=%s xgb=%.4f→%.4f",
             result.get("status"), result.get("promoted"),
             result.get("xgb_auroc_before") or 0,
             result.get("xgb_auroc_after")  or 0,
@@ -62,7 +62,7 @@ def run():
     from app.services.heartbeat_monitor import check_heartbeats
 
     logger.info(
-        "BTI Scheduler started — escalation + auto-suspension + heartbeat every %ds | "
+        "BTI Scheduler started - escalation + auto-suspension + heartbeat every %ds | "
         "weekly retrain every Sunday 02:00 UTC",
         INTERVAL_SECONDS,
     )

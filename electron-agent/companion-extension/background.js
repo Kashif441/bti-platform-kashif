@@ -1,5 +1,5 @@
 'use strict';
-// BTI Proxy Monitor — Chrome MV3 Service Worker
+// BTI Proxy Monitor - Chrome MV3 Service Worker
 //
 // Observes Chrome proxy configuration changes and reports them to the
 // BTI Endpoint Agent via Native Messaging.
@@ -35,7 +35,7 @@ function connect() {
         port = chrome.runtime.connectNative(NATIVE_HOST_ID);
 
         port.onMessage.addListener((msg) => {
-            // Acknowledgment or ping from host — no action needed
+            // Acknowledgment or ping from host - no action needed
             console.log('[BTI] Host ack:', msg.ack, msg.ts);
         });
 
@@ -43,7 +43,7 @@ function connect() {
             const err = chrome.runtime.lastError?.message || 'unknown';
             console.warn('[BTI] Native host disconnected:', err);
             port = null;
-            // Schedule reconnect — host may restart with the agent
+            // Schedule reconnect - host may restart with the agent
             if (!reconnectTimer) {
                 reconnectTimer = setTimeout(() => {
                     reconnectTimer = null;
@@ -58,7 +58,7 @@ function connect() {
     } catch (e) {
         console.error('[BTI] connectNative failed:', e.message);
         port = null;
-        // Native host not installed — give up silently until next service worker restart
+        // Native host not installed - give up silently until next service worker restart
     }
 }
 
@@ -121,7 +121,7 @@ function reportProxyConfig(trigger) {
 
 // ── Event listeners ───────────────────────────────────────────────────────────
 
-// Proxy change — the main real-time signal
+// Proxy change - the main real-time signal
 chrome.proxy.settings.onChange.addListener((details) => {
     console.log('[BTI] Proxy settings changed, level:', details.levelOfControl);
     reportProxyConfig('proxy_change');
@@ -129,7 +129,7 @@ chrome.proxy.settings.onChange.addListener((details) => {
 
 // Service worker startup / install
 chrome.runtime.onInstalled.addListener(() => {
-    console.log('[BTI] BTI Proxy Monitor installed — connecting to native host');
+    console.log('[BTI] BTI Proxy Monitor installed - connecting to native host');
     connect();
 });
 

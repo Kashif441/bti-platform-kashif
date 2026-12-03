@@ -1,17 +1,17 @@
-# BTI Platform — Supervisor Improvement Plan
+# BTI Platform - Supervisor Improvement Plan
 
 > Meeting date: 08/10/2026
 
 ---
 
-## 1. Role-Based Authentication — Invite + Approval Flow
+## 1. Role-Based Authentication - Invite + Approval Flow
 
 **Problem:** Admin creates user accounts and knows every user's password. A fake employee account could be created and used without accountability.
 
 **Solution:** Replace direct account creation with a two-step invite + email verification + IT Head/Admin approval flow.
 
 ### Flow
-1. **IT Head** creates user (name, email, role, department — no password)
+1. **IT Head** creates user (name, email, role, department - no password)
 2. System generates a secure invite token and sends invite link to the user's email
 3. User clicks link → sets their own password → account moves to `pending_approval`
 4. **Admin** sees pending accounts in approvals panel → approves or rejects
@@ -31,10 +31,10 @@
 | `admin` | Full access + Approve/reject accounts |
 
 ### User Model Changes
-- `invite_token` — secure random token (`secrets.token_urlsafe(32)`)
-- `invite_token_expiry` — 24-hour expiry
-- `status` enum — `pending_invite` / `pending_approval` / `active` / `suspended` / `under_review` / `suspicious`
-- `is_active` — boolean, only true after admin approval
+- `invite_token` - secure random token (`secrets.token_urlsafe(32)`)
+- `invite_token_expiry` - 24-hour expiry
+- `status` enum - `pending_invite` / `pending_approval` / `active` / `suspended` / `under_review` / `suspicious`
+- `is_active` - boolean, only true after admin approval
 
 ### New Endpoints
 | Endpoint | Role | Description |
@@ -45,8 +45,8 @@
 
 ### Frontend Changes
 - Create User form: remove password field, add "Send Invite" button (IT Head only)
-- Public `/set-password` page — no auth required
-- Pending approvals panel — admin only, approve/reject accounts
+- Public `/set-password` page - no auth required
+- Pending approvals panel - admin only, approve/reject accounts
 
 ### Technology
 - Token: Python `secrets.token_urlsafe(32)` (built-in)
@@ -55,7 +55,7 @@
 
 ---
 
-## 2. Vault Security — TOTP (Google Authenticator)
+## 2. Vault Security - TOTP (Google Authenticator)
 
 **Problem:** Any logged-in employee can directly access their storage vault. If someone else is on their PC, they can access vault data.
 
@@ -64,19 +64,19 @@
 ### Flow
 1. **First login:** employee is shown a QR code → scans with Google Authenticator app
 2. **Every vault access:** employee opens Google Authenticator → enters 6-digit code → vault opens
-3. Code expires every 30 seconds — useless if intercepted
+3. Code expires every 30 seconds - useless if intercepted
 
 ### Why TOTP over Email OTP
 Email OTP is ineffective here because the attacker is already on the same PC and has access to the inbox. TOTP requires the employee's physical phone.
 
 ### Additional Vault Protections
-- **Auto-lock** — vault locks after 10 min of inactivity (Redis session timer)
-- **Lockout** — 3 failed TOTP attempts → vault locked, admin notified
-- **Email notification** — employee receives email on every vault access ("Your vault was accessed at [time] from IP [x]")
-- **AuditLog** — every vault open and download logged
+- **Auto-lock** - vault locks after 10 min of inactivity (Redis session timer)
+- **Lockout** - 3 failed TOTP attempts → vault locked, admin notified
+- **Email notification** - employee receives email on every vault access ("Your vault was accessed at [time] from IP [x]")
+- **AuditLog** - every vault open and download logged
 
 ### User Model Changes
-- `totp_secret` — encrypted TOTP secret key stored in DB
+- `totp_secret` - encrypted TOTP secret key stored in DB
 
 ### New Endpoints
 | Endpoint | Role | Description |
@@ -85,8 +85,8 @@ Email OTP is ineffective here because the attacker is already on the same PC and
 | `POST /auth/verify-totp` | Employee | Validate 6-digit code before vault access |
 
 ### Frontend Changes
-- TOTP setup page — show QR code on first login
-- TOTP verification modal — shown before vault access every time
+- TOTP setup page - show QR code on first login
+- TOTP verification modal - shown before vault access every time
 
 ### Technology
 - Backend: `pyotp` library (new dependency)
@@ -96,7 +96,7 @@ Email OTP is ineffective here because the attacker is already on the same PC and
 
 ## 3. Auto-Suspension on High Risk
 
-**Problem:** When a user is flagged HIGH/CRITICAL, the system sends an alert but waits indefinitely for IT Head to manually suspend — leaving a threat active.
+**Problem:** When a user is flagged HIGH/CRITICAL, the system sends an alert but waits indefinitely for IT Head to manually suspend - leaving a threat active.
 
 **Solution:** Give IT Head a 10-minute window to act manually. If no action, system auto-suspends. On next login, user must pass a security questions challenge.
 
@@ -132,14 +132,14 @@ Email OTP is ineffective here because the attacker is already on the same PC and
 - IT Head alert notification with "Suspend Now" button + countdown timer
 - Security questions onboarding step on first login
 - Security questions form on login when account is suspended
-- IT Head re-activation panel — pending under_review accounts
+- IT Head re-activation panel - pending under_review accounts
 
 ### AuditLog
 - Every suspension (manual + auto), re-activation, failed security answer logged
 
 ---
 
-## 4. Heartbeat Monitoring — Agent Resilience
+## 4. Heartbeat Monitoring - Agent Resilience
 
 **Problem:** If an employee closes/kills the Electron agent, monitoring stops. This could be intentional (insider threat trying to avoid detection).
 
@@ -161,7 +161,7 @@ Email OTP is ineffective here because the attacker is already on the same PC and
 - Real close only possible via tray icon → Exit
 
 ### User Model Changes
-- `last_heartbeat` — timestamp updated on every heartbeat received
+- `last_heartbeat` - timestamp updated on every heartbeat received
 
 ### APScheduler Jobs (added to existing scheduler)
 - Every 60s: check `last_heartbeat` for all active users
@@ -193,7 +193,7 @@ Email OTP is ineffective here because the attacker is already on the same PC and
 
 ## 6. Tamper-Evident Audit Trail (Real Audit Trail)
 
-**Problem:** The audit log was just an activity/event log — no chain of custody, no tamper detection, no distinction between human and system actions, no before/after state capture.
+**Problem:** The audit log was just an activity/event log - no chain of custody, no tamper detection, no distinction between human and system actions, no before/after state capture.
 
 **Solution:** Rebuilt the audit trail as a proper tamper-evident ledger with SHA-256 hash chaining, human/system categorisation, and before/after state capture.
 
@@ -224,12 +224,12 @@ Email OTP is ineffective here because the attacker is already on the same PC and
 
 ### Before/After State Capture
 Key state-change actions now record the full before→after transition:
-- `USER_SUSPENDED` — `{account_status: active}` → `{account_status: suspended}`
-- `USER_REINSTATED` — `{account_status: suspended}` → `{account_status: active}`
-- `SECURITY_CHALLENGE_PASSED` — `{account_status: suspended}` → `{account_status: active}`
-- `RECOVERY_REQUEST_APPROVED/REJECTED` — full request state transition
+- `USER_SUSPENDED` - `{account_status: active}` → `{account_status: suspended}`
+- `USER_REINSTATED` - `{account_status: suspended}` → `{account_status: active}`
+- `SECURITY_CHALLENGE_PASSED` - `{account_status: suspended}` → `{account_status: active}`
+- `RECOVERY_REQUEST_APPROVED/REJECTED` - full request state transition
 
-### Frontend (Audit.jsx) — Redesigned
+### Frontend (Audit.jsx) - Redesigned
 - **Left panel:** user list with search, color-coded risk avatars, last-seen time
 - **Right panel:** two-row toolbar (context bar + filter bar)
 - **Category tabs:** All / Human Actions / System Events
@@ -241,7 +241,7 @@ Key state-change actions now record the full before→after transition:
 
 ---
 
-## 7. Auto-Suspension Bug Fix — Timezone Mismatch
+## 7. Auto-Suspension Bug Fix - Timezone Mismatch
 
 **Problem:** The `bti_scheduler` container was crashing every 60 seconds with `can't compare offset-naive and offset-aware datetimes`. Auto-suspension never fired.
 
@@ -251,7 +251,7 @@ Key state-change actions now record the full before→after transition:
 
 ---
 
-## 8. Storage Vault — Recovery Request Email Lookup Fix
+## 8. Storage Vault - Recovery Request Email Lookup Fix
 
 **Problem:** Recovery request approval was failing with `ValueError: invalid literal for int() with base 10` when `user_id` was stored as an email string instead of an integer ID.
 
@@ -269,9 +269,9 @@ if not employee:
 
 ## 9. UI Improvements
 
-### Alerts Page — Full Redesign
+### Alerts Page - Full Redesign
 - **Before:** Stacked accordion cards, one per endpoint, expand to show tabs
-- **After:** Two-pane layout — left sidebar lists endpoints with severity dot + alert count badge; right pane shows selected endpoint's alerts and activity tabs (USB / VPN / Email)
+- **After:** Two-pane layout - left sidebar lists endpoints with severity dot + alert count badge; right pane shows selected endpoint's alerts and activity tabs (USB / VPN / Email)
 - Active endpoint highlighted with blue left border
 - Top bar shows severity count chips (Critical / High / Medium) and filter pills
 - Alert cards have left severity strip, stacked badge row, and a dedicated action column
@@ -279,10 +279,10 @@ if not employee:
 - All logic (API calls, grouping, SSE stream, SHAP explain, ack handler) unchanged
 
 ### UserManagement Page
-- Removed decorative description text (`— Auto-suspend will trigger when countdown reaches 0`) from Suspension Required panel header
+- Removed decorative description text (`- Auto-suspend will trigger when countdown reaches 0`) from Suspension Required panel header
 - Removed decorative description text from Suspended Accounts panel header
 
-### TopNav — Removed Unused Buttons
+### TopNav - Removed Unused Buttons
 - Removed **"+ New Incident"** button (had no `onClick` handler, never wired to any endpoint)
 - Removed **Bell notification button** (had no `onClick` handler, badge count was decorative)
 
@@ -309,7 +309,7 @@ All other changes use existing stack (FastAPI, SQLAlchemy, Alembic, APScheduler,
 | `/auth/setup-totp` | POST | Employee | Generate TOTP secret + QR code |
 | `/auth/verify-totp` | POST | Employee | Verify 6-digit TOTP code |
 | `/auth/answer-security-questions` | POST | Public (suspended) | Validate security answers |
-| `/users` (create) | POST | IT Head only | Modified — no password field |
+| `/users` (create) | POST | IT Head only | Modified - no password field |
 | `/auth/approve-user` (new) | POST | Admin only | Account activation |
 
 ---

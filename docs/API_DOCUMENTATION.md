@@ -1,4 +1,4 @@
-# BTI Platform — API Documentation
+# BTI Platform - API Documentation
 
 **Base URL:** `http://localhost:8000/api/v1`
 **Authentication:** `Authorization: Bearer <JWT_token>` required on all protected endpoints
@@ -51,7 +51,7 @@ For machine-readable testing, see `docs/BTI_API_Collection.postman.json`.
 
 ---
 
-## Ingestion (`/ingestion`) — M1
+## Ingestion (`/ingestion`) - M1
 
 ### POST `/ingestion/events`
 - **Auth:** Agent token (device-level, from `agent_tokens` table)
@@ -87,7 +87,7 @@ For machine-readable testing, see `docs/BTI_API_Collection.postman.json`.
 
 ---
 
-## Anomaly (`/anomaly`) — M3
+## Anomaly (`/anomaly`) - M3
 
 ### GET `/anomaly/scores`
 - **Auth:** analyst+
@@ -110,7 +110,7 @@ For machine-readable testing, see `docs/BTI_API_Collection.postman.json`.
 
 ---
 
-## Risk (`/risk`) — M4
+## Risk (`/risk`) - M4
 
 ### GET `/risk/scores`
 - **Auth:** analyst+
@@ -136,7 +136,7 @@ For machine-readable testing, see `docs/BTI_API_Collection.postman.json`.
 
 ---
 
-## Explain (`/explain`) — M5
+## Explain (`/explain`) - M5
 
 ### GET `/explain/{event_id}`
 - **Auth:** analyst+
@@ -148,7 +148,7 @@ For machine-readable testing, see `docs/BTI_API_Collection.postman.json`.
 
 ---
 
-## Hunt (`/hunt`) — M5.1
+## Hunt (`/hunt`) - M5.1
 
 ### POST `/hunt/query`
 - **Auth:** analyst+
@@ -161,7 +161,7 @@ For machine-readable testing, see `docs/BTI_API_Collection.postman.json`.
 
 ---
 
-## Alerts (`/alerts`) — M6
+## Alerts (`/alerts`) - M6
 
 ### GET `/alerts`
 - **Auth:** analyst+
@@ -202,11 +202,11 @@ For machine-readable testing, see `docs/BTI_API_Collection.postman.json`.
 ### POST `/incidents/{id}/export`
 - **Auth:** analyst+
 - **Purpose:** Export incident as PDF
-- **⚠️ Bug B1:** Currently broken — `ImportError` on `_synthetic_fallback`
+- **⚠️ Bug B1:** Currently broken - `ImportError` on `_synthetic_fallback`
 
 ---
 
-## Audit (`/audit`) — M7
+## Audit (`/audit`) - M7
 
 ### GET `/audit/logs`
 - **Auth:** manager+
@@ -218,7 +218,7 @@ For machine-readable testing, see `docs/BTI_API_Collection.postman.json`.
 
 ---
 
-## Heatmap (`/heatmap`) — M8
+## Heatmap (`/heatmap`) - M8
 
 ### GET `/heatmap`
 - **Auth:** team_lead+
@@ -226,7 +226,7 @@ For machine-readable testing, see `docs/BTI_API_Collection.postman.json`.
 
 ---
 
-## Storage (`/storage`) — M9
+## Storage (`/storage`) - M9
 
 ### POST `/storage/upload`
 - **Auth:** all roles
@@ -239,7 +239,7 @@ For machine-readable testing, see `docs/BTI_API_Collection.postman.json`.
 ### GET `/storage/download/{key}`
 - **Auth:** all roles
 - **Purpose:** Get presigned download URL
-- **⚠️ Bug B4:** Returns `localhost:9000` URL — only works in local dev
+- **⚠️ Bug B4:** Returns `localhost:9000` URL - only works in local dev
 
 ### DELETE `/storage/{key}`
 - **Auth:** all roles
@@ -268,7 +268,7 @@ For machine-readable testing, see `docs/BTI_API_Collection.postman.json`.
 
 ---
 
-## Baseline (`/baseline`) — M2
+## Baseline (`/baseline`) - M2
 
 ### GET `/baseline/{user_id}`
 - **Auth:** analyst+
@@ -322,7 +322,7 @@ Supported connector types: `slack`, `jira`, `gdrive`, `vpn`, `gmail`, `gitlab`
 
 ---
 
-## Reports, Retrain, Agent — [SCHEMA UNVERIFIED]
+## Reports, Retrain, Agent - [SCHEMA UNVERIFIED]
 
 > These endpoint files are verified to exist. Full schemas require file inspection.
 
@@ -345,15 +345,15 @@ Standard error responses follow FastAPI defaults:
 ```
 
 Common HTTP status codes:
-- `200` — Success
-- `201` — Created
-- `202` — Accepted (async processing queued)
-- `400` — Bad Request (validation error)
-- `401` — Unauthorized (missing/invalid token)
-- `403` — Forbidden (insufficient role)
-- `404` — Not Found
-- `422` — Unprocessable Entity (Pydantic validation failure)
-- `500` — Internal Server Error
+- `200` - Success
+- `201` - Created
+- `202` - Accepted (async processing queued)
+- `400` - Bad Request (validation error)
+- `401` - Unauthorized (missing/invalid token)
+- `403` - Forbidden (insufficient role)
+- `404` - Not Found
+- `422` - Unprocessable Entity (Pydantic validation failure)
+- `500` - Internal Server Error
 
 ---
 

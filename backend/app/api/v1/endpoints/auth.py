@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field, field_validator
 
-# EmailStr rejects .local / special-use domains — use a regex field instead
+# EmailStr rejects .local / special-use domains - use a regex field instead
 _EMAIL_PATTERN = r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z0-9]{2,}$'
 from sqlalchemy.orm import Session
 
@@ -28,10 +28,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
-
-LOGIN_FAIL_LOCKOUT_COUNT = 5
-LOGIN_LOCKOUT_MINUTES = 15
-
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
 
@@ -121,7 +117,7 @@ def get_current_user(
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
 
-    # Check JWT blacklist — set by heartbeat monitor on force-logout
+    # Check JWT blacklist - set by heartbeat monitor on force-logout
     import redis as redis_lib
     r = redis_lib.from_url(settings.REDIS_URL)
     if r.exists(f"jwt_blacklist:{user.id}"):
@@ -148,32 +144,14 @@ def login(
 ):
     user = db.query(User).filter(User.email == form.username).first()
 
-    # Generic error for unknown email — don't reveal existence
+    # Generic error for unknown email - don't reveal existence
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 
-    # Login lockout check
-    if user.login_locked_until and datetime.utcnow() < user.login_locked_until:
-        remaining = int((user.login_locked_until - datetime.utcnow()).total_seconds() / 60) + 1
-        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                            detail=f"Account locked. Try again in {remaining} minute(s).")
-
     if not user.hashed_password or not verify_password(form.password, user.hashed_password):
-        user.login_fail_count = (user.login_fail_count or 0) + 1
-        if user.login_fail_count >= LOGIN_FAIL_LOCKOUT_COUNT:
-            user.login_locked_until = datetime.utcnow() + timedelta(minutes=LOGIN_LOCKOUT_MINUTES)
-            user.login_fail_count = 0
-            db.commit()
-            raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                                detail=f"Too many failed attempts. Account locked for {LOGIN_LOCKOUT_MINUTES} minutes.")
-        db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 
-    # Reset fail counter on successful password
-    user.login_fail_count = 0
-    user.login_locked_until = None
-
-    # Account status gate — suspended/suspicious go to security challenge
+    # Account status gate - suspended/suspicious go to security challenge
     if user.account_status in (AccountStatus.suspended, AccountStatus.suspicious):
         db.commit()
         raise HTTPException(
@@ -181,7 +159,7 @@ def login(
             detail=f"SECURITY_CHALLENGE:{user.account_status.value}",
         )
 
-    # Cooldown gate — block login for 15 min after self-service reactivation
+    # Cooldown gate - block login for 15 min after self-service reactivation
     import redis as redis_lib
     _r = redis_lib.from_url(settings.REDIS_URL)
     _ttl = _r.ttl(f"reactivation_cooldown:{user.id}")
@@ -195,7 +173,7 @@ def login(
     if user.account_status == AccountStatus.pending_invite:
         db.commit()
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
-                            detail="Account not activated — check your email for the invite link.")
+                            detail="Account not activated - check your email for the invite link.")
 
     if user.account_status == AccountStatus.pending_approval:
         db.commit()
@@ -480,7 +458,7 @@ def _notify_admins_vault_lockout(db: Session, user: User):
     admins = db.query(User).filter(User.role == UserRole.admin,
                                    User.account_status == AccountStatus.active).all()
     for admin in admins:
-        _send(admin.email, f"BTI — Vault Locked: {user.full_name}",
+        _send(admin.email, f"BTI - Vault Locked: {user.full_name}",
               f"<p>User <b>{user.full_name}</b> ({user.email}) has been locked out of their vault "
               f"after {settings.VAULT_TOTP_FAIL_LIMIT} failed TOTP attempts.</p>")
 
@@ -507,7 +485,7 @@ def set_security_questions(
 
 @router.get("/security-questions")
 def get_security_questions(email: str, db: Session = Depends(get_db)):
-    """Public endpoint — returns questions (not answers) for suspended user login challenge."""
+    """Public endpoint - returns questions (not answers) for suspended user login challenge."""
     user = db.query(User).filter(User.email == email).first()
     if not user or not user.security_questions_set:
         raise HTTPException(status_code=404, detail="No security questions set for this account.")
@@ -523,7 +501,7 @@ def answer_security_questions(req: AnswerSecurityQuestionsRequest, db: Session =
     """
     Step 1 of suspended-account recovery.
     Verifies 3 security question answers; returns a short-lived challenge_token.
-    Does NOT change account status yet — status changes only after TOTP + consent.
+    Does NOT change account status yet - status changes only after TOTP + consent.
     """
     import redis as redis_lib
     import json as _json
@@ -717,7 +695,7 @@ def reset_totp_via_questions(req: ResetTotpRequest, db: Session = Depends(get_db
         db.commit()
         raise HTTPException(status_code=400, detail="One or more answers are incorrect.")
 
-    # Reset TOTP — user will be forced through /setup-totp on next login
+    # Reset TOTP - user will be forced through /setup-totp on next login
     user.totp_secret = None
     user.totp_enabled = False
     _audit(db, req.email, "TOTP_RESET_VIA_SECURITY_QUESTIONS", "USER", user.id, {})
@@ -731,7 +709,7 @@ def reset_totp_via_questions(req: ResetTotpRequest, db: Session = Depends(get_db
     for it_head in it_heads:
         _send(
             it_head.email,
-            f"BTI — TOTP Reset: {user.full_name}",
+            f"BTI - TOTP Reset: {user.full_name}",
             f"""<p>This is a security notification.</p>
             <p>User <b>{user.full_name}</b> ({user.email}) has reset their Google Authenticator
             via security questions.</p>

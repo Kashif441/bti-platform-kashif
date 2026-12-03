@@ -1,6 +1,6 @@
 """
 tests/test_auth_lockdown.py
-Phase 1 auth lockdown tests — AUTH-03 and AUTH-04.
+Phase 1 auth lockdown tests - AUTH-03 and AUTH-04.
 
 Tests the HTTP contract of POST /ingestion/events and POST /storage/backup
 using FastAPI TestClient with all external dependencies mocked.
@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.core.database import get_db
 
-# Test-only placeholders — 32+ characters, never used outside this module.
+# Test-only placeholders - 32+ characters, never used outside this module.
 _TEST_HMAC_SECRET = "lockdown_test_hmac_secret_placeholder_0000"
 _TEST_JWT_SECRET  = "lockdown_test_jwt_secret_placeholder_00000"
 
@@ -192,7 +192,7 @@ class TestBackupAuth:
             patch("app.models.storage.StorageBackupEntry", MagicMock()),
         ):
             resp = self._multipart({"X-Agent-Token": VALID_TOKEN})
-        # 201 on success, or 500 if the StorageBackupEntry ORM mock misbehaves —
+        # 201 on success, or 500 if the StorageBackupEntry ORM mock misbehaves -
         # either way it must NOT be 401 or 403.
         assert resp.status_code not in (401, 403), resp.text
 

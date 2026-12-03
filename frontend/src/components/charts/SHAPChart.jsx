@@ -64,7 +64,7 @@ export default function SHAPChart({ features = [] }) {
           background: '#f8f8f8', border: '1px solid #ebebeb',
           borderRadius: 99, padding: '3px 10px'
         }}>
-          Top feature: <strong style={{ color: '#111' }}>{data[0]?.name || '—'}</strong>
+          Top feature: <strong style={{ color: '#111' }}>{data[0]?.name || '-'}</strong>
         </div>
       </div>
 

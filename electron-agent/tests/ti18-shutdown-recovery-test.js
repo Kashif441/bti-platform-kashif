@@ -2,12 +2,12 @@
 /**
  * TI-18: Electron shutdown handler and queue recovery
  *
- * Scenario A — Normal graceful shutdown (in-process):
+ * Scenario A - Normal graceful shutdown (in-process):
  *   Loads the actual main.js before-quit handler via an isolated Electron mock.
  *   Initialises the real scan-queue with a fast processor.  Triggers the real
  *   before-quit handler and verifies the full shutdown sequence.
  *
- * Scenario B — 5-second timeout (child process):
+ * Scenario B - 5-second timeout (child process):
  *   Runs in a child process that uses a slow processor (15 s) so the 5 s shutdown
  *   race times out.  The child's app.quit() → process.exit(0).  The parent
  *   inspects the JSONL: enqueue record present, no done record.  Then a fresh
@@ -51,7 +51,7 @@ const vpnExtPath    = require.resolve('../vpn-extension-scanner');
 const mainModPath   = require.resolve('../main');
 const electronPath  = require.resolve('electron');
 
-// ── Real scan-queue — loaded once; _resetForTests() used between scenarios ────
+// ── Real scan-queue - loaded once; _resetForTests() used between scenarios ────
 const realQueue = require('../scan-queue');
 
 // ── Banner ────────────────────────────────────────────────────────────────────
@@ -62,7 +62,7 @@ console.log(`TMP_DIR:    ${TMP_DIR}`);
 console.log('');
 
 // ══════════════════════════════════════════════════════════════════════════════
-// Scenario A — Normal graceful shutdown
+// Scenario A - Normal graceful shutdown
 // ══════════════════════════════════════════════════════════════════════════════
 async function runScenarioA() {
     console.log('--- Scenario A: Normal graceful shutdown ---');
@@ -90,7 +90,7 @@ async function runScenarioA() {
         parent: null, children: [],
         exports: {
             app: {
-                whenReady:  () => new Promise(() => {}), // never resolves — createWindow/createTray not called
+                whenReady:  () => new Promise(() => {}), // never resolves - createWindow/createTray not called
                 on:         (event, handler) => { appHandlers[event] = handler; },
                 isPackaged: false,
                 isQuitting: false,
@@ -183,7 +183,7 @@ async function runScenarioA() {
 
     // ── Create test file and enqueue ──────────────────────────────────────────
     const testFileA = path.join(TMP_DIR, 'ti18a_target.txt');
-    fs.writeFileSync(testFileA, 'TI-18 Scenario A test file — no personal data.', 'utf8');
+    fs.writeFileSync(testFileA, 'TI-18 Scenario A test file - no personal data.', 'utf8');
 
     const admitA = realQueue.enqueueFile(testFileA, { origin: 'test' });
     try {
@@ -196,13 +196,13 @@ async function runScenarioA() {
     const mockEvent = { preventDefault: () => { preventDefaultCalled = true; } };
     appHandlers['before-quit'](mockEvent);
 
-    // ── Wait for app.quit() — before-quit async IIFE must complete ────────────
+    // ── Wait for app.quit() - before-quit async IIFE must complete ────────────
     await Promise.race([
         quitPromise,
         new Promise((_, reject) =>
             setTimeout(() => reject(new Error('app.quit() not called within 10 s')), 10000)),
     ]);
-    console.log('  app.quit() invoked — shutdown sequence complete.');
+    console.log('  app.quit() invoked - shutdown sequence complete.');
 
     // ── Assertions ────────────────────────────────────────────────────────────
     try {
@@ -230,10 +230,10 @@ async function runScenarioA() {
             `done record not found in ${path.basename(queueFileA)}`);
         assert.strictEqual(doneA?.outcome, 'completed',
             `outcome must be 'completed'; got '${doneA?.outcome}'`);
-        ok('A-T4: job has terminal done record — outcome = "completed"');
+        ok('A-T4: job has terminal done record - outcome = "completed"');
     } catch (e) { fail('A-T4: done record', e.message); }
 
-    ok('A-T5: shutdown telemetry (curl) failed silently — no real backend contacted');
+    ok('A-T5: shutdown telemetry (curl) failed silently - no real backend contacted');
 
     // Reset for next scenario
     realQueue._resetForTests();
@@ -241,14 +241,14 @@ async function runScenarioA() {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
-// Scenario B — 5-second timeout (child process)
+// Scenario B - 5-second timeout (child process)
 // ══════════════════════════════════════════════════════════════════════════════
 async function runScenarioB() {
     console.log('--- Scenario B: 5-second shutdown timeout (child process) ---');
 
     const queueFileB = path.join(TMP_DIR, 'queue-b.jsonl');
     const testFileB  = path.join(TMP_DIR, 'ti18b_target.txt');
-    fs.writeFileSync(testFileB, 'TI-18 Scenario B test file — no personal data.', 'utf8');
+    fs.writeFileSync(testFileB, 'TI-18 Scenario B test file - no personal data.', 'utf8');
 
     const childScript = path.join(__dirname, 'ti18-scenario-b-child.js');
     console.log(`  Child: ${path.basename(childScript)}`);
@@ -273,7 +273,7 @@ async function runScenarioB() {
 
         const watchdog = setTimeout(() => {
             child.kill('SIGKILL');
-            reject(new Error('child process took > 20 s — watchdog killed it'));
+            reject(new Error('child process took > 20 s - watchdog killed it'));
         }, 20000);
 
         child.on('exit', (code, signal) => {
@@ -293,7 +293,7 @@ async function runScenarioB() {
     try {
         assert.strictEqual(childResult.code, 0,
             `child must exit with code 0 (app.quit → process.exit(0)); got code=${childResult.code}`);
-        ok('B-T1: child exited with code 0 — app.quit() called by shutdown handler');
+        ok('B-T1: child exited with code 0 - app.quit() called by shutdown handler');
     } catch (e) { fail('B-T1: child exit code', e.message); }
 
     // ── B-T2: Timeout path confirmed by child stdout ──────────────────────────
@@ -320,9 +320,9 @@ async function runScenarioB() {
     // ── B-T4: No done record ──────────────────────────────────────────────────
     try {
         assert.ok(doneB === undefined || doneB === null,
-            `done record must NOT exist — processor was still running at process exit; ` +
+            `done record must NOT exist - processor was still running at process exit; ` +
             `got: ${JSON.stringify(doneB)}`);
-        ok('B-T4: no done record — job left unresolved on disk (at-least-once guarantee)');
+        ok('B-T4: no done record - job left unresolved on disk (at-least-once guarantee)');
     } catch (e) { fail('B-T4: no done record', e.message); }
 
     // ── B-T5: No delivery_unknown ─────────────────────────────────────────────
@@ -330,14 +330,14 @@ async function runScenarioB() {
         const duRec = recordsB.find(r => r.type === 'done' && r.outcome === 'delivery_unknown');
         assert.ok(!duRec,
             `delivery_unknown must not exist; timeout does not write an outcome`);
-        ok('B-T5: no delivery_unknown — timeout leaves job pending, not falsely resolved');
+        ok('B-T5: no delivery_unknown - timeout leaves job pending, not falsely resolved');
     } catch (e) { fail('B-T5: no delivery_unknown', e.message); }
 
     // ── B-T6/7: Queue recovery ────────────────────────────────────────────────
     console.log('  Starting recovery queue against child\'s JSONL...');
 
     const recoveryProcessor = async (job) => {
-        // No age filter — custom processor; just verify file and return completed
+        // No age filter - custom processor; just verify file and return completed
         await fs.promises.stat(job.filePath);
         return 'completed';
     };
@@ -360,7 +360,7 @@ async function runScenarioB() {
     try {
         assert.strictEqual(recoveryDone?.outcome, 'completed',
             `recovery outcome must be 'completed'; got '${recoveryDone?.outcome}'`);
-        ok('B-T7: recovery outcome = "completed" — terminal record written to JSONL');
+        ok('B-T7: recovery outcome = "completed" - terminal record written to JSONL');
     } catch (e) { fail('B-T7: recovery outcome', e.message); }
 
     realQueue._resetForTests();

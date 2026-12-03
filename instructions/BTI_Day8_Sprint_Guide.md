@@ -1,6 +1,6 @@
-# 🚀 BTI Platform — Day 8 Sprint Guide
+# 🚀 BTI Platform - Day 8 Sprint Guide
 **Date:** 2026-09-20 (Day 8 of 15)  
-**Phase:** Phase 3 — Full Pipeline Integration  
+**Phase:** Phase 3 - Full Pipeline Integration  
 **Theme:** SHAP Endpoints + MITRE ATT&CK Mapping + Pipeline Worker + S3 Storage Backup  
 **Branch:** `feature/moueed-m3-m4-m5`  
 
@@ -8,7 +8,7 @@
 
 ## 🎯 Day 8 Goal & Overview
 
-**Phase 3 Milestone Goal:** *One event flows from M1 ingestion all the way to audit log — the full end-to-end pipeline runs.*
+**Phase 3 Milestone Goal:** *One event flows from M1 ingestion all the way to audit log - the full end-to-end pipeline runs.*
 
 By the end of Day 8, the BTI Platform will have:
 1. **M5 Explainability APIs & MITRE Mapping (Moueed):**
@@ -49,7 +49,7 @@ By the end of Day 8, the BTI Platform will have:
 
 ---
 
-## 👤 Moueed's Tasks (M5 — SHAP Endpoints & MITRE Mapping)
+## 👤 Moueed's Tasks (M5 - SHAP Endpoints & MITRE Mapping)
 
 ### Prerequisites Check
 - `shap_explainer.py` working with `TreeExplainer` and `format_top5()` from Day 7 ✅
@@ -180,8 +180,8 @@ REASON_TEMPLATES = {
     "is_off_hours": "User authenticated outside normal scheduled working hours.",
     "file_copy_count": "Excessive file access: accessed {observed} files vs standard baseline.",
     "is_new_device": "Authentication established from a hardware device never seen before for this user.",
-    "http_upload_bytes": "Outbound data transfer of {observed} bytes — significantly above normal traffic.",
-    "download_volume_mb": "Downloaded {observed} MB — substantial deviation from baseline.",
+    "http_upload_bytes": "Outbound data transfer of {observed} bytes - significantly above normal traffic.",
+    "download_volume_mb": "Downloaded {observed} MB - substantial deviation from baseline.",
     "asset_tier_max": "Activity targeted a Tier 1 Critical Asset (Crown Jewel repository).",
     "bulk_op_flag": "Rapid file operations detected (bulk access in under 5 minutes).",
     "privilege_escalation_flag": "Unauthorized privilege escalation attempted in current session.",
@@ -357,7 +357,7 @@ Create `backend/app/api/v1/endpoints/explain.py`:
 ```python
 """
 app/api/v1/endpoints/explain.py
-M5 Explainability Endpoints — SHAP feature attributions and MITRE ATT&CK mapping.
+M5 Explainability Endpoints - SHAP feature attributions and MITRE ATT&CK mapping.
 """
 import logging
 from typing import List
@@ -377,7 +377,7 @@ from app.services.mitre_mapper import map_top_features_to_ttps
 from app.services.explanation_formatter import generate_plain_language_summary
 
 logger = logging.getLogger(__name__)
-router = APIRouter(tags=["Explainability — M5"])
+router = APIRouter(tags=["Explainability - M5"])
 
 
 @router.post("/event", response_model=EventExplainResponse, status_code=status.HTTP_201_CREATED)

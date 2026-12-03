@@ -207,14 +207,14 @@ export default function Incidents() {
                                 style={{ width: `${inc.risk_score || 0}%`, background: b.color }} />
                             </div>
                             <span className="font-mono text-xs font-bold text-text-primary">
-                              {inc.risk_score?.toFixed(0) ?? '—'}
+                              {inc.risk_score?.toFixed(0) ?? '-'}
                             </span>
                           </div>
                         </td>
 
                         {/* Assigned */}
                         <td className="px-5 py-3.5 hidden lg:table-cell">
-                          <span className="text-xs text-text-muted">{inc.assigned_to || '—'}</span>
+                          <span className="text-xs text-text-muted">{inc.assigned_to || '-'}</span>
                         </td>
 
                         {/* Created */}

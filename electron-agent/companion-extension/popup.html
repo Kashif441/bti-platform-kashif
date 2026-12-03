@@ -16,8 +16,8 @@
 <body>
 <h3>BTI Proxy Monitor</h3>
 <div class="row"><span class="label">Status: </span><span id="status" class="val">checking…</span></div>
-<div class="row"><span class="label">Mode: </span><span id="mode" class="val">—</span></div>
-<div class="row"><span class="label">Controller: </span><span id="level" class="val">—</span></div>
+<div class="row"><span class="label">Mode: </span><span id="mode" class="val">-</span></div>
+<div class="row"><span class="label">Controller: </span><span id="level" class="val">-</span></div>
 <script>
 chrome.proxy.settings.get({ incognito: false }, (cfg) => {
     const mode = cfg.value?.mode || 'direct';

@@ -20,7 +20,7 @@ const { collectBrowserHistory } = require('./browser-history');
 
 const USERNAME = os.userInfo().username;
 
-// BTI platform email for this endpoint user — used as user_id in storage backups
+// BTI platform email for this endpoint user - used as user_id in storage backups
 // so files appear under the correct account in the Storage Vault.
 // Set via BTI_USER_EMAIL env var or falls back to machine username.
 const USER_EMAIL = process.env.BTI_USER_EMAIL || USERNAME;
@@ -95,7 +95,7 @@ async function collectFallbackFeatures() {
     const fallback = {};
 
     try {
-        // Count running EXE processes for this user — readable by all users
+        // Count running EXE processes for this user - readable by all users
         const procOut = await runPS(
             `(Get-Process | Where-Object {$_.SessionId -eq (Get-Process -PID $PID).SessionId}).Count`
         );
@@ -114,13 +114,13 @@ async function collectFallbackFeatures() {
         fallback.after_hours_logins = afterHours ? 1 : 0;
         fallback.after_hrs_ratio    = afterHours ? 1.0 : 0.0;
 
-        // Device events from DriverFrameworks log — readable without admin
+        // Device events from DriverFrameworks log - readable without admin
         const devOut = await runPS(
             `try { @(Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-DriverFrameworks-UserMode/Operational'; StartTime=(Get-Date).Date} -ErrorAction SilentlyContinue).Count } catch { 0 }`
         );
         fallback.device_events = parseNum(devOut);
 
-        // logoff_count: Event 1534 (profile unloaded) + 1530 (unload started) — no admin needed
+        // logoff_count: Event 1534 (profile unloaded) + 1530 (unload started) - no admin needed
         const logoffOut = await runPSScript([
             `$today = (Get-Date).Date`,
             `$count = 0`,
@@ -132,7 +132,7 @@ async function collectFallbackFeatures() {
         ]);
         fallback.logoff_count = parseNum(logoffOut);
 
-        console.log('[FEATURES] Using fallback (no Security log access) — logoff from UserProfileService log');
+        console.log('[FEATURES] Using fallback (no Security log access) - logoff from UserProfileService log');
     } catch {
         fallback.login_count = 1;
     }
@@ -160,7 +160,7 @@ async function collectFeatures() {
     _inFlight = (async () => {
         console.log('[FEATURES] Collecting real Windows behavioral features...');
 
-        // Single PS script — all queries in one call to reduce overhead
+        // Single PS script - all queries in one call to reduce overhead
         const raw = await runPSScript([
             `$user = '${USERNAME}'`,
             `$today = (Get-Date).Date`,
@@ -168,7 +168,7 @@ async function collectFeatures() {
             `$afterHoursStart = 18`,
             `$afterHoursEnd   = 8`,
             ``,
-            `# Security log queries — may return 0 if audit policy not enabled`,
+            `# Security log queries - may return 0 if audit policy not enabled`,
             `$secEvents = @()`,
             `try {`,
             `    $secEvents = Get-WinEvent -FilterHashtable @{`,
@@ -231,7 +231,7 @@ async function collectFeatures() {
             device_events: 0,
             session_ratio: 0,
             after_hrs_ratio: 0,
-            // These require external connectors (email/proxy) — reported as 0 until wired
+            // These require external connectors (email/proxy) - reported as 0 until wired
             http_count: 0,
             unique_urls: 0,
             emails_sent: 0,
@@ -259,7 +259,7 @@ async function collectFeatures() {
             features = { ...features, ...await collectFallbackFeatures() };
         }
 
-        // Browser history — fills http_count and unique_urls (always 0 from Event Log)
+        // Browser history - fills http_count and unique_urls (always 0 from Event Log)
         try {
             const browser = await collectBrowserHistory();
             features.http_count  = browser.http_count;

@@ -1,11 +1,11 @@
 'use strict';
 /**
- * Child process for TI-18 Scenario B — 5-second shutdown timeout.
+ * Child process for TI-18 Scenario B - 5-second shutdown timeout.
  *
  * Usage: node ti18-scenario-b-child.js <queueFilePath> <testFilePath>
  *
  * Sets up an isolated Electron mock, loads the real main.js, initialises the
- * real scan-queue with a slow processor (15 s — outlasts the 5 s timeout),
+ * real scan-queue with a slow processor (15 s - outlasts the 5 s timeout),
  * enqueues the test file, then fires the before-quit handler.  The before-quit
  * handler's Promise.race times out after 5 s and calls app.quit(), which
  * this mock wires to process.exit(0).  The parent inspects the JSONL file
@@ -60,7 +60,7 @@ require.cache[electronPath] = {
             quit: () => {
                 // This is what the before-quit handler calls after the 5 s timeout.
                 // Print a marker so the parent can confirm, then exit.
-                process.stdout.write('[CHILD] app.quit() invoked — process.exit(0)\n');
+                process.stdout.write('[CHILD] app.quit() invoked - process.exit(0)\n');
                 process.exit(0);
             },
         },
@@ -76,7 +76,7 @@ require.cache[electronPath] = {
     },
 };
 
-// ── Mock: watcher.js — initialises real scan-queue as side effect ─────────────
+// ── Mock: watcher.js - initialises real scan-queue as side effect ─────────────
 require.cache[watcherPath] = {
     id: watcherPath, filename: watcherPath, loaded: true,
     parent: null, children: [],
@@ -161,4 +161,4 @@ appHandlers['before-quit']({ preventDefault: () => {} });
 
 // Control returns here and the event loop continues.
 // After ~5 s the before-quit IIFE calls app.quit() → process.exit(0).
-// Nothing else to do — the process will exit from inside app.quit().
+// Nothing else to do - the process will exit from inside app.quit().

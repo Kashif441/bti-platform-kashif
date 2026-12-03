@@ -1,6 +1,6 @@
 """
 seed_demo_users.py
-FYP Demo Seeder — creates 15 realistic users with 7 days of activity data.
+FYP Demo Seeder - creates 15 realistic users with 7 days of activity data.
 
 Personas:
   10 normal employees  → LOW risk
@@ -177,7 +177,7 @@ def seed(wipe: bool = False):
         db.add(u)
         user_objs[p["user_id"]] = u
         tag = {"normal": "✓", "suspicious": "⚠", "threat": "✗"}[p["profile"]]
-        print(f"  [{tag}] {p['name']} ({p['dept']}) — {p['profile']}")
+        print(f"  [{tag}] {p['name']} ({p['dept']}) - {p['profile']}")
 
     db.commit()
 

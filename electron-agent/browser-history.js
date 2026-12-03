@@ -1,7 +1,7 @@
 /**
  * browser-history.js
  * Reads Chrome/Edge/Brave browsing history for today using sql.js (pure JS SQLite).
- * Copies the locked History file to temp before reading — safe while browser is open.
+ * Copies the locked History file to temp before reading - safe while browser is open.
  *
  * Returns: { http_count, unique_urls }
  */
@@ -47,7 +47,7 @@ async function collectBrowserHistory() {
     });
 
     if (!historyPath) {
-        console.log('[BROWSER] No browser History file found — http_count/unique_urls will be 0');
+        console.log('[BROWSER] No browser History file found - http_count/unique_urls will be 0');
         return result;
     }
 
@@ -72,7 +72,7 @@ async function collectBrowserHistory() {
             WHERE v.visit_time >= ?
         `);
 
-        // sql.js doesn't support BigInt binding — convert to number (safe: < 2^53 for near-future dates)
+        // sql.js doesn't support BigInt binding - convert to number (safe: < 2^53 for near-future dates)
         stmt.bind([Number(todayStart)]);
         if (stmt.step()) {
             const row = stmt.getAsObject();

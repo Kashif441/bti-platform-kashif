@@ -1,6 +1,6 @@
 'use strict';
 /**
- * perf-p03c-e2e-test.js — PERF-03C Phase 4C: First Controlled E2E Test
+ * perf-p03c-e2e-test.js - PERF-03C Phase 4C: First Controlled E2E Test
  *
  * Exercises the full watcher → queue → scan → feature-collection →
  * POST /events → backup upload path using real production modules.
@@ -14,13 +14,13 @@
  *   node tests/perf-p03c-e2e-test.js
  */
 
-// ── Environment — set BEFORE any require() that reads env at load time ─────────
+// ── Environment - set BEFORE any require() that reads env at load time ─────────
 process.env.BTI_API_URL    = process.env.BTI_API_URL    || 'http://127.0.0.1:8000/api/v1';
 process.env.BTI_USER_EMAIL = process.env.BTI_USER_EMAIL || 'admin@bti.local';
-// BTI_AGENT_TOKEN intentionally NOT set — sending an unregistered token causes HTTP 401
+// BTI_AGENT_TOKEN intentionally NOT set - sending an unregistered token causes HTTP 401
 // (access.py:48 raises 401 for invalid tokens; no token → legacy mode → user_id from payload)
 delete process.env.BTI_AGENT_TOKEN;
-delete process.env.BTI_VT_API_KEY;  // VT explicitly disabled — established config option
+delete process.env.BTI_VT_API_KEY;  // VT explicitly disabled - established config option
 
 const fs     = require('fs');
 const path   = require('path');
@@ -39,11 +39,11 @@ const QUEUE_FILE   = path.join(APPDATA, 'BTIAgent', 'scan-queue.jsonl');
 
 // ── Banner ────────────────────────────────────────────────────────────────────
 console.log('');
-console.log('=== PERF-03C Phase 4C — Controlled E2E Test ===');
+console.log('=== PERF-03C Phase 4C - Controlled E2E Test ===');
 console.log(`Start time:  ${new Date().toISOString()}`);
 console.log(`API:         ${process.env.BTI_API_URL}`);
 console.log(`User:        ${process.env.BTI_USER_EMAIL}`);
-console.log(`Token:       [REDACTED — X-Agent-Token header will be set]`);
+console.log(`Token:       [REDACTED - X-Agent-Token header will be set]`);
 console.log(`VT:          DISABLED (BTI_VT_API_KEY not set)`);
 console.log(`Scan dir:    ${SCAN_DIR}`);
 console.log(`Backup dir:  ${BACKUP_DIR}`);
@@ -78,7 +78,7 @@ async function run() {
     const { scanWatcher } = startWatcher([SCAN_DIR], [BACKUP_DIR]);
 
     if (!scanWatcher) {
-        console.error('[S1] ABORT: scanWatcher is null — scan directory not accepted.');
+        console.error('[S1] ABORT: scanWatcher is null - scan directory not accepted.');
         process.exit(1);
     }
 
@@ -107,7 +107,7 @@ async function run() {
     // ── S4: Wait for Chokidar detection + full pipeline ───────────────────────
     console.log('');
     console.log('--- [S4] Waiting for Chokidar detection + queue processing ---');
-    console.log('[S4] (awaitWriteFinish stabilityThreshold=1500ms — expect ~2-10s)');
+    console.log('[S4] (awaitWriteFinish stabilityThreshold=1500ms - expect ~2-10s)');
 
     const deadline    = Date.now() + TIMEOUT_MS;
     let everAdmitted  = false;
@@ -132,12 +132,12 @@ async function run() {
 
     if (!jobDone) {
         const stats = queueStats();
-        console.error(`[S4] TIMEOUT — ${JSON.stringify(stats)}`);
+        console.error(`[S4] TIMEOUT - ${JSON.stringify(stats)}`);
         console.error('[S4] Preserving queue and log state. NOT retrying.');
         await scanWatcher.close().catch(() => {});
         process.exit(1);
     }
-    console.log(`[S4] Processing complete — ${JSON.stringify(finalStats)}`);
+    console.log(`[S4] Processing complete - ${JSON.stringify(finalStats)}`);
 
     // ── S5: Extract job_id from queue JSONL file ──────────────────────────────
     console.log('');
@@ -156,7 +156,7 @@ async function run() {
             console.log(`[S5] enqueuedAt:     ${new Date(enqRec.enqueuedAt).toISOString()}`);
             console.log(`[S5] origin:         ${enqRec.origin}`);
         } else {
-            console.log('[S5] Enqueue record not found in queue file — likely compacted after completion.');
+            console.log('[S5] Enqueue record not found in queue file - likely compacted after completion.');
             console.log('[S5] job_id must be correlated via backend detail.job_id column.');
         }
 
@@ -184,7 +184,7 @@ async function run() {
     console.log(`Independent SHA256: ${indepHash}`);
     console.log(`File size:          ${fileSize} bytes`);
     console.log(`Created at:         ${createTime}`);
-    console.log(`VT status:          DISABLED — no upload to VirusTotal`);
+    console.log(`VT status:          DISABLED - no upload to VirusTotal`);
     console.log('');
     console.log('Post-test: query PostgreSQL and MinIO using filename + job_id above.');
     console.log('End time:           ' + new Date().toISOString());

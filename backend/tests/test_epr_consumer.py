@@ -5,7 +5,7 @@ Isolated Phase 3 EPR consumer tests.
 
 Unit tests (marked @pytest.mark.unit) use mocks and run without any database.
 Integration tests (marked @pytest.mark.integration) require a disposable
-PostgreSQL database — set TEST_DATABASE_URL to run them.
+PostgreSQL database - set TEST_DATABASE_URL to run them.
 
 Run unit tests only:
     pytest tests/test_epr_consumer.py -m unit -v
@@ -146,7 +146,7 @@ def pg_session():
     Provides a fresh SQLAlchemy session against the test database.
     Creates the EPR table before each test, drops it after.
 
-    F2 fix: wraps raw DDL strings in text() — required by SQLAlchemy 2.x which
+    F2 fix: wraps raw DDL strings in text() - required by SQLAlchemy 2.x which
     raises ObjectNotExecutableError when conn.execute() receives a plain string.
     """
     if not _HAS_TEST_DB:
@@ -188,7 +188,7 @@ def _active_lease() -> datetime:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Unit tests — no database required
+# Unit tests - no database required
 # ══════════════════════════════════════════════════════════════════════════════
 
 @pytest.mark.unit
@@ -500,7 +500,7 @@ class TestConcurrentFirstClaimRaceUnit:
                     "user_id": "1",
                 })
 
-        # rollback is called in ProgrammingError handler AND outer except block — both correct
+        # rollback is called in ProgrammingError handler AND outer except block - both correct
         assert mock_db.rollback.call_count >= 1
 
 
@@ -557,7 +557,7 @@ class TestNackBehavior:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Integration tests — require TEST_DATABASE_URL
+# Integration tests - require TEST_DATABASE_URL
 # ══════════════════════════════════════════════════════════════════════════════
 
 @pytest.mark.integration
@@ -698,7 +698,7 @@ class TestStaleWorkerFencingIntegration:
         assert claimed_b is True
         assert token_b != token_a
 
-        # Worker A tries to fail with its old token — must be a no-op
+        # Worker A tries to fail with its old token - must be a no-op
         _fail_epr(pg_session, eid, token_a, "worker-a stale failure")
         pg_session.commit()
 
@@ -706,7 +706,7 @@ class TestStaleWorkerFencingIntegration:
             sa_text("SELECT status, claim_token FROM event_processing_records WHERE event_id = :eid"),
             {"eid": eid},
         ).first()
-        # Status unchanged — still claimed by worker B
+        # Status unchanged - still claimed by worker B
         assert row.status == "claimed"
         assert row.claim_token == token_b
 
@@ -768,7 +768,7 @@ class TestMaxAttemptsIntegration:
         pg_session.commit()
         assert claimed2 is True
 
-        # Expire again — attempt_count is now 2 = _EPR_MAX_ATTEMPTS → denied
+        # Expire again - attempt_count is now 2 = _EPR_MAX_ATTEMPTS → denied
         pg_session.execute(sa_text(
             "UPDATE event_processing_records SET lease_expires_at = NOW() - INTERVAL '1 second', status = 'failed' WHERE event_id = :eid"
         ), {"eid": eid})
@@ -812,7 +812,7 @@ class TestSuccessfulCompletionIntegration:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# F2 — Safety guard unit tests
+# F2 - Safety guard unit tests
 # ══════════════════════════════════════════════════════════════════════════════
 
 @pytest.mark.unit
@@ -864,7 +864,7 @@ class TestSafetyGuard:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# F5 — Publisher confirms unit tests
+# F5 - Publisher confirms unit tests
 # ══════════════════════════════════════════════════════════════════════════════
 
 @pytest.mark.unit
@@ -963,7 +963,7 @@ class TestPublisherConfirms:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# F4 — Exhausted-event visibility unit tests
+# F4 - Exhausted-event visibility unit tests
 # ══════════════════════════════════════════════════════════════════════════════
 
 @pytest.mark.unit
@@ -1026,7 +1026,7 @@ class TestExhaustionVisibility:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# F3 — Pipeline side-effect idempotency unit tests
+# F3 - Pipeline side-effect idempotency unit tests
 # ══════════════════════════════════════════════════════════════════════════════
 
 @pytest.mark.unit
@@ -1082,12 +1082,12 @@ class TestPipelineIdempotency:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# F1 — Scheduler recovery lease unit tests
+# F1 - Scheduler recovery lease unit tests
 # ══════════════════════════════════════════════════════════════════════════════
 
 @pytest.mark.unit
 class TestSchedulerRecoveryLeaseUnit:
-    """_recover_failed_epr_events — lease, dispatch, and session-close behaviour."""
+    """_recover_failed_epr_events - lease, dispatch, and session-close behaviour."""
 
     def _make_mock_db(self, rows):
         db = MagicMock()
@@ -1219,7 +1219,7 @@ class TestSchedulerRecoveryLeaseUnit:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# F4 — Exhaustion audit idempotency unit tests
+# F4 - Exhaustion audit idempotency unit tests
 # ══════════════════════════════════════════════════════════════════════════════
 
 @pytest.mark.unit
@@ -1316,7 +1316,7 @@ class TestExhaustionAuditIdempotency:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# F3 — Narrow exception handling unit tests
+# F3 - Narrow exception handling unit tests
 # ══════════════════════════════════════════════════════════════════════════════
 
 @pytest.mark.unit
@@ -1348,7 +1348,7 @@ class TestNarrowExceptionHandling:
         event_id_col = RiskScore.__table__.c.event_id
         # unique attribute on the column itself should be False/None (not True)
         assert not event_id_col.unique, (
-            "event_id Column must not have unique=True — uniqueness is in __table_args__"
+            "event_id Column must not have unique=True - uniqueness is in __table_args__"
         )
 
     def test_orm_anomaly_score_no_full_unique_index_metadata(self):
@@ -1356,7 +1356,7 @@ class TestNarrowExceptionHandling:
         from app.models.anomaly import AnomalyScore
         event_id_col = AnomalyScore.__table__.c.event_id
         assert not event_id_col.unique, (
-            "event_id Column must not have unique=True — uniqueness is in __table_args__"
+            "event_id Column must not have unique=True - uniqueness is in __table_args__"
         )
 
     def test_orm_risk_score_partial_index_in_table_args(self):
@@ -1385,14 +1385,14 @@ class TestNarrowExceptionHandling:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# F3 — Stale-worker integration tests
+# F3 - Stale-worker integration tests
 # ══════════════════════════════════════════════════════════════════════════════
 
 @pytest.mark.integration
 class TestStaleWorkerRiskScoreIdempotency:
     """
     Real PostgreSQL: stale worker's IntegrityError on RiskScore INSERT is recovered.
-    Requires risk_scores table — created by this fixture.
+    Requires risk_scores table - created by this fixture.
     """
 
     @pytest.fixture(autouse=True)

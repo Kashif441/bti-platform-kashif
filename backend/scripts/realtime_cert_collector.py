@@ -1,7 +1,7 @@
 """
 realtime_cert_collector.py
 ================================================================================
-BTI Platform — Real-Time CERT-Equivalent Log Collector
+BTI Platform - Real-Time CERT-Equivalent Log Collector
 ================================================================================
 Collects ALL 5 CERT dataset log types in real-time from a live Windows machine:
   1. logon.csv   → Windows Security Event Log (Event ID 4624 / 4634)
@@ -56,7 +56,7 @@ WATCH_DIRS = [
 ]
 
 # ─────────────────────────────────────────
-# CSV Logger — mirrors CERT dataset schema
+# CSV Logger - mirrors CERT dataset schema
 # ─────────────────────────────────────────
 def append_csv(filename: str, row: dict):
     filepath = LOG_DIR / filename
@@ -132,7 +132,7 @@ def collect_logon_events():
                         "event_id":  event.EventID
                     }
                     append_csv("logon.csv", row)
-                    print(f"[LOGON] 📋 {action} — user={CURRENT_USER}, pc={HOSTNAME}, time={ts}")
+                    print(f"[LOGON] 📋 {action} - user={CURRENT_USER}, pc={HOSTNAME}, time={ts}")
 
                     post_to_bti("/ingestion/logs/vpn", {
                         "user_email": f"{CURRENT_USER.lower()}@campus.edu",
@@ -178,7 +178,7 @@ def collect_usb_events():
                     "drive":    drive
                 }
                 append_csv("device.csv", row)
-                print(f"[USB] 🔌 {action} — drive={drive}, user={CURRENT_USER}, time={ts}")
+                print(f"[USB] 🔌 {action} - drive={drive}, user={CURRENT_USER}, time={ts}")
 
                 post_to_bti("/ingestion/logs/gdrive", {
                     "user_id":    CURRENT_USER,
@@ -336,7 +336,7 @@ def collect_http_events():
 # ─────────────────────────────────────────
 def main():
     print("=" * 70)
-    print("🌐 BTI PLATFORM — REAL-TIME CERT-EQUIVALENT LOG COLLECTOR")
+    print("🌐 BTI PLATFORM - REAL-TIME CERT-EQUIVALENT LOG COLLECTOR")
     print(f"   Host: {HOSTNAME} | User: {CURRENT_USER}")
     print(f"   BTI API: {BTI_API_BASE}")
     print(f"   Logs saved to: {LOG_DIR.absolute()}")

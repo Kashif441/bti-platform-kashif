@@ -35,7 +35,7 @@ def _require_manager(current_user: User = Depends(get_current_user)) -> User:
 
 
 def _fmt_dt(dt) -> str:
-    return dt.strftime("%Y-%m-%d %H:%M") if dt else "—"
+    return dt.strftime("%Y-%m-%d %H:%M") if dt else "-"
 
 
 def _pdf(title: str, headers: list, rows: list, widths: list, note: str = "") -> io.BytesIO:
@@ -71,7 +71,7 @@ def _pdf(title: str, headers: list, rows: list, widths: list, note: str = "") ->
         ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
     ]))
     elements = [
-        Paragraph("BTI Platform — Behavioral Threat Intelligence", h),
+        Paragraph("BTI Platform - Behavioral Threat Intelligence", h),
         Paragraph(f"{escape(title)} · Generated {datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}", sub),
     ]
     if note:
@@ -107,10 +107,10 @@ def export_incidents(days: int = Query(30, ge=1, le=365), format: str = _FORMAT,
     q = db.query(IncidentCase).filter(IncidentCase.created_at >= since)
     total = q.count()
     cases = q.order_by(IncidentCase.created_at.desc()).limit(1000).all()
-    rows = [[c.case_number, c.user_id, (c.severity or "—").upper(), (c.status or "—").upper(),
-             f"{float(c.risk_score):.0f}" if c.risk_score is not None else "—",
-             c.assigned_to or "Unassigned", _fmt_dt(c.created_at), c.summary or "—"] for c in cases]
-    return _respond(format, "incidents", f"Incident Report — last {days} days ({total} cases)",
+    rows = [[c.case_number, c.user_id, (c.severity or "-").upper(), (c.status or "-").upper(),
+             f"{float(c.risk_score):.0f}" if c.risk_score is not None else "-",
+             c.assigned_to or "Unassigned", _fmt_dt(c.created_at), c.summary or "-"] for c in cases]
+    return _respond(format, "incidents", f"Incident Report - last {days} days ({total} cases)",
                     ["Case", "User", "Severity", "Status", "Score at detection", "Assigned", "Created", "Summary"],
                     rows, [10, 10, 7, 8, 7, 10, 10, 38], _cap_note(len(cases), total))
 
@@ -122,11 +122,11 @@ def export_alerts(days: int = Query(7, ge=1, le=365), format: str = _FORMAT,
     q = db.query(Alert).filter(Alert.created_at >= since)
     total = q.count()
     alerts = q.order_by(Alert.created_at.desc()).limit(2000).all()
-    rows = [[str(a.id), a.user_id, a.risk_band or "—",
-             f"{float(a.risk_score):.0f}" if a.risk_score is not None else "—",
-             getattr(a.status, "value", a.status) or "—",
-             "Acknowledged" if a.resolved_at else "Open", _fmt_dt(a.created_at), a.message or "—"] for a in alerts]
-    return _respond(format, "alerts", f"Alert Report — last {days} days ({total} alerts)",
+    rows = [[str(a.id), a.user_id, a.risk_band or "-",
+             f"{float(a.risk_score):.0f}" if a.risk_score is not None else "-",
+             getattr(a.status, "value", a.status) or "-",
+             "Acknowledged" if a.resolved_at else "Open", _fmt_dt(a.created_at), a.message or "-"] for a in alerts]
+    return _respond(format, "alerts", f"Alert Report - last {days} days ({total} alerts)",
                     ["ID", "User", "Band", "Score", "Dispatch", "State", "Created", "Message"],
                     rows, [5, 11, 7, 5, 8, 9, 11, 44], _cap_note(len(alerts), total))
 
@@ -138,9 +138,9 @@ def export_audit(days: int = Query(30, ge=1, le=365), format: str = _FORMAT,
     q = db.query(AuditLog).filter(AuditLog.created_at >= since)
     total = q.count()
     logs = q.order_by(AuditLog.id.desc()).limit(3000).all()
-    rows = [[str(e.id), e.actor or "—", e.action or "—", f"{e.entity_type or ''} {e.entity_id or ''}".strip() or "—",
+    rows = [[str(e.id), e.actor or "-", e.action or "-", f"{e.entity_type or ''} {e.entity_id or ''}".strip() or "-",
              e.category or "system", _fmt_dt(e.created_at), "yes" if e.hash else "no"] for e in logs]
-    return _respond(format, "audit", f"Audit Log — last {days} days ({total} entries)",
+    return _respond(format, "audit", f"Audit Log - last {days} days ({total} entries)",
                     ["#", "Actor", "Action", "Entity", "Category", "Time", "Hashed"],
                     rows, [5, 20, 25, 14, 9, 14, 6], _cap_note(len(logs), total))
 
@@ -169,7 +169,7 @@ def export_risk_summary(format: str = _FORMAT, db: Session = Depends(get_db),
                                 str(open_alerts.get(r.user_id, 0)), str(open_cases.get(r.user_id, 0)), _fmt_dt(r.computed_at)]))
     entries.sort(key=lambda e: e[0], reverse=True)
     rows = [e[1] for e in entries]
-    return _respond(format, "risk_summary", f"Risk Summary — {len(rows)} users at HIGH or CRITICAL risk",
+    return _respond(format, "risk_summary", f"Risk Summary - {len(rows)} users at HIGH or CRITICAL risk",
                     ["User", "Current score", "Band", "Signals A / B / C / D", "Open alerts", "Open cases", "Last scored"],
                     rows, [16, 9, 9, 22, 9, 9, 14],
                     "Current score is each user's latest combined risk score. CRITICAL is 80+, HIGH is 60–79.")

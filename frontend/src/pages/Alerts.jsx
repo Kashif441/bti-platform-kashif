@@ -15,7 +15,7 @@ function parseHostname(message = '') {
   return m ? m[1] : null
 }
 function parseEventLabel(message = '') {
-  const m = message.match(/^([^—]+)—/)
+  const m = message.match(/^([^-]+)-/)
   return m ? m[1].trim() : null
 }
 function formatBytes(bytes) {
@@ -38,14 +38,14 @@ const BAND = {
 const CARD_SHADOW = '0 2px 8px rgba(15,23,42,0.07), 0 12px 32px rgba(15,23,42,0.05)'
 
 const DUMMY_ALERTS = [
-  { id: 1, user_id: 'JTM0223', risk_band: 'CRITICAL', status: 'ACTIVE', email_status: 'sent', created_at: '2026-11-30T22:14:00Z', message: 'Large file exfiltration — 2.3 GB copied to removable drive on WKSTN-04.' },
-  { id: 2, user_id: 'JTM0223', risk_band: 'CRITICAL', status: 'ACTIVE', email_status: 'sent', created_at: '2026-11-30T20:03:00Z', message: 'After-hours login — Anomalous session started at 20:03 UTC on WKSTN-04.' },
-  { id: 3, user_id: 'RKB0871', risk_band: 'CRITICAL', status: 'ACTIVE', email_status: 'sent', created_at: '2026-11-30T18:47:00Z', message: 'USB mass copy — Sensitive files moved to external device on WKSTN-11.' },
-  { id: 4, user_id: 'SLP1142', risk_band: 'HIGH',     status: 'ACTIVE', email_status: null,   created_at: '2026-11-29T17:03:00Z', message: 'Anomalous VPN login — New geographic location, unusual access hours on LAPTAP-07.' },
-  { id: 5, user_id: 'AKW3309', risk_band: 'HIGH',     status: 'ACTIVE', email_status: null,   created_at: '2026-11-29T14:22:00Z', message: 'High email volume — 47 messages with attachments sent after hours on WKSTN-03.' },
-  { id: 6, user_id: 'DMC0554', risk_band: 'HIGH',     status: 'ACTIVE', email_status: null,   created_at: '2026-11-28T11:51:00Z', message: 'Credential reuse attempt — Multiple failed logins followed by success on LAPTAP-05.' },
-  { id: 7, user_id: 'PRN7821', risk_band: 'MEDIUM',   status: 'ACTIVE', email_status: null,   created_at: '2026-11-27T16:12:00Z', message: 'Baseline deviation — Activity 2.3× above department average on WKSTN-02.' },
-  { id: 8, user_id: 'TBK2290', risk_band: 'LOW',      status: 'ACTIVE', email_status: null,   created_at: '2026-11-26T10:34:00Z', message: 'Minor anomaly — Single after-hours access event on LAPTAP-09.' },
+  { id: 1, user_id: 'JTM0223', risk_band: 'CRITICAL', status: 'ACTIVE', email_status: 'sent', created_at: '2026-11-30T22:14:00Z', message: 'Large file exfiltration - 2.3 GB copied to removable drive on WKSTN-04.' },
+  { id: 2, user_id: 'JTM0223', risk_band: 'CRITICAL', status: 'ACTIVE', email_status: 'sent', created_at: '2026-11-30T20:03:00Z', message: 'After-hours login - Anomalous session started at 20:03 UTC on WKSTN-04.' },
+  { id: 3, user_id: 'RKB0871', risk_band: 'CRITICAL', status: 'ACTIVE', email_status: 'sent', created_at: '2026-11-30T18:47:00Z', message: 'USB mass copy - Sensitive files moved to external device on WKSTN-11.' },
+  { id: 4, user_id: 'SLP1142', risk_band: 'HIGH',     status: 'ACTIVE', email_status: null,   created_at: '2026-11-29T17:03:00Z', message: 'Anomalous VPN login - New geographic location, unusual access hours on LAPTAP-07.' },
+  { id: 5, user_id: 'AKW3309', risk_band: 'HIGH',     status: 'ACTIVE', email_status: null,   created_at: '2026-11-29T14:22:00Z', message: 'High email volume - 47 messages with attachments sent after hours on WKSTN-03.' },
+  { id: 6, user_id: 'DMC0554', risk_band: 'HIGH',     status: 'ACTIVE', email_status: null,   created_at: '2026-11-28T11:51:00Z', message: 'Credential reuse attempt - Multiple failed logins followed by success on LAPTAP-05.' },
+  { id: 7, user_id: 'PRN7821', risk_band: 'MEDIUM',   status: 'ACTIVE', email_status: null,   created_at: '2026-11-27T16:12:00Z', message: 'Baseline deviation - Activity 2.3× above department average on WKSTN-02.' },
+  { id: 8, user_id: 'TBK2290', risk_band: 'LOW',      status: 'ACTIVE', email_status: null,   created_at: '2026-11-26T10:34:00Z', message: 'Minor anomaly - Single after-hours access event on LAPTAP-09.' },
 ]
 
 /* ─── AlertCard ──────────────────────────────────────────────── */
@@ -99,7 +99,7 @@ function AlertCard({ alert, onAck }) {
             <p className="text-sm font-semibold text-text-primary mt-2 leading-snug">{eventLabel}</p>
           )}
           <p className="text-xs text-text-secondary mt-1 leading-relaxed line-clamp-2">
-            {eventLabel ? cleanMessage.replace(eventLabel, '').replace(/^[—\s]+/, '') : cleanMessage}
+            {eventLabel ? cleanMessage.replace(eventLabel, '').replace(/^[-\s]+/, '') : cleanMessage}
           </p>
           {expanded && explain && (
             <div className="mt-3 rounded-xl p-3 space-y-2 animate-fade-in"
@@ -152,7 +152,7 @@ function UsbActivityPanel({ userId }) {
     const es    = new EventSource(`${API_BASE}/usb/stream/${userId}${token ? `?token=${token}` : ''}`)
     es.onmessage = (e) => { try { const d = JSON.parse(e.data); if (d.type !== 'connected') fetchAll() } catch {} }
     es.onerror   = () => {}
-    // Poll every 15s as a fallback — SSE drops silently after a backend restart
+    // Poll every 15s as a fallback - SSE drops silently after a backend restart
     const poll = setInterval(fetchAll, 15000)
     return () => { alive = false; es.close(); clearInterval(poll) }
   }, [userId])
@@ -248,7 +248,7 @@ function EmailActivityPanel({ userId }) {
             {ev.avg_attachments > 0 && <span className="ml-2 text-text-muted">{ev.avg_attachments} avg attachments</span>}
           </div>
           <span className="text-[11px] text-text-muted shrink-0 flex items-center gap-1">
-            <Clock size={10} />{ev.timestamp ? utcDate(ev.timestamp)?.toLocaleTimeString() : '—'}
+            <Clock size={10} />{ev.timestamp ? utcDate(ev.timestamp)?.toLocaleTimeString() : '-'}
           </span>
         </div>
       ))}
@@ -299,7 +299,7 @@ function VpnActivityPanel({ userId }) {
               </div>
             )}
             <span className="text-[11px] text-text-muted shrink-0 flex items-center gap-1">
-              <Clock size={10} />{ev.timestamp ? utcDate(ev.timestamp)?.toLocaleTimeString() : '—'}
+              <Clock size={10} />{ev.timestamp ? utcDate(ev.timestamp)?.toLocaleTimeString() : '-'}
             </span>
           </div>
         )
@@ -342,13 +342,13 @@ function FileScanPanel({ userId }) {
                 {tier}
               </span>
               <span className="text-[11px] text-text-muted shrink-0 flex items-center gap-1">
-                <Clock size={10} />{scan.timestamp ? utcDate(scan.timestamp)?.toLocaleTimeString() : '—'}
+                <Clock size={10} />{scan.timestamp ? utcDate(scan.timestamp)?.toLocaleTimeString() : '-'}
               </span>
             </div>
             <div className="px-4 py-3 space-y-1.5">
               <div className="flex items-center gap-2 text-xs">
                 <span className="w-20 text-text-muted shrink-0">Extension</span>
-                <span className="text-text-primary font-mono">{scan.extension || '—'}</span>
+                <span className="text-text-primary font-mono">{scan.extension || '-'}</span>
                 {scan.is_disguised && scan.real_extension && (
                   <span className="font-medium ml-1" style={{ color: '#ea580c' }}>⚠ actually {scan.real_extension}</span>
                 )}

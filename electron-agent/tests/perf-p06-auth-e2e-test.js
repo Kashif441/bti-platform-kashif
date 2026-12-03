@@ -1,6 +1,6 @@
 'use strict';
 /**
- * perf-p06-auth-e2e-test.js — PERF-03C Phase 6: Authenticated E2E Verification
+ * perf-p06-auth-e2e-test.js - PERF-03C Phase 6: Authenticated E2E Verification
  *
  * Receives a pre-provisioned agent token via environment variable BTI_AGENT_TOKEN.
  * Runs one controlled synthetic file through the full pipeline with
@@ -10,12 +10,12 @@
  * in the final report). This script only consumes the token.
  *
  * Security:
- *   - Token value is never printed or logged — only its presence is confirmed.
+ *   - Token value is never printed or logged - only its presence is confirmed.
  *   - User_id from the provisioning endpoint (safe metadata) is passed via env.
  *
  * Required env vars:
- *   BTI_AGENT_TOKEN    — provisioned token value (do not print)
- *   BTI_TOKEN_USER     — user_id the token was provisioned for (safe to log)
+ *   BTI_AGENT_TOKEN    - provisioned token value (do not print)
+ *   BTI_TOKEN_USER     - user_id the token was provisioned for (safe to log)
  *
  * Run from electron-agent/ directory:
  *   set BTI_AGENT_TOKEN=<token>
@@ -50,7 +50,7 @@ const QUEUE_FILE   = path.join(APPDATA, 'BTIAgent', 'scan-queue.jsonl');
 
 // ── Banner ────────────────────────────────────────────────────────────────────
 console.log('');
-console.log('=== PERF-03C Phase 6 — Authenticated E2E Verification ===');
+console.log('=== PERF-03C Phase 6 - Authenticated E2E Verification ===');
 console.log(`Start time:    ${new Date().toISOString()}`);
 console.log(`API:           ${process.env.BTI_API_URL}`);
 console.log(`User:          ${TOKEN_USER}`);
@@ -77,7 +77,7 @@ const tokenHeaderPresent = 'X-Agent-Token' in headers0;
 console.log(`--- [P] Pre-flight token check ---`);
 console.log(`[P] X-Agent-Token header present: ${tokenHeaderPresent}`);
 if (!tokenHeaderPresent) {
-    console.error('[ABORT] Token not present in headers — BTI_AGENT_TOKEN not loaded.');
+    console.error('[ABORT] Token not present in headers - BTI_AGENT_TOKEN not loaded.');
     process.exit(1);
 }
 
@@ -141,11 +141,11 @@ async function run() {
     }
 
     if (!jobDone) {
-        console.error(`[S4] TIMEOUT — ${JSON.stringify(queueStats())}`);
+        console.error(`[S4] TIMEOUT - ${JSON.stringify(queueStats())}`);
         await scanWatcher.close().catch(() => {});
         process.exit(1);
     }
-    console.log(`[S4] Processing complete — ${JSON.stringify(finalStats)}`);
+    console.log(`[S4] Processing complete - ${JSON.stringify(finalStats)}`);
 
     // ── S5: Extract job_id from queue file ────────────────────────────────────
     console.log('');

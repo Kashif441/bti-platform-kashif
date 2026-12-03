@@ -3,7 +3,7 @@ import { riskBandClass } from '../../utils/format'
 export function RiskBadge({ band }) {
   return (
     <span className={`${riskBandClass(band)} px-2 py-0.5 rounded-full text-[10px] font-bold`}>
-      {band || '—'}
+      {band || '-'}
     </span>
   )
 }

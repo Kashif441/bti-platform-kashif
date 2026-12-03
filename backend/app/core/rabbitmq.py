@@ -25,7 +25,7 @@ def publish_event(payload: dict, queue_name: str = "raw_events") -> bool:
 
     F5 fix: uses publisher confirms (channel.confirm_delivery()) so that
     True means the broker has acknowledged receipt, not merely TCP delivery.
-    Returns False — without raising — on:
+    Returns False - without raising - on:
       - UnroutableError: message could not be routed to any queue binding.
       - NackError: broker sent a negative acknowledgement.
       - Any other connection/channel error.
@@ -62,12 +62,12 @@ def publish_event(payload: dict, queue_name: str = "raw_events") -> bool:
         return True
     except pika.exceptions.UnroutableError:
         logger.error(
-            "RabbitMQ: message unroutable for queue '%s' — verify queue binding", queue_name
+            "RabbitMQ: message unroutable for queue '%s' - verify queue binding", queue_name
         )
         return False
     except pika.exceptions.NackError:
         logger.error(
-            "RabbitMQ: broker sent nack for queue '%s' — message not persisted", queue_name
+            "RabbitMQ: broker sent nack for queue '%s' - message not persisted", queue_name
         )
         return False
     except Exception as e:
@@ -96,7 +96,7 @@ def commit_with_outbox(
     immediate publish_event() call.
 
     Call this AFTER db.flush() (so normalized_event_id is available) but
-    BEFORE db.commit() — this function performs the commit itself.
+    BEFORE db.commit() - this function performs the commit itself.
 
     Returns True if the message was published on the first attempt.
     If publish fails the outbox row stays 'pending'; the scheduler retries.

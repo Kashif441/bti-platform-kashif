@@ -1,4 +1,4 @@
-"""028 — Add event_id to risk_scores and anomaly_scores (Phase 3 pipeline idempotency)
+"""028 - Add event_id to risk_scores and anomaly_scores (Phase 3 pipeline idempotency)
 
 Revision ID: 028
 Revises: 027

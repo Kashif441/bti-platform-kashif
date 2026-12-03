@@ -35,7 +35,7 @@ class LSTMService:
 
     @staticmethod
     def _build_architecture(window_size: int, n_features: int):
-        """Rebuilds LSTM Autoencoder with Attention — matches Kaggle training architecture."""
+        """Rebuilds LSTM Autoencoder with Attention - matches Kaggle training architecture."""
         import tensorflow as tf
         import tensorflow.keras.backend as K
         from tensorflow.keras.models import Model
@@ -133,7 +133,7 @@ class LSTMService:
             matrix.append(row)
 
         X = np.array(matrix)
-        # Per-user z-score normalization — matches training (v2 model)
+        # Per-user z-score normalization - matches training (v2 model)
         mean = X.mean(axis=0)
         std  = X.std(axis=0)
         std[std == 0] = 1.0

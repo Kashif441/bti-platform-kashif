@@ -31,7 +31,7 @@ function refHash(filePath) {
 }
 
 // ── Load scanner under test ───────────────────────────────────────────────────
-// Isolate from watcher/uploader — only the hash function is exercised here
+// Isolate from watcher/uploader - only the hash function is exercised here
 const SCANNER_PATH = path.join(__dirname, '..', 'file-scanner.js');
 let computeSHA256_fn;
 try {
@@ -77,7 +77,7 @@ function makeBinaryFile(name, sizeBytes) {
 
 async function run() {
 
-    // ── T1: Small text file — hash correctness ────────────────────────────────
+    // ── T1: Small text file - hash correctness ────────────────────────────────
     console.log('\n── T1: Small text file hash correctness ──');
     try {
         const p = makeFile('small.txt', 'BTI endpoint agent PERF-03 test\n');
@@ -109,15 +109,15 @@ async function run() {
         ok(`T3 PASS: 512 KB binary → ${result.slice(0, 16)}…`);
     } catch (e) { fail('T3 binary file', e.message); }
 
-    // ── T4: Large file — hash correctness + non-blocking ─────────────────────
-    console.log('\n── T4: Large file (~88 MB) — correctness + event-loop ticks ──');
+    // ── T4: Large file - hash correctness + non-blocking ─────────────────────
+    console.log('\n── T4: Large file (~88 MB) - correctness + event-loop ticks ──');
     try {
         // Use node.exe as a large existing file (read-only, no temp write needed)
         const largePath = process.execPath;
         const stat      = fs.statSync(largePath);
         const mb        = (stat.size / 1024 / 1024).toFixed(1);
 
-        // Tick counter — proves event loop is not blocked
+        // Tick counter - proves event loop is not blocked
         let ticks = 0;
         const timer = setInterval(() => { ticks++; }, 1);
 
@@ -153,9 +153,9 @@ async function run() {
         try { fs.readFileSync(p); } catch { denied = true; }
 
         if (!denied) {
-            // Running as Administrator — chmod had no effect
+            // Running as Administrator - chmod had no effect
             fs.chmodSync(p, 0o644); // restore
-            skip('T6 permission denied', 'running as Administrator — chmod does not deny access');
+            skip('T6 permission denied', 'running as Administrator - chmod does not deny access');
         } else {
             const result = await computeSHA256_fn(p);
             fs.chmodSync(p, 0o644); // restore before assert so cleanup can delete it
@@ -197,7 +197,7 @@ async function run() {
         // What must NOT happen: an unhandled rejection.
         const valid = (result === null) || (typeof result === 'string' && result.length === 64);
         assert.ok(valid, `unexpected result: ${result}`);
-        ok(`T7 PASS: mid-stream delete → ${result === null ? 'null (stream error)' : result.slice(0,16)+'… (OS-buffered)'} — no unhandled rejection`);
+        ok(`T7 PASS: mid-stream delete → ${result === null ? 'null (stream error)' : result.slice(0,16)+'… (OS-buffered)'} - no unhandled rejection`);
     } catch (e) { fail('T7 file deleted during streaming', e.message); }
 
     // ── T8: Stream error causes no unhandled rejection ────────────────────────
@@ -230,7 +230,7 @@ async function run() {
         ok('T9 PASS: computeSHA256() returns a Promise');
     } catch (e) { fail('T9 return type', e.message); }
 
-    // ── T10: Event-loop non-blocking — tick counter ───────────────────────────
+    // ── T10: Event-loop non-blocking - tick counter ───────────────────────────
     console.log('\n── T10: Event loop not blocked (large file, tick counter) ──');
     try {
         const largePath = process.execPath;
@@ -238,11 +238,11 @@ async function run() {
         const t = setInterval(() => ticks++, 1);
         await computeSHA256_fn(largePath);
         clearInterval(t);
-        assert.ok(ticks > 50, `expected >50 ticks, got ${ticks} — event loop may be blocked`);
+        assert.ok(ticks > 50, `expected >50 ticks, got ${ticks} - event loop may be blocked`);
         ok(`T10 PASS: ${ticks} event-loop ticks during large-file hash`);
     } catch (e) { fail('T10 event loop ticks', e.message); }
 
-    // ── T11: Memory — no whole-file Buffer allocated ──────────────────────────
+    // ── T11: Memory - no whole-file Buffer allocated ──────────────────────────
     console.log('\n── T11: Memory usage bounded (no whole-file Buffer) ──');
     try {
         const largePath = process.execPath;
@@ -302,8 +302,8 @@ async function run() {
         ok(`T12 PASS: 3 concurrent calls all returned correct hash`);
     } catch (e) { fail('T12 concurrent calls', e.message); }
 
-    // ── T13: Static — no readFileSync in computeSHA256 ───────────────────────
-    console.log('\n── T13: Static source — no readFileSync in computeSHA256 ──');
+    // ── T13: Static - no readFileSync in computeSHA256 ───────────────────────
+    console.log('\n── T13: Static source - no readFileSync in computeSHA256 ──');
     try {
         const src = fs.readFileSync(SCANNER_PATH, 'utf8');
         const fnMatch = src.match(/async function computeSHA256[\s\S]*?\n\}/);
@@ -313,8 +313,8 @@ async function run() {
         ok('T13 PASS: computeSHA256 uses createReadStream, no readFileSync');
     } catch (e) { fail('T13 static source check', e.message); }
 
-    // ── T14: Static — call site uses await ────────────────────────────────────
-    console.log('\n── T14: Static source — call site awaits computeSHA256 ──');
+    // ── T14: Static - call site uses await ────────────────────────────────────
+    console.log('\n── T14: Static source - call site awaits computeSHA256 ──');
     try {
         const src   = fs.readFileSync(SCANNER_PATH, 'utf8');
         const lines = src.split('\n');
@@ -328,7 +328,7 @@ async function run() {
     } catch (e) { fail('T14 call site await', e.message); }
 
     // ── T15: Scan result structure unchanged ──────────────────────────────────
-    console.log('\n── T15: scan_result structure — sha256 field present and correct ──');
+    console.log('\n── T15: scan_result structure - sha256 field present and correct ──');
     try {
         // We test via the exported scanFile to verify the full pipeline
         // Load the actual module with VT disabled (no key set)

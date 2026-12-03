@@ -1,4 +1,4 @@
-# BTI Platform — Setup Guide
+# BTI Platform - Setup Guide
 
 ## Prerequisites
 
@@ -7,7 +7,7 @@
 | Docker Desktop | 4.x+ | Docker Compose v2 required |
 | Node.js | 20+ | For Electron Agent build |
 | Git | Any | |
-| Windows 10/11 | — | For Electron Agent (bti-agent.exe) |
+| Windows 10/11 | - | For Electron Agent (bti-agent.exe) |
 
 ---
 
@@ -49,8 +49,8 @@ This starts:
 | Redis | 6379 | Cache |
 | MinIO | 9000 / 9001 | Object storage (admin UI: minioadmin/minioadminpassword) |
 | Backend API | 8000 | FastAPI server |
-| Worker | — | Pipeline consumer |
-| Scheduler | — | Outbox retry and alert escalation |
+| Worker | - | Pipeline consumer |
+| Scheduler | - | Outbox retry and alert escalation |
 | Frontend | 3000 | React dashboard (Nginx) |
 | PgAdmin | 5050 | Database admin UI |
 
@@ -185,7 +185,7 @@ Add `MINIO_PUBLIC_ENDPOINT=http://localhost:9000` to the backend environment in 
 Ensure the backend is running on port 8000. Check CORS configuration in `backend/app/main.py`. Verify `VITE_API_URL` matches your backend address.
 
 ### Electron Agent fails to connect
-Check `agent-config.json` — the `server_url` field must point to a reachable backend. For Docker Compose: `http://localhost:8000/api/v1`.
+Check `agent-config.json` - the `server_url` field must point to a reachable backend. For Docker Compose: `http://localhost:8000/api/v1`.
 
 ### RabbitMQ connection refused
 Wait for RabbitMQ to fully start (can take 10–15 seconds). The backend retries automatically.
@@ -197,7 +197,7 @@ Ensure you have all migration files from 001 through 028. If running from a fres
 
 ## 9. Running tests
 
-### Backend tests (isolated — no database required)
+### Backend tests (isolated - no database required)
 
 ```bash
 cd backend
@@ -238,4 +238,4 @@ npm run test:e2e
 4. Use a reverse proxy (Nginx/Traefik) to terminate TLS.
 5. Do not use `--reload` in the backend `uvicorn` command for production.
 6. Set `POSTGRES_PASSWORD` to a strong password.
-7. Back up `DB_HMAC_SECRET` alongside the database — losing it makes all issued agent tokens permanently unusable.
+7. Back up `DB_HMAC_SECRET` alongside the database - losing it makes all issued agent tokens permanently unusable.

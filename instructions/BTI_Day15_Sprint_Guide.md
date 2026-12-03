@@ -1,6 +1,6 @@
-# 🚀 BTI Platform — Day 15 Sprint Guide (PATCHED)
+# 🚀 BTI Platform - Day 15 Sprint Guide (PATCHED)
 **Date:** 2026-09-27 (Day 15 of 15)
-**Phase:** Phase 5 — Final Polish, Documentation & Supervisor Hand-off
+**Phase:** Phase 5 - Final Polish, Documentation & Supervisor Hand-off
 **Theme:** ML Evaluation Reports + Production README + API Collection + Supervisor Demo Prep
 **Branch:** `main`
 
@@ -15,7 +15,7 @@ Day 15 is the **academic hand-off and documentation day**. All features are veri
 By end of Day 15:
 1. **ML Model Evaluation Report (Moueed):** Comprehensive `ml/evaluation/M3_precision_recall_report.md` with Isolation Forest precision, LSTM AUROC, confusion matrices, and CERT ground-truth comparison.
 2. **Code Mathematics Documentation (Moueed):** Inline LaTeX-style comments added to `risk_engine.py` and `shap_explainer.py`.
-3. **Production README (Kashif):** `README.md` covering the full stack — FastAPI backend + React+Vite frontend — so any evaluator can run the system in under 10 minutes.
+3. **Production README (Kashif):** `README.md` covering the full stack - FastAPI backend + React+Vite frontend - so any evaluator can run the system in under 10 minutes.
 4. **ERD Export (Kashif):** Visual Entity-Relationship Diagram exported from the database schema.
 5. **API Collection + Limitations (Hamza):** Finalized Postman JSON export + system limitations document.
 6. **Supervisor Demo Rehearsal:** Recorded 3-minute video showing the end-to-end threat detection, XAI explainability, and incident mitigation flow.
@@ -41,21 +41,21 @@ By end of Day 15:
 
 ---
 
-## 👤 Moueed's Tasks — ML Evaluation & Code Documentation
+## 👤 Moueed's Tasks - ML Evaluation & Code Documentation
 
 ### Task 1: Write ML Evaluation Report
 
 **File:** `ml/evaluation/M3_precision_recall_report.md`
 
 ```markdown
-# BTI Platform — M3/M4/M5 ML Evaluation Report
+# BTI Platform - M3/M4/M5 ML Evaluation Report
 **Author:** Abdul Moueed Ahmad (M3, M4, M4.2, M5)
 **Dataset:** CERT Insider Threat Dataset v4.2
 **Date:** 2026-09-27
 
 ---
 
-## 1. Isolation Forest (M3 — Statistical Anomaly Detection)
+## 1. Isolation Forest (M3 - Statistical Anomaly Detection)
 
 ### Configuration
 - `n_estimators = 200`
@@ -81,7 +81,7 @@ By end of Day 15:
 
 ---
 
-## 2. LSTM Autoencoder (M3 — Sequential Anomaly Detection)
+## 2. LSTM Autoencoder (M3 - Sequential Anomaly Detection)
 
 ### Configuration
 - Architecture: `LSTM(128) → LSTM(64) → Dense(32) → Dense(15)` (reconstruction)
@@ -100,15 +100,15 @@ By end of Day 15:
 
 ---
 
-## 3. Signal A Fusion (M3 — Dual-Model Combination)
+## 3. Signal A Fusion (M3 - Dual-Model Combination)
 
 ```
 Signal A = max(IF_score, LSTM_score)
 ```
 
-Using max-fusion ensures that if **either** model detects an anomaly, the combined signal remains high — maximising detection coverage while both models validate each other.
+Using max-fusion ensures that if **either** model detects an anomaly, the combined signal remains high - maximising detection coverage while both models validate each other.
 
-**Worked Example — Zara Ahmed (user_id: 101, 2:04 AM event):**
+**Worked Example - Zara Ahmed (user_id: 101, 2:04 AM event):**
 - `IF_score = 0.92` (normalized from decision_function)
 - `LSTM_score = 0.89` (MSE / threshold)
 - `Signal A = max(0.92, 0.89) = 0.92`
@@ -149,9 +149,9 @@ Top contributing features for Zara Ahmed's CRITICAL event:
 | is_new_device | +0.12 | increased_risk | Yes (New MAC) |
 
 **MITRE ATT&CK Mapping:**
-- T1078 — Valid Accounts (new device login)
-- T1005 — Data from Local System (35 file copies)
-- T1048.003 — Exfiltration Over Web Service (220 MB HTTP upload)
+- T1078 - Valid Accounts (new device login)
+- T1005 - Data from Local System (35 file copies)
+- T1048.003 - Exfiltration Over Web Service (220 MB HTTP upload)
 
 ---
 
@@ -178,10 +178,10 @@ def fuse_signals(signal_a: float, signal_b: float, signal_c: float, signal_d: fl
         R = α·A + β·B + γ·C + δ·D
 
     Where:
-        A = Signal A — max(IF_score, LSTM_score)             [weight α = 0.40]
-        B = Signal B — behavioral baseline deviation Z-score  [weight β = 0.30]
-        C = Signal C — contextual risk indicators sum         [weight γ = 0.20]
-        D = Signal D — asset sensitivity tier (0.25–1.0)     [weight δ = 0.10]
+        A = Signal A - max(IF_score, LSTM_score)             [weight α = 0.40]
+        B = Signal B - behavioral baseline deviation Z-score  [weight β = 0.30]
+        C = Signal C - contextual risk indicators sum         [weight γ = 0.20]
+        D = Signal D - asset sensitivity tier (0.25–1.0)     [weight δ = 0.10]
 
     Worked Example (Zara Ahmed):
         R = 0.40(0.92) + 0.30(0.85) + 0.20(0.70) + 0.10(1.00) = 0.863
@@ -225,12 +225,12 @@ def to_display_score(p: float) -> int:
 
 ---
 
-## 👤 Kashif's Tasks — Production README & ERD
+## 👤 Kashif's Tasks - Production README & ERD
 
 ### Task 1: Write `README.md` (Repo Root)
 
 ```markdown
-# BTI Platform — Behavioral Threat Intelligence System
+# BTI Platform - Behavioral Threat Intelligence System
 **Final Year Project | Team: Kashif · Moueed · Hamza**
 
 A full-stack insider threat detection platform using machine learning (Isolation Forest + LSTM Autoencoder), explainable AI (SHAP), and MITRE ATT&CK mapping.
@@ -360,7 +360,7 @@ bti-platform/
 
 ---
 
-## Test Scenario — Zara Ahmed (Insider Threat)
+## Test Scenario - Zara Ahmed (Insider Threat)
 
 1. POST synthetic VPN event for user 101 (2 AM, Tier-1 payroll access, 220 MB upload)
 2. Pipeline processes: IF + LSTM → Signal A = 0.92 → R = 0.863 → P = 0.974 → **CRITICAL 97**
@@ -393,7 +393,7 @@ Key tables to show in ERD:
 
 ---
 
-## 👤 Hamza's Tasks — API Collection & Limitations
+## 👤 Hamza's Tasks - API Collection & Limitations
 
 ### Task 1: Export Postman Collection
 
@@ -418,7 +418,7 @@ Ensure the collection has example requests for:
 **File:** `docs/BTI_System_Limitations.md`
 
 ```markdown
-# BTI Platform — System Limitations & Constraints
+# BTI Platform - System Limitations & Constraints
 
 ## 1. Throughput Limits
 
@@ -434,7 +434,7 @@ Ensure the collection has example requests for:
 - **Cold Start Problem:** Signal B (baseline deviation) requires ≥ 3 days of user history. New users receive a 0.5× weight reduction on Signal B during cold-start.
 - **LSTM Sequence Dependency:** The LSTM requires at least 10 sequential events per user. Users with sparse logs may not trigger LSTM evaluation.
 - **CERT Dataset Bias:** Models trained on CERT v4.2 may have reduced accuracy on APT or external attack vectors.
-- **SHAP GradientExplainer:** SHAP approximations for LSTM use GradientExplainer with 50 background samples — computationally heavier than TreeExplainer.
+- **SHAP GradientExplainer:** SHAP approximations for LSTM use GradientExplainer with 50 background samples - computationally heavier than TreeExplainer.
 
 ## 3. Frontend Constraints
 
@@ -459,16 +459,16 @@ Ensure the collection has example requests for:
 ## 🎬 Day 15 Supervisor Demo Script (3 Minutes)
 
 ```
-[00:00] "This is the BTI Platform — a full-stack insider threat detection system."
+[00:00] "This is the BTI Platform - a full-stack insider threat detection system."
          → Show: Login page at localhost:5173/login
 
 [00:20] "Our backend processes behavioral events in real-time using a dual-model
-         ML pipeline — Isolation Forest and LSTM Autoencoder."
+         ML pipeline - Isolation Forest and LSTM Autoencoder."
          → Show: FastAPI docs at localhost:8000/docs
 
 [00:40] "Let me simulate Zara Ahmed's insider threat scenario..."
          → POST synthetic event via curl or Postman
-         → Show: Terminal output — pipeline processing
+         → Show: Terminal output - pipeline processing
 
 [01:00] "The Executive Dashboard immediately reflects the threat."
          → Navigate to /dashboard
@@ -482,7 +482,7 @@ Ensure the collection has example requests for:
          → Point to chart spike
 
 [02:00] "Our SHAP explainer tells the analyst exactly WHY this score is CRITICAL."
-         → Hover over SHAP bars — tooltip shows "Impact: 0.42, Observed: 220 MB"
+         → Hover over SHAP bars - tooltip shows "Impact: 0.42, Observed: 220 MB"
 
 [02:20] "The system automatically creates a forensic incident case with MITRE ATT&CK mapping."
          → Navigate to /incidents → open Zara's incident
@@ -515,7 +515,7 @@ Ensure the collection has example requests for:
 
 ---
 
-## ✅ MVP Definition of Done — Final Check
+## ✅ MVP Definition of Done - Final Check
 
 ```
 □ docker-compose up + alembic upgrade head → system starts cleanly

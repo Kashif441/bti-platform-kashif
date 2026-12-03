@@ -1,6 +1,6 @@
-# 🚀 BTI Platform — Day 7 Sprint Guide
+# 🚀 BTI Platform - Day 7 Sprint Guide
 **Date:** 2026-09-19 (Day 7 of 15)  
-**Phase:** Phase 2 — Core ML Pipeline  
+**Phase:** Phase 2 - Core ML Pipeline  
 **Theme:** M4.2 Sigmoid + M5 SHAP Explainability + Pipeline Wiring & Auto-Suspension  
 **Branch:** `feature/moueed-m3-m4-m5`  
 
@@ -54,7 +54,7 @@ Open `backend/app/services/risk_engine.py` and add `sigmoid_transform()`, `to_di
 ```python
 """
 app/services/risk_engine.py
-M4 & M4.2 Risk Engine — Signal Fusion, Sigmoid Transform, Display Score, Band Classification.
+M4 & M4.2 Risk Engine - Signal Fusion, Sigmoid Transform, Display Score, Band Classification.
 """
 import math
 import logging
@@ -64,10 +64,10 @@ logger = logging.getLogger(__name__)
 
 # Default fusion weights (must sum to 1.0)
 DEFAULT_WEIGHTS = {
-    "alpha": 0.40,  # Signal A — ML anomaly
-    "beta":  0.35,  # Signal B — Behavioural baseline
-    "gamma": 0.15,  # Signal C — Context indicators
-    "delta": 0.10   # Signal D — Asset tier criticality
+    "alpha": 0.40,  # Signal A - ML anomaly
+    "beta":  0.35,  # Signal B - Behavioural baseline
+    "gamma": 0.15,  # Signal C - Context indicators
+    "delta": 0.10   # Signal D - Asset tier criticality
 }
 
 CURRENT_WEIGHTS = DEFAULT_WEIGHTS.copy()
@@ -357,7 +357,7 @@ Create `backend/app/services/shap_explainer.py`:
 ```python
 """
 app/services/shap_explainer.py
-M5 Explainable AI Interpreter — SHAP Explanations for Anomaly Models.
+M5 Explainable AI Interpreter - SHAP Explanations for Anomaly Models.
 
 Variant Selection:
   - Isolation Forest: shap.TreeExplainer (exact values, fast polynomial runtime)
@@ -767,7 +767,7 @@ Create or edit `backend/app/api/v1/endpoints/users.py`:
 ```python
 """
 backend/app/api/v1/endpoints/users.py
-User account controls — Suspend and Reinstate with Audit Logging.
+User account controls - Suspend and Reinstate with Audit Logging.
 """
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session

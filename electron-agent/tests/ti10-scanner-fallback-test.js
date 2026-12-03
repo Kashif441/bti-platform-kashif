@@ -74,7 +74,7 @@ require.cache[scannerModPath] = {
     exports: {
         scanFile: async (filePath) => {
             if (scanFileBehaviour === 'throw') {
-                throw new Error('mock scanner error — simulated failure');
+                throw new Error('mock scanner error - simulated failure');
             }
             return null; // 'return_null'
         },
@@ -277,7 +277,7 @@ async function run() {
     console.log('');
     console.log('--- [Safety] Confirm no live calls reached real endpoints ---');
     try {
-        // All POSTs were captured by our mock — none reached a live server.
+        // All POSTs were captured by our mock - none reached a live server.
         // The mock intercepted at the axios module-object level.
         const realCallCount = capturedPosts.filter(c =>
             !c.url.includes('127.0.0.1') &&
@@ -287,7 +287,7 @@ async function run() {
         // Confirm axios.post was replaced (not the original).
         assert.notStrictEqual(axios.post, originalPost,
             'axios.post must still be the mock (not restored yet)');
-        ok('Safety: axios.post is the mock — no live HTTP requests escaped');
+        ok('Safety: axios.post is the mock - no live HTTP requests escaped');
     } catch (e) { fail('Safety: mock integrity', e.message); }
 }
 

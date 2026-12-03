@@ -19,7 +19,7 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # storage_backup_entries — immutable evidence chain (M9)
+    # storage_backup_entries - immutable evidence chain (M9)
     op.create_table(
         'storage_backup_entries',
         sa.Column('id', sa.Integer(), nullable=False),
@@ -38,7 +38,7 @@ def upgrade() -> None:
     op.create_index('ix_storage_backup_entries_user_id', 'storage_backup_entries', ['user_id'])
     op.create_index('ix_storage_backup_entries_created_at', 'storage_backup_entries', ['created_at'])
 
-    # storage_backup_log — M8 event log
+    # storage_backup_log - M8 event log
     op.create_table(
         'storage_backup_log',
         sa.Column('id', sa.Integer(), nullable=False),

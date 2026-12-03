@@ -1,6 +1,6 @@
 # 🚀 BTI Platform  Day 5 Sprint Guide
 **Date:** 2026-09-17 (Day 5 of 15)  
-**Phase:** Phase 2 — Core ML Pipeline  
+**Phase:** Phase 2 - Core ML Pipeline  
 **Theme:** M3 Live Anomaly API + M2 Baseline REST + M6 Multi-Channel Alerting  
 **Branch:** `feature/moueed-m3-m4-m5`  
 
@@ -37,7 +37,7 @@ By the end of Day 5, the BTI Platform will have:
 
 ---
 
-## 👤 Moueed's Tasks (M3 — Live Anomaly Scoring API)
+## 👤 Moueed's Tasks (M3 - Live Anomaly Scoring API)
 
 ### Prerequisites Check
 Confirm from Day 4 that these are working:
@@ -54,7 +54,7 @@ SQLAlchemy model for the `anomaly_scores` table. Stores every ML inference resul
 ```python
 """
 app/models/anomaly.py
-Anomaly Scores — persistent record of every ML inference result.
+Anomaly Scores - persistent record of every ML inference result.
 """
 from datetime import datetime
 from sqlalchemy import Column, Integer, String, Float, DateTime, JSON
@@ -144,7 +144,7 @@ class AnomalyScoreRecord(BaseModel):
 
 ---
 
-### Task 3: Alembic Migration 008 — `anomaly_scores`
+### Task 3: Alembic Migration 008 - `anomaly_scores`
 
 Create `backend/alembic/versions/008_anomaly_scores.py`:
 
@@ -194,7 +194,7 @@ alembic upgrade head
 
 ### Task 4: Implement `backend/app/api/v1/endpoints/anomaly.py`
 
-Three endpoints — live predict, latest score, and historical timeline:
+Three endpoints - live predict, latest score, and historical timeline:
 
 ```python
 """
@@ -216,7 +216,7 @@ from app.schemas.anomaly import (
 )
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/anomaly", tags=["Anomaly Scoring — M3"])
+router = APIRouter(prefix="/anomaly", tags=["Anomaly Scoring - M3"])
 
 # Risk band thresholds
 RISK_BANDS = [
@@ -310,7 +310,7 @@ def predict_anomaly(
 
 @router.get("/scores/{user_id}", response_model=AnomalyScoreRecord)
 def get_latest_score(user_id: str, db: Session = Depends(get_db)):
-    """GET /api/v1/anomaly/scores/{user_id} — most recent anomaly record."""
+    """GET /api/v1/anomaly/scores/{user_id} - most recent anomaly record."""
     record = (
         db.query(AnomalyScore)
         .filter(AnomalyScore.user_id == user_id)
@@ -326,7 +326,7 @@ def get_latest_score(user_id: str, db: Session = Depends(get_db)):
 def get_score_timeline(
     user_id: str, limit: int = 100, db: Session = Depends(get_db)
 ):
-    """GET /api/v1/anomaly/scores/{user_id}/timeline — historical time series."""
+    """GET /api/v1/anomaly/scores/{user_id}/timeline - historical time series."""
     return (
         db.query(AnomalyScore)
         .filter(AnomalyScore.user_id == user_id)
@@ -409,7 +409,7 @@ from app.core.database import get_db
 from app.services.baseline_service import BaselineService
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/baseline", tags=["Baseline — M2"])
+router = APIRouter(prefix="/baseline", tags=["Baseline - M2"])
 
 
 class BaselineOut(BaseModel):
@@ -450,7 +450,7 @@ def get_baseline(user_id: str, db: Session = Depends(get_db)):
 def reset_baseline(user_id: str, db: Session = Depends(get_db)):
     """
     POST /api/v1/baseline/{user_id}/reset
-    Clears baseline — use when user changes role or department.
+    Clears baseline - use when user changes role or department.
     Next nightly job or /recompute will rebuild it.
     """
     svc = BaselineService(db)
@@ -537,7 +537,7 @@ def _nightly_baseline_recompute() -> None:
             except Exception as exc:
                 logger.error("[Scheduler] Failed for user %s: %s", uid, exc)
                 fail += 1
-        logger.info("[Scheduler] Done — ok=%d fail=%d", ok, fail)
+        logger.info("[Scheduler] Done - ok=%d fail=%d", ok, fail)
     finally:
         db.close()
 
@@ -578,8 +578,8 @@ pip install apscheduler
 ```python
 """
 app/api/v1/endpoints/ingestion.py  (replace existing stub)
-POST /ingestion/upload — multipart CSV fallback for CERT datasets
-GET  /ingestion/status — health check
+POST /ingestion/upload - multipart CSV fallback for CERT datasets
+GET  /ingestion/status - health check
 """
 import csv, io, logging
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
@@ -589,7 +589,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/ingestion", tags=["Ingestion — M1"])
+router = APIRouter(prefix="/ingestion", tags=["Ingestion - M1"])
 
 KNOWN_CERT_TYPES = {"logon", "file", "http", "device", "email"}
 
@@ -655,7 +655,7 @@ async def upload_csv(
 
 @router.get("/status")
 def ingestion_status(db: Session = Depends(get_db)):
-    """GET /ingestion/status — health check."""
+    """GET /ingestion/status - health check."""
     try:
         db.execute(text("SELECT 1"))
         return {"status": "ok", "db_connected": True}
@@ -680,7 +680,7 @@ def _detect_cert_type(fieldnames: list, filename: str) -> str:
 
 ---
 
-## 👤 Hamza's Tasks (M6 — Multi-Channel Alert Dispatcher)
+## 👤 Hamza's Tasks (M6 - Multi-Channel Alert Dispatcher)
 
 ### Prerequisites Check
 - Migration 007 (`incident_cases`) at head ✅
@@ -748,7 +748,7 @@ class AlertChannelLog(Base):
 
 ---
 
-### Task 2: Alembic Migration 009 — `alerts` + `alert_channel_log`
+### Task 2: Alembic Migration 009 - `alerts` + `alert_channel_log`
 
 Create `backend/alembic/versions/009_alerts.py`:
 
@@ -823,7 +823,7 @@ Multi-channel dispatcher routing by risk band. Email uses SMTP with HTML templat
 ```python
 """
 app/services/alert_dispatcher.py
-AlertDispatcher — Email (SMTP HTML) + Slack webhook routing.
+AlertDispatcher - Email (SMTP HTML) + Slack webhook routing.
 
 .env variables required:
     ALERT_EMAIL_SMTP_HOST       smtp.gmail.com
@@ -954,7 +954,7 @@ class AlertDispatcher:
         )
         try:
             msg = MIMEMultipart("alternative")
-            msg["Subject"] = f"[BTI] {band} Alert — User {alert.user_id}"
+            msg["Subject"] = f"[BTI] {band} Alert - User {alert.user_id}"
             msg["From"] = self.smtp_user
             msg["To"]   = to
             msg.attach(MIMEText(html, "html"))
@@ -1034,7 +1034,7 @@ from app.models.alert import Alert
 from app.services.alert_dispatcher import AlertDispatcher
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/alerts", tags=["Alerts — M6"])
+router = APIRouter(prefix="/alerts", tags=["Alerts - M6"])
 
 
 class DispatchRequest(BaseModel):
@@ -1091,7 +1091,7 @@ def list_alerts(
     offset:    int           = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    """GET /api/v1/alerts/ — paginated alert list for SOC triage dashboard."""
+    """GET /api/v1/alerts/ - paginated alert list for SOC triage dashboard."""
     q = db.query(Alert)
     if user_id:   q = q.filter(Alert.user_id == user_id)
     if risk_band: q = q.filter(Alert.risk_band == risk_band.upper())
@@ -1100,7 +1100,7 @@ def list_alerts(
 
 @router.get("/{alert_id}")
 def get_alert(alert_id: int, db: Session = Depends(get_db)):
-    """GET /api/v1/alerts/{id} — single alert record."""
+    """GET /api/v1/alerts/{id} - single alert record."""
     a = db.query(Alert).filter(Alert.id == alert_id).first()
     if not a:
         raise HTTPException(404, f"Alert {alert_id} not found")
@@ -1145,7 +1145,7 @@ curl http://localhost:8000/api/v1/alerts/?user_id=TEST_USER_H
 
 ---
 
-## ⚙️ Shared: Update `main.py` — Add Scheduler
+## ⚙️ Shared: Update `main.py` - Add Scheduler
 
 Open `backend/app/main.py` and patch the lifespan:
 
@@ -1191,5 +1191,5 @@ Expected startup log after this change:
 | **K** | `POST /ingestion/upload` | Accepts CERT CSV, returns `rows_inserted` count |
 | **H** | Migration 009 | `alerts` + `alert_channel_log` tables created |
 | **H** | `POST /alerts/dispatch` (CRITICAL) | Email received + Slack message posted |
-| **H** | `POST /alerts/dispatch` (MEDIUM) | Slack only — no email |
+| **H** | `POST /alerts/dispatch` (MEDIUM) | Slack only - no email |
 | **H** | `alert_channel_log` rows | Success/failure flag recorded per channel |

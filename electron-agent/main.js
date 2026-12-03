@@ -4,7 +4,7 @@ const fs   = require('fs');
 const { spawn } = require('child_process');
 const { agentHeaders } = require('./auth-headers');
 
-// Load agent-config.json — when packaged, look next to the .exe; in dev, use __dirname
+// Load agent-config.json - when packaged, look next to the .exe; in dev, use __dirname
 let _configUser = '';
 let _configLoaded = false;
 try {
@@ -24,7 +24,7 @@ try {
         _configLoaded = true;
         console.log(`[CONFIG] Loaded agent-config.json for user: ${cfg.user_id}`);
     } else {
-        console.warn('[CONFIG] agent-config.json not found — agent will run without auth token');
+        console.warn('[CONFIG] agent-config.json not found - agent will run without auth token');
     }
 } catch (e) {
     console.warn('[CONFIG] Could not load agent-config.json:', e.message);
@@ -57,7 +57,7 @@ function createWindow() {
     },
   });
 
-  // Minimize to tray on close — monitoring continues silently
+  // Minimize to tray on close - monitoring continues silently
   mainWindow.on('close', (e) => {
     if (!app.isQuitting) {
       e.preventDefault();
@@ -80,18 +80,18 @@ function createTray() {
   );
   tray = new Tray(icon);
   const contextMenu = Menu.buildFromTemplate([
-    { label: 'BTI Endpoint Agent — Running', enabled: false },
+    { label: 'BTI Endpoint Agent - Running', enabled: false },
     { type: 'separator' },
     { label: 'Show Window', click: () => { if (mainWindow) mainWindow.show() } },
     { type: 'separator' },
     { label: 'Quit Agent', click: () => { app.isQuitting = true; app.quit() } },
   ]);
-  tray.setToolTip('BTI Endpoint Protection — Monitoring Active');
+  tray.setToolTip('BTI Endpoint Protection - Monitoring Active');
   tray.setContextMenu(contextMenu);
   tray.on('double-click', () => { if (mainWindow) mainWindow.show() });
 }
 
-// Native folder-picker dialog — called from consent.html via ipcRenderer.invoke
+// Native folder-picker dialog - called from consent.html via ipcRenderer.invoke
 ipcMain.handle('pick-folder', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     properties: ['openDirectory'],
@@ -102,7 +102,7 @@ ipcMain.handle('pick-folder', async () => {
 
 ipcMain.on('user-consented', (_event, { scanDirs, backupDirs } = {}) => {
   if (_watcherStarted) {
-    console.warn('[AGENT] Duplicate user-consented event — monitoring already running, ignoring');
+    console.warn('[AGENT] Duplicate user-consented event - monitoring already running, ignoring');
     return;
   }
   const os = require('os');
@@ -125,7 +125,7 @@ ipcMain.on('user-consented', (_event, { scanDirs, backupDirs } = {}) => {
     console.error('[AGENT] Failed to start monitoring:', err.message);
     // startWatcher() throws only if initQueue() fails (Chokidar.watch does not throw
     // synchronously), so there are no partially-created watchers to close here.
-    // _watcherStarted stays false — subsequent consent events are allowed through.
+    // _watcherStarted stays false - subsequent consent events are allowed through.
     // Note: if initQueue() partially initialized its singleton before throwing,
     // a retry will fail with "already initialized"; agent restart is required.
     return;
@@ -143,13 +143,13 @@ ipcMain.on('user-consented', (_event, { scanDirs, backupDirs } = {}) => {
   const { startVpnExtensionScanner } = require('./vpn-extension-scanner');
   startVpnExtensionScanner();
 
-  // Start Gmail poller — ships emails_sent, emails_after_hours, avg_attachments
+  // Start Gmail poller - ships emails_sent, emails_after_hours, avg_attachments
   startGmailPoller();
 
-  // Start hourly heartbeat — ships real aggregated features to BTI backend
+  // Start hourly heartbeat - ships real aggregated features to BTI backend
   startHeartbeat();
 
-  // Window stays visible — user clicks "Minimize to System Tray" themselves
+  // Window stays visible - user clicks "Minimize to System Tray" themselves
 });
 
 /**
@@ -180,7 +180,7 @@ function startHeartbeat() {
         headers: agentHeaders({ 'Content-Type': 'application/json' }),
         timeout: 15000
       });
-      console.log(`[HEARTBEAT] Feature snapshot sent — login=${features.login_count} file_ops=${features.file_ops_count}`);
+      console.log(`[HEARTBEAT] Feature snapshot sent - login=${features.login_count} file_ops=${features.file_ops_count}`);
     } catch (err) {
       console.warn(`[HEARTBEAT] Backend unreachable, will retry next cycle: ${err.message}`);
     }
@@ -203,7 +203,7 @@ function startGmailPoller() {
   const fs = require('fs');
 
   if (!fs.existsSync(scriptPath)) {
-    console.log('[GMAIL] gmail_poller.py not found — email features will be 0');
+    console.log('[GMAIL] gmail_poller.py not found - email features will be 0');
     return;
   }
 
@@ -232,12 +232,12 @@ function startGmailPoller() {
   });
 
   proc.on('error', err => {
-    console.log(`[GMAIL] Could not start poller (${err.message}) — email features will be 0`);
+    console.log(`[GMAIL] Could not start poller (${err.message}) - email features will be 0`);
   });
 
   proc.on('exit', (code, signal) => {
     if (code !== 0 && signal !== 'SIGTERM') {
-      console.log(`[GMAIL] Poller exited (code=${code}) — restarting in 60s`);
+      console.log(`[GMAIL] Poller exited (code=${code}) - restarting in 60s`);
       setTimeout(startGmailPoller, 60 * 1000);
     }
   });
@@ -273,7 +273,7 @@ function sendShutdownEvent() {
   });
 
   try {
-    // Synchronous — Windows gives very little time on session-end
+    // Synchronous - Windows gives very little time on session-end
     const headerArgs = Object.entries(agentHeaders({ 'Content-Type': 'application/json' }))
       .flatMap(([k, v]) => ['-H', `${k}: ${v}`]);
     execFileSync('curl', ['-s', '-X', 'POST', `${BTI_API_BASE}/ingestion/events`, ...headerArgs,
@@ -284,7 +284,7 @@ function sendShutdownEvent() {
   }
 }
 
-// Tray quit / programmatic quit — async drain before exit
+// Tray quit / programmatic quit - async drain before exit
 app.on('before-quit', (event) => {
   // Re-entrant guard: the final app.quit() call fires before-quit a second time.
   // On that second pass _quitting is already true, so we return without calling
@@ -324,6 +324,6 @@ app.on('before-quit', (event) => {
   });
 });
 
-// Windows shutdown button / restart / logoff — synchronous path only
+// Windows shutdown button / restart / logoff - synchronous path only
 // (session-end gives too little time for async operations)
 app.on('session-end', sendShutdownEvent);

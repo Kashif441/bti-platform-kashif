@@ -1,6 +1,6 @@
 """
 app/services/shap_explainer.py
-M5 Explainable AI Interpreter — SHAP Explanations for Anomaly Models.
+M5 Explainable AI Interpreter - SHAP Explanations for Anomaly Models.
 
 Variant Selection:
   - Isolation Forest: shap.TreeExplainer (exact values, fast polynomial runtime)
@@ -13,7 +13,7 @@ from typing import List, Dict, Any, Optional
 
 logger = logging.getLogger(__name__)
 
-# 13 CERT insider threat feature names — must match feature_columns.json exactly
+# 13 CERT insider threat feature names - must match feature_columns.json exactly
 FEATURE_NAMES = [
     "login_count",
     "after_hours_logins",

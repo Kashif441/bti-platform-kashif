@@ -213,7 +213,7 @@ function VpnProfilePanel({ userId }) {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
                     <Clock size={10} style={{ color: '#9ca3af' }} />
                     <span style={{ fontSize: 10, color: isAfterHours ? '#ea580c' : '#9ca3af', fontWeight: isAfterHours ? 700 : 400 }}>
-                      {ts ? ts.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
+                      {ts ? ts.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-'}
                       {isAfterHours && isConnect && ' ⚠️'}
                     </span>
                   </div>
@@ -306,7 +306,7 @@ function EmailProfilePanel({ userId }) {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
                     <Clock size={10} style={{ color: '#9ca3af' }} />
                     <span style={{ fontSize: 10, color: '#9ca3af' }}>
-                      {ts ? ts.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
+                      {ts ? ts.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-'}
                     </span>
                   </div>
                 </div>
@@ -336,7 +336,7 @@ export default function UserProfile() {
   const [feedback, setFeedback] = useState({ verdict: '', note: '', sending: false, saved: false, error: false })
   const [showUserList, setShowUserList] = useState(false)
 
-  // Employees have no threat analytics access — send them to their storage vault
+  // Employees have no threat analytics access - send them to their storage vault
   useEffect(() => {
     if (currentUser?.role === 'employee') {
       navigate('/storage', { replace: true })

@@ -1,6 +1,6 @@
 """
 api/v1/endpoints/connector_config.py
-Connector management — webhook URL + secret approach.
+Connector management - webhook URL + secret approach.
 User copies the webhook URL and secret into their external service (GitLab, Slack, Jira, etc.)
 No credentials are stored in BTI.
 """

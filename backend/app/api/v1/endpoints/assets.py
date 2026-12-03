@@ -1,6 +1,6 @@
 """
 app/api/v1/endpoints/assets.py
-M1.1 Critical Crown Jewel Asset Registry — DB-backed CRUD.
+M1.1 Critical Crown Jewel Asset Registry - DB-backed CRUD.
 Signal D is derived from the tier on the server so it always matches the risk engine.
 """
 import logging

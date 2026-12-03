@@ -1,6 +1,6 @@
 // vpn-monitor.js
 // Generic VPN detector using public IP polling.
-// Works with any VPN — ProtonVPN, NordVPN, WireGuard, OpenVPN, etc.
+// Works with any VPN - ProtonVPN, NordVPN, WireGuard, OpenVPN, etc.
 // No PowerShell, no Task Scheduler, no adapter name matching.
 
 const axios = require('axios');
@@ -17,7 +17,7 @@ async function getPublicIP() {
         const res = await axios.get(IP_API, { timeout: 4000 });
         return res.data.ip;
     } catch {
-        return null;  // network blip — caller skips this tick
+        return null;  // network blip - caller skips this tick
     }
 }
 
@@ -47,7 +47,7 @@ async function startVpnMonitor() {
     let currentIP    = baselineIP;
     let vpnConnected = false;
 
-    console.log(`[BTI VPN] Baseline IP: ${baselineIP} — watching for changes every ${POLL_MS / 1000}s`);
+    console.log(`[BTI VPN] Baseline IP: ${baselineIP} - watching for changes every ${POLL_MS / 1000}s`);
 
     setInterval(async () => {
         const newIP = await getPublicIP();
@@ -68,7 +68,7 @@ async function startVpnMonitor() {
 
         } else {
             // IP changed but no clear connect/disconnect state transition
-            console.log(`[BTI VPN] IP changed (${prevIP} → ${newIP}) — no state change`);
+            console.log(`[BTI VPN] IP changed (${prevIP} → ${newIP}) - no state change`);
         }
     }, POLL_MS);
 }

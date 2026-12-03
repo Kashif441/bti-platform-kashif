@@ -1,6 +1,6 @@
 'use strict';
 /**
- * perf-p05-identity-auth-test.js — Phase 5 Unit Tests
+ * perf-p05-identity-auth-test.js - Phase 5 Unit Tests
  *
  * Verifies:
  *   1. feature-collector exports USER_EMAIL (configured BTI identity) and
@@ -10,7 +10,7 @@
  *   4. auth-headers.js returns no X-Agent-Token when BTI_AGENT_TOKEN is unset.
  *   5. auth-headers.js returns X-Agent-Token matching BTI_AGENT_TOKEN when set.
  *   6. No legacy fallback: when a token is provided but invalid, the backend
- *      returns 401 — watcher classifies this as delivery_unknown (not silently
+ *      returns 401 - watcher classifies this as delivery_unknown (not silently
  *      retried or promoted). This is a code-path assertion, not a live call.
  *   7. watcher.js payload uses USER_EMAIL for user_id (not USERNAME).
  *   8. watcher.js metadata contains os_user (OS username) and file_size.
@@ -39,7 +39,7 @@ function test(name, fn) {
 }
 
 console.log('');
-console.log('=== PERF-03C Phase 5 — Identity, Auth & Data Tests ===');
+console.log('=== PERF-03C Phase 5 - Identity, Auth & Data Tests ===');
 console.log(`Start time: ${new Date().toISOString()}`);
 console.log('');
 
@@ -164,7 +164,7 @@ test('T10: watcher.js does not send ip_address in POST payload (NULL is correct)
         'watcher.js POST payload must not include ip_address/destination_ip (NULL is expected for local file events)');
 });
 
-// ── T11: auth error path — delivery_unknown, not silent fallback ──────────────
+// ── T11: auth error path - delivery_unknown, not silent fallback ──────────────
 console.log('');
 console.log('--- [T11] auth failure classification ---');
 test('T11: HTTP 401 from backend classifies as delivery_unknown (not retried)', () => {
@@ -174,7 +174,7 @@ test('T11: HTTP 401 from backend classifies as delivery_unknown (not retried)', 
     const preCommitBlock = watcherSrc.match(/const preCommitRejection = \([^)]+\)/);
     assert(preCommitBlock, 'preCommitRejection block must exist in watcher.js');
     assert(!preCommitBlock[0].includes('401'),
-        '401 must NOT be in preCommitRejection — it must classify as delivery_unknown');
+        '401 must NOT be in preCommitRejection - it must classify as delivery_unknown');
     // Confirm delivery_unknown return exists
     assert(watcherSrc.includes("return 'delivery_unknown'"),
         "watcher.js must return 'delivery_unknown' for unclassified errors (401, 403, 500...)");

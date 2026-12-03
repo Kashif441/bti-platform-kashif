@@ -1,6 +1,6 @@
 """
 app/models/asset.py
-M1.1 Critical Crown Jewel Asset Registry — persisted to PostgreSQL.
+M1.1 Critical Crown Jewel Asset Registry - persisted to PostgreSQL.
 """
 from datetime import datetime, timezone
 from sqlalchemy import Column, Integer, String, Float, DateTime

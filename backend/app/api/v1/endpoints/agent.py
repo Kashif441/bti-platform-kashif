@@ -1,6 +1,6 @@
 """
 app/api/v1/endpoints/agent.py
-Agent provisioning — generate per-user tokens, list, revoke, full bundle download.
+Agent provisioning - generate per-user tokens, list, revoke, full bundle download.
 """
 import secrets
 import logging
@@ -35,9 +35,9 @@ def provision_agent(
     """
     Generate a unique agent token for the logged-in user.
     Returns a config JSON the agent reads on startup.
-    Each call creates a new token — old ones remain valid until revoked.
+    Each call creates a new token - old ones remain valid until revoked.
     """
-    token = secrets.token_hex(32)  # 64-char hex — returned once; never re-stored as plaintext
+    token = secrets.token_hex(32)  # 64-char hex - returned once; never re-stored as plaintext
     token_digest = hash_token(token)
     now = datetime.utcnow()
     expires = now + timedelta(days=TOKEN_VALIDITY_DAYS)
@@ -71,7 +71,7 @@ def list_tokens(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """List all agent tokens. Admins see all; regular users see only their own."""
+    """List agent tokens. Admins/IT heads see every user's tokens; everyone else sees only their own."""
     role = current_user.role.value
     if role in ("admin", "it_head"):
         tokens = db.query(AgentToken).order_by(AgentToken.issued_at.desc()).all()
@@ -161,7 +161,7 @@ def _zip_eocd(num: int, cd_size: int, cd_offset: int) -> bytes:
 def _stream_agent_zip(exe_path: str, config_bytes: bytes, readme_bytes: bytes):
     """
     Yield a valid ZIP file in 1-MB chunks.
-    The exe is read from disk incrementally — never fully buffered in memory.
+    The exe is read from disk incrementally - never fully buffered in memory.
     Uses ZIP data descriptors so CRC32 is computed on-the-fly while streaming.
     """
     offset = 0
@@ -222,7 +222,7 @@ def download_agent(
     """
     Provision a token, then stream a zip with:
       - bti-agent.exe        (portable self-contained Electron app)
-      - agent-config.json    (per-user token — agent reads this on startup)
+      - agent-config.json    (per-user token - agent reads this on startup)
 
     User extracts both files to the same folder and double-clicks bti-agent.exe.
     No Node.js, npm, or any other software required.
@@ -244,7 +244,7 @@ def download_agent(
 
     config = {
         "user_id":     current_user.email,
-        "agent_token": token,        # plaintext — appears only in this download ZIP
+        "agent_token": token,        # plaintext - appears only in this download ZIP
         "server_url":  SERVER_URL,
         "issued_at":   now.isoformat(),
         "expires_at":  expires.isoformat(),
@@ -267,26 +267,18 @@ def download_agent(
     if not os.path.exists(AGENT_EXE_PATH):
         logger.warning("[AGENT] bti-agent.exe not found at %s", AGENT_EXE_PATH)
 
-    # Compute exact Content-Length so the browser can show a real progress bar.
-    # Each entry contributes: local_header(30+name_len) + data + data_descriptor(16)
-    #                       + central_dir_entry(46+name_len)  =>  92 + 2*name_len + data_size
-    # Plus end-of-central-directory record: 22 bytes.
-    entries_meta = []
-    if os.path.exists(AGENT_EXE_PATH):
-        entries_meta.append((len(b"bti-agent.exe"), os.path.getsize(AGENT_EXE_PATH)))
-    entries_meta.append((len(b"agent-config.json"), len(config_bytes)))
-    entries_meta.append((len(b"README.txt"), len(readme_bytes)))
-    content_length = sum(92 + 2 * n + s for n, s in entries_meta) + 22
-
     filename = f"bti-agent-{current_user.email.split('@')[0]}.zip"
     logger.info(f"[AGENT] Bundle download started by {current_user.email} token_id={record.id}")
 
+    # No Content-Length: the exe size can't be trusted to stay fixed between
+    # stat() and read() on a live bind mount, and a declared length that's even
+    # one byte off makes browsers hard-fail the whole download (ERR_CONTENT_LENGTH_MISMATCH).
+    # Chunked transfer-encoding tolerates that instead.
     return StreamingResponse(
         _stream_agent_zip(AGENT_EXE_PATH, config_bytes, readme_bytes),
         media_type="application/zip",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
-            "Content-Length": str(content_length),
         },
     )
 

@@ -19,7 +19,7 @@ function QuestionRow({ index, question, answer, onQChange, onAChange }) {
     <div className="space-y-2">
       <label className="label">Security Question {index + 1}</label>
       <select className="input" value={question} onChange={e => onQChange(e.target.value)}>
-        <option value="">— Select a question —</option>
+        <option value="">- Select a question -</option>
         {PRESET_QUESTIONS.map(q => <option key={q} value={q}>{q}</option>)}
       </select>
       <input
@@ -70,8 +70,8 @@ export default function SetSecurityQuestions() {
       // Update local user cache
       const stored = JSON.parse(localStorage.getItem('bti_user') || '{}')
       localStorage.setItem('bti_user', JSON.stringify({ ...stored, security_questions_set: true }))
-      // Employees still need TOTP setup before they can access the vault
-      if (user?.role === 'employee' && !stored.totp_enabled) {
+      // Every role still needs TOTP setup before they can continue
+      if (!stored.totp_enabled) {
         navigate('/setup-totp')
       } else {
         navigate(user?.role === 'employee' ? '/storage' : '/dashboard')
@@ -116,10 +116,6 @@ export default function SetSecurityQuestions() {
           <div className="pt-2">
             <button type="submit" disabled={loading} className="btn-primary w-full">
               {loading ? 'Saving...' : 'Save Security Questions'}
-            </button>
-            <button type="button" onClick={() => navigate(user?.role === 'employee' ? '/storage' : '/dashboard')}
-              className="btn-secondary w-full mt-2 text-sm">
-              Skip for now
             </button>
           </div>
         </form>

@@ -121,8 +121,8 @@ export default function Heatmap() {
   const tiles = [
     { label: 'Departments', value: assigned.length, sub: `${allMembers.length} scored users`, color: '#0f172a', bg: '#f1f5f9', icon: Building2 },
     { label: 'Average risk', value: avgScore, sub: bandOf(avgScore), color: BAND[bandOf(avgScore)].color, bg: BAND[bandOf(avgScore)].bg, icon: TrendingUp },
-    { label: 'Highest department', value: topDept?.avg_risk_score ?? '—', sub: topDept?.department || 'none', color: topDept ? BAND[bandOf(topDept.avg_risk_score)].color : '#94a3b8', bg: topDept ? BAND[bandOf(topDept.avg_risk_score)].bg : '#f8fafc', icon: AlertTriangle },
-    { label: 'Highest individual', value: topUser?.score ?? '—', sub: topUser ? `${topUser.user_id} · ${topUser.department}` : 'none', color: topUser ? BAND[bandOf(topUser.score)].color : '#94a3b8', bg: topUser ? BAND[bandOf(topUser.score)].bg : '#f8fafc', icon: UserIcon },
+    { label: 'Highest department', value: topDept?.avg_risk_score ?? '-', sub: topDept?.department || 'none', color: topDept ? BAND[bandOf(topDept.avg_risk_score)].color : '#94a3b8', bg: topDept ? BAND[bandOf(topDept.avg_risk_score)].bg : '#f8fafc', icon: AlertTriangle },
+    { label: 'Highest individual', value: topUser?.score ?? '-', sub: topUser ? `${topUser.user_id} · ${topUser.department}` : 'none', color: topUser ? BAND[bandOf(topUser.score)].color : '#94a3b8', bg: topUser ? BAND[bandOf(topUser.score)].bg : '#f8fafc', icon: UserIcon },
   ]
 
   return (

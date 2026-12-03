@@ -1,7 +1,7 @@
 """
 simulate_user_threat.py
 ================================================================================
-BTI Platform — Real-World Scenario Generator for Custom Employee
+BTI Platform - Real-World Scenario Generator for Custom Employee
 ================================================================================
 Generates a complete, authentic insider threat investigation for ANY custom user:
 - User ID: abdul_moueed (Abdul Moueed)
@@ -37,7 +37,7 @@ def simulate_employee_threat(target_user: str = None, display_name: str = None, 
     if not display_name:
         display_name = target_user.replace("_", " ").title()
     print("=" * 80)
-    print(f"🎯 BTI PLATFORM — LIVE THREAT GENERATOR")
+    print(f"🎯 BTI PLATFORM - LIVE THREAT GENERATOR")
     print(f"   Employee:    {display_name} ({target_user})")
     print(f"   Workstation: {pc_name}")
     print("=" * 80)
@@ -64,12 +64,12 @@ def simulate_employee_threat(target_user: str = None, display_name: str = None, 
             "asset_tier": "TIER1",  # Crown Jewel: Central Research & Database Cluster
             "features": {
                 # Correct CERT feature names matching IF model training (feature_columns.json)
-                "login_count":        12.0,   # 12 logins in session (spike — normal avg ~2.5)
+                "login_count":        12.0,   # 12 logins in session (spike - normal avg ~2.5)
                 "after_hours_logins":  9.0,   # 9 logins outside 09:00–18:00 (2:30 AM access)
                 "logoff_count":        2.0,
-                "file_ops_count":    114.0,   # 114 file operations — bulk exfil
+                "file_ops_count":    114.0,   # 114 file operations - bulk exfil
                 "exe_file_count":      5.0,   # 5 executables accessed (privilege escalation)
-                "http_count":        320.0,   # 320 HTTP requests — data upload spike
+                "http_count":        320.0,   # 320 HTTP requests - data upload spike
                 "unique_urls":        85.0,   # 85 unique URLs (cloud exfil endpoints)
                 "device_events":       6.0,   # 6 USB/device events (new device detected)
                 "emails_sent":        18.0,   # 18 emails sent (bulk forwarding)

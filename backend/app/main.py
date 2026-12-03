@@ -44,9 +44,9 @@ def _seed_default_users():
                 ("analyst@bti.local",   "password",   UserRole.analyst,  "Engineering"),
                 ("ithead@bti.local",    "password",   UserRole.it_head,  "Finance & Research"),
                 ("admin@bti.local",     "password",   UserRole.admin,    "Executive & Admin"),
-                # Zara — Finance demo persona (high-risk user referenced in scenarios)
+                # Zara - Finance demo persona (high-risk user referenced in scenarios)
                 ("zara.ali@bti.local",  "password",   UserRole.analyst,  "Finance & Research"),
-                # Employee — lowest role, can only submit recovery requests
+                # Employee - lowest role, can only submit recovery requests
                 ("employee@bti.local",  "password",   UserRole.employee, "Engineering"),
             ]
             for email, pwd, role, dept_name in seed_users:
@@ -61,7 +61,7 @@ def _seed_default_users():
                 db.add(u)
 
             db.commit()
-            logger.info("✅ Default SOC users seeded (analyst/ithead/admin/employee @bti.local — password: 'password')")
+            logger.info("✅ Default SOC users seeded (analyst/ithead/admin/employee @bti.local - password: 'password')")
         finally:
             db.close()
     except Exception as e:
@@ -161,7 +161,7 @@ app = FastAPI(
 )
 
 def _build_cors_origins() -> list:
-    """Return an explicit list of allowed origins — never includes wildcard '*'."""
+    """Return an explicit list of allowed origins - never includes wildcard '*'."""
     origins = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",
