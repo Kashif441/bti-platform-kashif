@@ -99,12 +99,13 @@ def get_usb_activity(user_id: str, db: Session = Depends(get_db),
             if key and key in sessions:
                 sessions[key]["ejected_at"] = ts
 
-        elif row.action_type in ("copy_to_usb", "remove_from_usb"):
+        elif row.action_type in ("copy_to_usb", "remove_from_usb", "usb_file_deleted", "copy_from_usb"):
             key = sessions.get(f"_cur_{drive}")
             if key and key in sessions:
                 sessions[key]["files"].append({
                     "file_name":       detail.get("file_name", row.resource_accessed or "unknown"),
                     "file_path":       detail.get("file_path", ""),
+                    "destination_path": detail.get("destination_path", ""),
                     "file_size_bytes": detail.get("file_size_bytes", row.bytes_transferred or 0),
                     "direction":       detail.get("direction", "OUT"),
                     "action":          row.action_type,

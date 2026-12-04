@@ -208,6 +208,16 @@ function startWatcher(scanDirs, backupDirs) {
         // so the handler is synchronous and there is no unbounded concurrency here.
         scanWatcher.on('add', (filePath) => {
             sessionFileOpsCount++;
+            // A USB→PC copy leaves the drive untouched, so it is invisible to the
+            // USB watcher - correlate here, where the file actually lands.
+            try {
+                const { reportPossibleUsbToPcCopy } = require('./usb-monitor');
+                let size = null;
+                try { size = fs.statSync(filePath).size; } catch { /* raced a delete */ }
+                reportPossibleUsbToPcCopy(filePath, size);
+            } catch (err) {
+                console.error(`[WATCHER] USB correlation failed: ${err.message}`);
+            }
             const result = enqueueFile(filePath, { origin: 'watcher' });
             if (result.admitted) {
                 console.log(`[WATCHER] Enqueued (${result.state}): ${path.basename(filePath)}`);

@@ -77,6 +77,10 @@ const USERNAME  = REAL_USER || os.userInfo().username || 'AGENT_USER';
 const HOSTNAME  = os.hostname();
 
 const POLL_INTERVAL_MS = 10000;
+// The drive query spawns PowerShell, which costs ~4s on a loaded machine.  The
+// timeout must leave generous headroom: a timed-out query used to be reported as
+// "no drives connected", which tore down live watchers mid-session.
+const DRIVE_QUERY_TIMEOUT_MS = 15000;
 
 // ── Per-drive watcher state ───────────────────────────────────────────────────
 
@@ -86,6 +90,14 @@ const driveWatchers = new Map();
 const driveBaselines = new Map();
 // Map: drive letter → boolean - true once chokidar 'ready' fires for that drive
 const driveReady = new Map();
+// Map: drive letter → Set of every file currently on the drive (mount-time baseline
+// plus anything added during the session).  A USB→PC *copy* leaves the drive
+// untouched, so the drive-side scan can never see it; the only way to catch that
+// direction is to correlate a file appearing on the PC against this set.
+const driveKnown = new Map();
+// Map: drive letter → Map of path → { size, mtime }, so a correlation can be
+// confirmed by size instead of resting on the filename alone.
+const driveKnownMeta = new Map();
 // Set of drive letters currently known to be inserted
 let knownDrives = new Set();
 
@@ -115,13 +127,15 @@ function getRemovableDrives() {
                 '-NoProfile', '-NonInteractive', '-Command',
                 'Get-CimInstance Win32_LogicalDisk | Where-Object {$_.DriveType -eq 2} | Select-Object -ExpandProperty DeviceID',
             ],
-            { timeout: 5000, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 },
+            { timeout: DRIVE_QUERY_TIMEOUT_MS, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 },
             (err, stdout) => {
+                // null means "could not determine", which callers must skip.  An empty
+                // array means "genuinely no removable drives" - conflating the two
+                // makes every failed query look like the user unplugged the drive.
+                if (err) return resolve(null);
                 const drives = [];
-                if (!err && stdout) {
-                    for (const line of stdout.split('\n').map(l => l.trim()).filter(Boolean)) {
-                        if (/^[A-Z]:$/.test(line)) drives.push(line + '\\');
-                    }
+                for (const line of (stdout || '').split('\n').map(l => l.trim()).filter(Boolean)) {
+                    if (/^[A-Z]:$/.test(line)) drives.push(line + '\\');
                 }
                 resolve(drives);
             }
@@ -185,6 +199,8 @@ function startFileWatcher(driveLetter) {
     const known     = new Set();   // all currently-known paths (baseline + added)
     const knownMeta = new Map();   // path → { size, mtime } for change detection
     driveBaselines.set(driveLetter, baseline);
+    driveKnown.set(driveLetter, known);
+    driveKnownMeta.set(driveLetter, knownMeta);
 
     // Synchronous baseline - captures everything present at mount time.
     _buildBaselineSync(watchPath, baseline, 4);
@@ -203,9 +219,11 @@ function startFileWatcher(driveLetter) {
     const emitter = new EventEmitter();
 
     function scanOnce() {
-        // If drive root is gone the USB was ejected - skip until drive-removal
-        // poll stops this watcher.
-        try { fs.accessSync(watchPath); } catch { return; }
+        // Read the root explicitly: this separates "mounted but empty" (returns [])
+        // from "ejected mid-scan" (throws).  _buildBaselineSync swallows readdir
+        // errors internally, so without this an eject would leave `current` empty
+        // and report every known file as removed at once.
+        try { fs.readdirSync(watchPath); } catch { return; }
 
         const current = new Set();
         try {
@@ -262,6 +280,9 @@ function startFileWatcher(driveLetter) {
         // ── Removed files ────────────────────────────────────────────────────
         for (const filePath of [...known]) {
             if (!current.has(filePath)) {
+                // Read the cached size before dropping the entry: the file is already
+                // gone, so statSync cannot recover it afterwards.
+                const lastKnownSize = knownMeta.get(filePath)?.size ?? null;
                 known.delete(filePath);
                 knownMeta.delete(filePath);
                 const wasBaseline = baseline.has(filePath);
@@ -276,6 +297,7 @@ function startFileWatcher(driveLetter) {
                 reportEvent('usb_file_copy', action, driveLetter, {
                     file_name:         fileName,
                     file_path:         filePath,
+                    file_size_bytes:   lastKnownSize,
                     direction,
                     was_baseline_file: wasBaseline,
                     note,
@@ -290,6 +312,9 @@ function startFileWatcher(driveLetter) {
     // Store emitter+timer in driveWatchers so stopFileWatcher can clear it.
     // The emitter exposes .on()/.off() - same API tests used with chokidar.
     emitter.close = () => clearInterval(timer);
+    // Lets stopFileWatcher flush a pending removal before tearing down state.
+    // No-ops safely if the drive is already gone (scanOnce's readdir guard).
+    emitter.flush = scanOnce;
     driveWatchers.set(driveLetter, emitter);
 }
 
@@ -297,9 +322,12 @@ function stopFileWatcher(driveLetter) {
     const w = driveWatchers.get(driveLetter);
     if (w) {
         w.close();
+        try { w.flush?.(); } catch { /* drive already gone - nothing to flush */ }
         driveWatchers.delete(driveLetter);
         driveBaselines.delete(driveLetter);
         driveReady.delete(driveLetter);
+        driveKnown.delete(driveLetter);
+        driveKnownMeta.delete(driveLetter);
         console.log(`[USB] 👁️  Stopped file watcher for ${driveLetter}`);
     }
 }
@@ -319,17 +347,54 @@ function getConnectedUsbDrives() {
  * @param {string} filename  Basename only (e.g. "report.pdf")
  * @returns {{ found: boolean, drive?: string }}
  */
-function isFilenameInUsbBaseline(filename) {
+function isFilenameInUsbBaseline(filename, sizeBytes = null) {
     const lowerName = filename.toLowerCase();
-    for (const [drive, baseline] of driveBaselines) {
+    for (const [drive, known] of driveKnown) {
         if (!driveReady.get(drive)) continue;
-        for (const filePath of baseline) {
-            if (path.basename(filePath) === lowerName) {
-                return { found: true, drive };
-            }
+        const meta = driveKnownMeta.get(drive);
+        for (const filePath of known) {
+            if (path.basename(filePath) !== lowerName) continue;
+            // Same name AND same byte count is a near-certain match.  Name alone is
+            // reported too (the copy may have been edited), but flagged as weaker so
+            // the backend can weight it accordingly.
+            const usbSize   = meta && meta.get(filePath) ? meta.get(filePath).size : null;
+            const sizeMatch = sizeBytes != null && usbSize != null && usbSize === sizeBytes;
+            return {
+                found:      true,
+                drive,
+                usb_path:   filePath,
+                usb_size:   usbSize,
+                confidence: sizeMatch ? 'name_and_size' : 'name_only',
+            };
         }
     }
     return { found: false };
+}
+
+/**
+ * Reports a file that appeared on the PC and matches one sitting on a connected
+ * USB drive - i.e. a USB→PC copy.  Called from watcher.js when its scan watcher
+ * sees a new file, because this transfer is invisible from the drive's side.
+ *
+ * Returns the match result so the caller can log it; no-ops when nothing matches.
+ */
+function reportPossibleUsbToPcCopy(filePath, sizeBytes = null) {
+    const fileName = path.basename(filePath);
+    const match = isFilenameInUsbBaseline(fileName, sizeBytes);
+    if (!match.found) return match;
+
+    console.log(`[USB] ⬅️  FILE COPIED FROM USB: ${fileName} -> ${filePath} (${match.confidence})`);
+    reportEvent('usb_file_copy', 'copy_from_usb', match.drive, {
+        file_name:            fileName,
+        file_path:            match.usb_path,
+        destination_path:     filePath,
+        file_size_bytes:      sizeBytes != null ? sizeBytes : match.usb_size,
+        direction:            'IN',
+        direction_confidence: match.confidence,
+        note:                 'File matching one on the connected USB appeared on the PC - USB→PC copy',
+        detection_source:     'pc_usb_correlation',
+    });
+    return match;
 }
 
 // ── Stale session cleanup ─────────────────────────────────────────────────────
@@ -366,6 +431,10 @@ async function startUsbMonitor() {
     console.log(`[USB MONITOR] 🔌 Starting USB monitor (polling every ${POLL_INTERVAL_MS / 1000}s)...`);
 
     const initial = await getRemovableDrives();
+    if (!initial) {
+        console.warn('[USB MONITOR] ⚠️  Initial drive query failed - deferring to first poll cycle');
+        return _startDrivePoll();
+    }
 
     for (const drive of initial) {
         knownDrives.add(drive);
@@ -380,13 +449,22 @@ async function startUsbMonitor() {
 
     closeStaleSessionsOnStartup(new Set(initial));
 
-    let _pollInProgress = false;
+    _startDrivePoll();
+}
 
+let _pollInProgress = false;
+
+function _startDrivePoll() {
     setInterval(async () => {
         if (_pollInProgress) return;
         _pollInProgress = true;
         try {
-            const current = new Set(await getRemovableDrives());
+            const detected = await getRemovableDrives();
+            if (!detected) {
+                console.warn('[USB MONITOR] ⚠️  Drive query failed - skipping this cycle, watchers left intact');
+                return;
+            }
+            const current = new Set(detected);
 
             for (const drive of current) {
                 if (!knownDrives.has(drive)) {
@@ -423,6 +501,7 @@ module.exports = {
     startUsbMonitor,
     getConnectedUsbDrives,
     isFilenameInUsbBaseline,
+    reportPossibleUsbToPcCopy,
     // Test helpers - never call in production
     _setTestConfig,
     _buildBaselineSync,
