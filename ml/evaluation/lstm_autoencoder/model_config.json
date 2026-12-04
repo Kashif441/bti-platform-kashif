@@ -1,0 +1,53 @@
+{
+  "model_type": "LSTM Autoencoder with Attention",
+  "model_name_in_keras": "LSTM_Autoencoder_Attention",
+  "library": "TensorFlow/Keras 2.20.0",
+  "total_params": 249582,
+  "trainable_params": 249582,
+  "non_trainable_params": 0,
+  "architecture": [
+    { "layer": "input", "type": "InputLayer", "output_shape": "(None, 10, 13)", "params": 0 },
+    { "layer": "enc_lstm1", "type": "LSTM", "units": 128, "output_shape": "(None, 10, 128)", "params": 72704 },
+    { "layer": "dropout", "type": "Dropout", "rate": 0.2, "output_shape": "(None, 10, 128)", "params": 0 },
+    { "layer": "enc_lstm2", "type": "LSTM", "units": 64, "output_shape": "(None, 10, 64)", "params": 49408 },
+    { "layer": "dropout_1", "type": "Dropout", "rate": 0.2, "output_shape": "(None, 10, 64)", "params": 0 },
+    { "layer": "dense (attention scorer)", "type": "Dense", "units": 1, "output_shape": "(None, 10, 1)", "params": 65 },
+    { "layer": "softmax", "type": "Softmax", "output_shape": "(None, 10, 1)", "params": 0 },
+    { "layer": "multiply (attention weighting)", "type": "Multiply", "output_shape": "(None, 10, 64)", "params": 0 },
+    { "layer": "bottleneck", "type": "Lambda (weighted sum over time)", "output_shape": "(None, 64)", "params": 0 },
+    { "layer": "dense_1", "type": "Dense", "units": 32, "output_shape": "(None, 32)", "params": 2080 },
+    { "layer": "repeat_vector", "type": "RepeatVector", "output_shape": "(None, 10, 32)", "params": 0, "note": "decoder layers continue beyond this point; not captured in the truncated model.summary() output" }
+  ],
+  "hyperparameters": {
+    "window_size_days": 10,
+    "n_features": 13,
+    "encoder_lstm_units": [128, 64],
+    "decoder_lstm_units": 64,
+    "attention": true,
+    "dropout": 0.2,
+    "optimizer": "Adam",
+    "initial_learning_rate": 0.001,
+    "loss": "MSE",
+    "batch_size": 256,
+    "max_epochs": 50,
+    "early_stopping_patience": 5,
+    "reduce_lr_on_plateau": true
+  },
+  "preprocessing": {
+    "scaler": "MinMaxScaler",
+    "scaler_fitted_on": "normal rows only (train users)",
+    "normalization": "per-user z-score, applied before scaling"
+  },
+  "anomaly_threshold": {
+    "method": "95th percentile of reconstruction error (MSE) on TRAINING set",
+    "value_this_run": 0.104697,
+    "value_production_artifact": 0.100225
+  },
+  "dataset_version": "CERT r6.2",
+  "artifact_files": {
+    "model": "backend/app/ml_artifacts/lstm_model.keras (3.08 MB)",
+    "scaler": "backend/app/ml_artifacts/lstm_scaler.pkl (1.6 KB)",
+    "threshold_config": "backend/app/ml_artifacts/lstm_threshold.json (797 B)"
+  },
+  "version": "v3_fixed"
+}

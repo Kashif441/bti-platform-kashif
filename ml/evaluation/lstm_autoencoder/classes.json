@@ -1,0 +1,24 @@
+{
+  "task_type": "binary anomaly detection via reconstruction error (unsupervised, labels used only for evaluation)",
+  "classes": [
+    {
+      "label": 0,
+      "name": "Normal",
+      "description": "A 10-day sequence window with no labeled insider-threat day inside it",
+      "test_support": 271029,
+      "pct_of_test": 99.957
+    },
+    {
+      "label": 1,
+      "name": "Insider",
+      "description": "A 10-day sequence window containing at least one labeled insider-threat day",
+      "test_support": 115,
+      "pct_of_test": 0.0424
+    }
+  ],
+  "train_users": 3200,
+  "test_users": 800,
+  "insider_users_train": 19,
+  "insider_users_test": 8,
+  "split_method": "user-level (not row-level) 80/20, to prevent an insider's own normal days leaking into both train and test"
+}

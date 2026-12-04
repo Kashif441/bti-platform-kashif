@@ -1,0 +1,103 @@
+{
+  "model_name": "XGBoost Classifier",
+  "role_in_production": "Tabular fallback scorer (used in Signal A only when no 10-day sequence is available - new users, single-event evaluations)",
+  "source": {
+    "notebook": "ml/notebooks/xgboost-insider-threat-classifier (1).ipynb",
+    "status": "Real executed Kaggle run - the single long cell's actual stdout output is embedded in the committed .ipynb and was read directly from the notebook file.",
+    "executed_on": "Kaggle (CERT r4.2 dataset attached as input)"
+  },
+  "dataset": {
+    "name": "CERT Insider Threat Dataset",
+    "version": "r4.2",
+    "cert_dir_files_found": ["LDAP", "logon.csv", "device.csv", "psychometric.csv", "http.csv", "readme.txt", "license.txt", "email.csv", "file.csv"],
+    "note_logoff_csv_missing": "logoff.csv was NOT present in this CERT_DIR listing, so logoff_count is 0 for every row in this run (filled by the script's fallback 'daily[col] = 0.0' for any FEATURE_COLUMNS not actually produced).",
+    "labels_file": "answers/insiders.csv",
+    "labels_columns": ["dataset", "scenario", "details", "user", "start", "end"],
+    "labels_rows": 191,
+    "unique_insider_users": 191,
+    "daily_feature_matrix_rows": 330452,
+    "unique_users": 1000,
+    "class_distribution": { "label_0_normal": 315002, "label_1_insider": 15450 },
+    "insider_ratio": 0.046754,
+    "labeling_method": "user-level - every day belonging to a user listed in insiders.csv is labeled 1, not just that user's specific malicious days. This is a coarser/noisier label than the day-level scenario-event labeling used for Isolation Forest and LSTM (CERT r6.2), which is why XGBoost's insider ratio (4.68%) is far higher than the other two models' (~0.005%).",
+    "comparability_note": "Trained on CERT r4.2 (different snapshot, different users, different labeling granularity) than Isolation Forest/LSTM's r6.2 - AUROC values across the three models are not directly comparable."
+  },
+  "training": {
+    "mode": "Supervised",
+    "algorithm": "xgboost.XGBClassifier",
+    "split_method": "GroupShuffleSplit by user, 80/20 (test_size=0.20, random_state=42) - prevents the same user's rows appearing in both train and test",
+    "train_rows": 265338,
+    "test_rows": 65114,
+    "train_insiders": 12788,
+    "test_insiders": 2662,
+    "scaler": "StandardScaler",
+    "scale_pos_weight_computed": 19.7,
+    "boosting_log": [
+      { "round": 0, "validation_0_auc": 0.69509 },
+      { "round": 43, "validation_0_auc": 0.72096 }
+    ],
+    "best_iteration": 3,
+    "n_estimators_ceiling": 600,
+    "early_stopping_rounds": 40,
+    "note_on_auc_values": "The per-round 'validation_0-auc' printed during training (0.695, 0.721) is XGBoost's internal running metric at each boosting round and is NOT the final reported model performance. The final AUROC (0.7941) below is computed separately with sklearn's roc_auc_score() using predict_proba() from the restored best_iteration=3 model."
+  },
+  "final_accuracy": {
+    "accuracy": 0.91,
+    "roc_auc": 0.7941,
+    "baseline_comparison": "Old Isolation Forest AUROC: 0.5860 -> XGBoost improvement: +0.2081",
+    "note": "Single final test-set evaluation (no separate train/validation accuracy was printed by this script - only the test-set classification_report and roc_auc_score shown below)."
+  },
+  "classification_report": {
+    "Normal": { "precision": 0.98, "recall": 0.93, "f1_score": 0.95, "support": 62452 },
+    "Insider": { "precision": 0.22, "recall": 0.47, "f1_score": 0.30, "support": 2662 },
+    "accuracy": 0.91,
+    "macro_avg": { "precision": 0.60, "recall": 0.70, "f1_score": 0.63 },
+    "weighted_avg": { "precision": 0.95, "recall": 0.91, "f1_score": 0.93 },
+    "total_support": 65114
+  },
+  "confusion_matrix": {
+    "labels": ["Normal (0)", "Insider (1)"],
+    "matrix": [
+      [58017, 4435],
+      [1411, 1251]
+    ],
+    "legend": "rows = actual class, columns = predicted class. [TN, FP] / [FN, TP]",
+    "derivation_note": "sklearn's confusion_matrix() was not called in this script, so these exact cell counts are back-derived from the printed support counts (62452, 2662 - exact) and the printed 2-decimal-rounded precision/recall (0.93, 0.22, 0.47 - rounded). TP=round(0.47*2662)=1251, FN=2662-1251=1411, FP=round(TP/0.22)-TP=4435, TN=62452-4435=58017. Verified self-consistent: recomputed recall_normal=58017/62452=0.929->0.93 and accuracy=(1251+58017)/65114=0.9103->0.91, both matching the printed values exactly. True cell counts may differ by a handful of rows due to the rounding in the source printout."
+  },
+  "feature_importances_top10_of_13": [
+    { "feature": "device_events", "importance": 0.327646 },
+    { "feature": "login_count", "importance": 0.191189 },
+    { "feature": "file_ops_count", "importance": 0.172481 },
+    { "feature": "after_hours_logins", "importance": 0.089050 },
+    { "feature": "emails_sent", "importance": 0.055270 },
+    { "feature": "after_hrs_ratio", "importance": 0.051667 },
+    { "feature": "http_count", "importance": 0.051155 },
+    { "feature": "avg_attachments", "importance": 0.031322 },
+    { "feature": "emails_after_hours", "importance": 0.015005 },
+    { "feature": "unique_urls", "importance": 0.009721 }
+  ],
+  "feature_importance_note": "Script printed fi.head(10) - the lowest-importance 3 of 13 features (logoff_count, exe_file_count, session_ratio) were cut off and are not individually recorded, but logoff_count is known to be ~0 importance since the column itself is all zeros (logoff.csv was missing from this dataset run).",
+  "hyperparameters": {
+    "n_estimators": 600,
+    "max_depth": 5,
+    "learning_rate": 0.03,
+    "subsample": 0.7,
+    "colsample_bytree": 0.7,
+    "min_child_weight": 10,
+    "reg_alpha": 0.1,
+    "reg_lambda": 2.0,
+    "scale_pos_weight": 19.7,
+    "eval_metric": "auc",
+    "early_stopping_rounds": 40,
+    "tree_method": "hist",
+    "random_state": 42
+  },
+  "limitations": [
+    "Confusion matrix cell counts are back-derived from rounded percentages, not an exact sklearn confusion_matrix() call - treat as accurate to within a few rows.",
+    "Insider label is applied at the user level (every day of a known-insider user), not the specific malicious day - a much coarser and easier signal than the day-level labels used for Isolation Forest/LSTM, which partly explains the much higher insider ratio (4.68% vs ~0.005%).",
+    "Test set was also used as the early-stopping eval_set during training (eval_set=[(X_test_s, y_test)]) - this is a form of data leakage that can optimistically bias the reported AUROC, as already flagged in M3_precision_recall_report.md.",
+    "logoff_count is uniformly 0 in this run because logoff.csv was not found in the attached CERT_DIR - this feature contributed nothing to the model despite being part of the canonical 13-feature set.",
+    "Early stopping halted boosting at iteration 3 of a 600 ceiling - a very shallow model; the two boosting-round AUCs printed (0.695, 0.721) are far below the final reported test AUROC (0.7941), which is normal since those are different metrics computed on different model states.",
+    "Trained on CERT r4.2 while Isolation Forest and LSTM use r6.2 - AUROC values are not directly comparable across models."
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "n_features": 13,
+  "feature_order": [
+    "login_count",
+    "after_hours_logins",
+    "logoff_count",
+    "file_ops_count",
+    "exe_file_count",
+    "http_count",
+    "unique_urls",
+    "device_events",
+    "emails_sent",
+    "emails_after_hours",
+    "avg_attachments",
+    "session_ratio",
+    "after_hrs_ratio"
+  ],
+  "features": [
+    { "name": "login_count", "source_signal": "logon.csv", "description": "Total logins per user per day" },
+    { "name": "after_hours_logins", "source_signal": "logon.csv", "description": "Logins outside 18:00–08:00 (CERT r4.2 after-hours window)" },
+    { "name": "logoff_count", "source_signal": "logoff.csv", "description": "Total logoffs per user per day", "note": "logoff.csv was not present in the attached CERT_DIR for this run, so this feature is 0 for every row and contributed no importance." },
+    { "name": "file_ops_count", "source_signal": "file.csv", "description": "File operations per user per day" },
+    { "name": "exe_file_count", "source_signal": "file.csv", "description": "Files ending in .exe accessed" },
+    { "name": "http_count", "source_signal": "http.csv", "description": "Total HTTP requests" },
+    { "name": "unique_urls", "source_signal": "http.csv", "description": "Distinct URLs visited" },
+    { "name": "device_events", "source_signal": "device.csv", "description": "USB/removable media events" },
+    { "name": "emails_sent", "source_signal": "email.csv", "description": "Outgoing emails" },
+    { "name": "emails_after_hours", "source_signal": "email.csv", "description": "Emails sent outside working hours" },
+    { "name": "avg_attachments", "source_signal": "email.csv", "description": "Average attachment count per email" },
+    { "name": "session_ratio", "source_signal": "derived", "description": "login_count / (login_count + logoff_count + epsilon)" },
+    { "name": "after_hrs_ratio", "source_signal": "derived", "description": "after_hours_logins / login_count" }
+  ],
+  "feature_importances_top10_of_13": [
+    { "feature": "device_events", "importance": 0.327646 },
+    { "feature": "login_count", "importance": 0.191189 },
+    { "feature": "file_ops_count", "importance": 0.172481 },
+    { "feature": "after_hours_logins", "importance": 0.089050 },
+    { "feature": "emails_sent", "importance": 0.055270 },
+    { "feature": "after_hrs_ratio", "importance": 0.051667 },
+    { "feature": "http_count", "importance": 0.051155 },
+    { "feature": "avg_attachments", "importance": 0.031322 },
+    { "feature": "emails_after_hours", "importance": 0.015005 },
+    { "feature": "unique_urls", "importance": 0.009721 }
+  ],
+  "note": "Script printed fi.head(10) sorted descending - logoff_count, exe_file_count, and session_ratio (the lowest 3 of 13) were cut off the printed list. logoff_count is known to be ~0 importance (all-zero column, logoff.csv missing from input)."
+}

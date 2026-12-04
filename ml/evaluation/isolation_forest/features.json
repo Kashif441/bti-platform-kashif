@@ -1,0 +1,35 @@
+{
+  "n_features": 13,
+  "feature_order": [
+    "login_count",
+    "after_hours_logins",
+    "logoff_count",
+    "file_ops_count",
+    "exe_file_count",
+    "http_count",
+    "unique_urls",
+    "device_events",
+    "emails_sent",
+    "emails_after_hours",
+    "avg_attachments",
+    "session_ratio",
+    "after_hrs_ratio"
+  ],
+  "features": [
+    { "name": "login_count", "source_signal": "logon.parquet", "description": "Total logins per user per day" },
+    { "name": "after_hours_logins", "source_signal": "logon.parquet", "description": "Logins outside 09:00–18:00" },
+    { "name": "logoff_count", "source_signal": "logon.parquet", "description": "Total logoffs per user per day" },
+    { "name": "file_ops_count", "source_signal": "file.parquet", "description": "File read/write/copy operations" },
+    { "name": "exe_file_count", "source_signal": "file.parquet", "description": "Executable files accessed (.exe/.bat/.ps1)" },
+    { "name": "http_count", "source_signal": "http.parquet", "description": "Total HTTP requests" },
+    { "name": "unique_urls", "source_signal": "http.parquet", "description": "Distinct URLs visited" },
+    { "name": "device_events", "source_signal": "device.parquet", "description": "USB/removable media events" },
+    { "name": "emails_sent", "source_signal": "email.parquet", "description": "Outgoing emails" },
+    { "name": "emails_after_hours", "source_signal": "email.parquet", "description": "Emails sent outside working hours" },
+    { "name": "avg_attachments", "source_signal": "email.parquet", "description": "Average attachment count per email" },
+    { "name": "session_ratio", "source_signal": "derived", "description": "logoff_count / max(login_count, 1)" },
+    { "name": "after_hrs_ratio", "source_signal": "derived", "description": "after_hours_logins / max(login_count, 1)" }
+  ],
+  "dropped_low_signal_columns": ["https_count", "https_ratio", "removable_uses"],
+  "feature_importance_source": "SHAP TreeExplainer (3,000-row sample, see m3 notebook Cell 16 - shap_importance.png); numeric per-feature SHAP values were not printed to text output, only plotted, so no numeric ranking is recorded here. The XGBoost report's printed feature_importances_ array (features.json in xgboost/ folder) is the only model with saved numeric importances."
+}

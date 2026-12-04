@@ -1,5 +1,5 @@
 # M3/M4/M5 Model Evaluation Report
-**BTI Platform — Insider Threat Detection**
+**BTI Platform - Insider Threat Detection**
 
 ---
 
@@ -13,7 +13,7 @@
 
 > **Production inference priority:** LSTM reconstruction error is the primary anomaly score.
 > XGBoost acts as tabular fallback when no sequence is available (new users, single-event evaluations).
-> Isolation Forest is used for SHAP TreeExplainer initialization only — not in risk scoring.
+> Isolation Forest is used for SHAP TreeExplainer initialization only - not in risk scoring.
 
 ---
 
@@ -47,7 +47,7 @@
 
 ---
 
-## XGBoost Classifier — Training Details
+## XGBoost Classifier - Training Details
 
 | Parameter | Value |
 |-----------|-------|
@@ -76,7 +76,7 @@ Top feature importances:
 
 ---
 
-## LSTM Autoencoder — Training Details
+## LSTM Autoencoder - Training Details
 
 | Parameter | Value |
 |-----------|-------|
@@ -95,7 +95,7 @@ Top feature importances:
 
 ---
 
-## Isolation Forest — Training Details
+## Isolation Forest - Training Details
 
 | Parameter | Value |
 |-----------|-------|
@@ -107,7 +107,7 @@ Top feature importances:
 | AUROC | **0.8813** |
 
 > Isolation Forest achieves the highest AUROC (0.8813) but is not used in live risk scoring because
-> it cannot produce calibrated probabilities — only binary outlier flags. It is retained for SHAP
+> it cannot produce calibrated probabilities - only binary outlier flags. It is retained for SHAP
 > TreeExplainer initialization which requires a tree-based model.
 
 ---
@@ -122,10 +122,10 @@ Score = P × 100  (0–100 integer)
 
 | Signal | Weight | Source |
 |--------|--------|--------|
-| A — ML Anomaly | α = 0.40 | LSTM score (or XGBoost fallback) |
-| B — Baseline Deviation | β = 0.35 | Z-score vs 14-day rolling mean |
-| C — Context Indicators | γ = 0.15 | 5 binary flags (off-hours, privileged, termination, etc.) |
-| D — Asset Tier | δ = 0.10 | TIER1=1.0, TIER2=0.75, TIER3=0.50 |
+| A - ML Anomaly | α = 0.40 | LSTM score (or XGBoost fallback) |
+| B - Baseline Deviation | β = 0.35 | Z-score vs 14-day rolling mean |
+| C - Context Indicators | γ = 0.15 | 5 binary flags (off-hours, privileged, termination, etc.) |
+| D - Asset Tier | δ = 0.10 | TIER1=1.0, TIER2=0.75, TIER3=0.50 |
 
 Risk bands: CRITICAL (≥80), HIGH (60–79), MEDIUM (40–59), LOW (<40)
 

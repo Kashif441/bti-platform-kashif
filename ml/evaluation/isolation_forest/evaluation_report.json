@@ -1,0 +1,76 @@
+{
+  "model_name": "Isolation Forest",
+  "role_in_production": "SHAP TreeExplainer initialization only - NOT used for live risk scoring",
+  "source": {
+    "notebook": "ml/notebooks/m3-eda-feature-engineering (2).ipynb",
+    "cells": "Cell 13 (training + evaluation), Cell 14 (artifact save), Cell 19 (model_config.json)",
+    "executed_on": "Kaggle (GPU-less CPU run)",
+    "note": "These are the actual printed outputs captured in the committed notebook, not re-derived or estimated values."
+  },
+  "dataset": {
+    "name": "CERT Insider Threat Dataset",
+    "version": "r6.2",
+    "format": "parquet (logon, file, http, device, email)",
+    "total_rows": 1394010,
+    "total_users": 4000,
+    "insider_users": 27,
+    "insider_labeled_rows": 66,
+    "insider_ratio_pct": 0.0047,
+    "date_range": ["2010-01-02", "2011-06-01"]
+  },
+  "training": {
+    "mode": "Unsupervised",
+    "algorithm": "sklearn.ensemble.IsolationForest",
+    "trained_on": "All rows (contamination-based, no train/test split - unsupervised scoring of full dataset)",
+    "scaler": "StandardScaler",
+    "random_state": 42
+  },
+  "final_accuracy": {
+    "accuracy": 1.00,
+    "roc_auc": 0.8813,
+    "note": "Accuracy is misleading here due to extreme class imbalance (66 insider rows out of 1,394,010) - ROC-AUC is the meaningful metric."
+  },
+  "classification_report": {
+    "Normal": { "precision": 1.00, "recall": 1.00, "f1_score": 1.00, "support": 1393944 },
+    "Insider": { "precision": 0.00, "recall": 0.00, "f1_score": 0.00, "support": 66 },
+    "accuracy": 1.00,
+    "macro_avg": { "precision": 0.50, "recall": 0.50, "f1_score": 0.50 },
+    "weighted_avg": { "precision": 1.00, "recall": 1.00, "f1_score": 1.00 },
+    "total_support": 1394010
+  },
+  "confusion_matrix": {
+    "labels": ["Normal (0)", "Insider (1)"],
+    "matrix": [
+      [1393804, 140],
+      [66, 0]
+    ],
+    "legend": "rows = actual class, columns = predicted class. [TN, FP] / [FN, TP]"
+  },
+  "precision_at_k": {
+    "top_5":  0.2000,
+    "top_10": 0.1000,
+    "top_20": 0.2500,
+    "random_baseline": 0.0000,
+    "note": "Users ranked by average anomaly score (most anomalous first); fraction of true insiders within top K."
+  },
+  "top_suspicious_users_sample": [
+    { "user": "QAH0048", "avg_anomaly_score": 0.096666, "days_flagged": 7, "is_insider": true },
+    { "user": "MAB1775", "avg_anomaly_score": 0.108652, "days_flagged": 3, "is_insider": true },
+    { "user": "WSA1765", "avg_anomaly_score": 0.110066, "days_flagged": 3, "is_insider": true },
+    { "user": "KAC1774", "avg_anomaly_score": 0.112145, "days_flagged": 5, "is_insider": true },
+    { "user": "LEB1764", "avg_anomaly_score": 0.114874, "days_flagged": 2, "is_insider": true }
+  ],
+  "related_second_artifact": {
+    "name": "isolation_forest_retrained.pkl",
+    "description": "A second Isolation Forest, retrained only on the LSTM notebook's 3,200 training users (normal rows only), used purely as an ensemble candidate for fusing with LSTM scores.",
+    "roc_auc": 0.5860,
+    "contamination": 0.0001,
+    "fusion_result": "Grid search found LSTM weight 1.0 / IF weight 0.0 was optimal - this retrained IF contributes 0 weight to the final production anomaly score (see lstm_autoencoder/evaluation_report.json)."
+  },
+  "limitations": [
+    "Isolation Forest only produces binary outlier flags, not calibrated probabilities - cannot be used directly in the sigmoid-based risk fusion formula.",
+    "0% recall/precision on the insider class at the default decision threshold despite high ROC-AUC - ranking is informative but the hard classification is not.",
+    "Trained and evaluated on CERT r6.2 while XGBoost was trained on CERT r4.2 - AUROC values across models are not directly comparable."
+  ],
+  "evaluated_date": "notebook run - no explicit timestamp cell; file last modified 2026-09-26 per ml_artifacts/isolation_forest_retrained.pkl"
+}

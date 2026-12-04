@@ -1,0 +1,25 @@
+{
+  "task_type": "binary supervised classification",
+  "classes": [
+    {
+      "label": 0,
+      "name": "Normal",
+      "description": "A user-day of activity for a user NOT listed in CERT r4.2 answers/insiders.csv",
+      "total_support": 315002,
+      "test_support": 62452
+    },
+    {
+      "label": 1,
+      "name": "Insider",
+      "description": "A user-day of activity for a user listed in CERT r4.2 answers/insiders.csv - every day of that user's activity is labeled 1, not just their malicious days",
+      "total_support": 15450,
+      "test_support": 2662
+    }
+  ],
+  "total_rows": 330452,
+  "unique_users": 1000,
+  "unique_insider_users": 191,
+  "insider_ratio": 0.046754,
+  "split_method": "GroupShuffleSplit by user, 80/20 (train_rows=265338, test_rows=65114; train_insiders=12788, test_insiders=2662)",
+  "labeling_granularity_note": "This user-level labeling is coarser than the day-level scenario-event labeling used for Isolation Forest/LSTM (CERT r6.2), which only marks the exact malicious days as positive. That is why XGBoost's insider ratio (4.68%) is roughly 1000x higher than the other two models' (~0.0047%)."
+}

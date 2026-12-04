@@ -1,0 +1,45 @@
+{
+  "n_features": 13,
+  "feature_order": [
+    "login_count",
+    "after_hours_logins",
+    "logoff_count",
+    "file_ops_count",
+    "exe_file_count",
+    "http_count",
+    "unique_urls",
+    "device_events",
+    "emails_sent",
+    "emails_after_hours",
+    "avg_attachments",
+    "session_ratio",
+    "after_hrs_ratio"
+  ],
+  "features": [
+    { "name": "login_count", "source_signal": "logon.parquet", "description": "Total logins per user per day" },
+    { "name": "after_hours_logins", "source_signal": "logon.parquet", "description": "Logins outside 09:00–18:00" },
+    { "name": "logoff_count", "source_signal": "logon.parquet", "description": "Total logoffs per user per day" },
+    { "name": "file_ops_count", "source_signal": "file.parquet", "description": "File read/write/copy operations" },
+    { "name": "exe_file_count", "source_signal": "file.parquet", "description": "Executable files accessed (.exe/.bat/.ps1)" },
+    { "name": "http_count", "source_signal": "http.parquet", "description": "Total HTTP requests" },
+    { "name": "unique_urls", "source_signal": "http.parquet", "description": "Distinct URLs visited" },
+    { "name": "device_events", "source_signal": "device.parquet", "description": "USB/removable media events" },
+    { "name": "emails_sent", "source_signal": "email.parquet", "description": "Outgoing emails" },
+    { "name": "emails_after_hours", "source_signal": "email.parquet", "description": "Emails sent outside working hours" },
+    { "name": "avg_attachments", "source_signal": "email.parquet", "description": "Average attachment count per email" },
+    { "name": "session_ratio", "source_signal": "derived", "description": "logoff_count / max(login_count, 1)" },
+    { "name": "after_hrs_ratio", "source_signal": "derived", "description": "after_hours_logins / max(login_count, 1)" }
+  ],
+  "normalization": "Per-user z-score (each feature normalized against that user's own 10-day rolling history) before MinMaxScaler, so the LSTM learns deviations from personal baseline rather than absolute activity level.",
+  "top_shap_attributions_example": {
+    "case": "user CMP2946, window ending 2011-03-23 (true positive)",
+    "ranking": [
+      { "feature": "device_events", "shap_value": 0.0715 },
+      { "feature": "logoff_count", "shap_value": -0.0021 },
+      { "feature": "session_ratio", "shap_value": -0.0019 },
+      { "feature": "file_ops_count", "shap_value": 0.0018 },
+      { "feature": "after_hours_logins", "shap_value": -0.0016 }
+    ],
+    "source": "ml/notebooks/lstm-auto-encoder.ipynb Cell 21 (KernelExplainer fallback after GradientExplainer failed on the Lambda bottleneck layer)"
+  }
+}

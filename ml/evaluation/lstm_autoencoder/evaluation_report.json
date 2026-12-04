@@ -1,0 +1,117 @@
+{
+  "model_name": "LSTM Autoencoder with Attention",
+  "role_in_production": "Primary anomaly scorer (Signal A in the M4 risk fusion engine)",
+  "source": {
+    "notebook": "ml/notebooks/lstm-auto-encoder.ipynb",
+    "cells": "Cell 9 (architecture), Cell 10 (training), Cell 11-12 (test evaluation), Cell 13 (per-user summary), Cell 17 (fusion grid search), Cell 21 (SHAP)",
+    "executed_on": "Kaggle, GPU (2x Tesla T4)",
+    "note": "All figures below are the actual printed cell outputs captured in the committed notebook."
+  },
+  "dataset": {
+    "name": "CERT Insider Threat Dataset",
+    "version": "r6.2",
+    "input_file": "features_v1.csv (output of m3-eda-feature-engineering notebook)",
+    "total_rows": 1394010,
+    "total_users": 4000,
+    "insider_users": 27,
+    "insider_rows": 66,
+    "train_users": 3200,
+    "test_users": 800,
+    "insiders_in_train": 19,
+    "insiders_in_test": 8,
+    "train_sequences_normal_only": 1086675,
+    "test_sequences_all": 271144,
+    "test_insider_sequences": 115,
+    "window_size_days": 10
+  },
+  "training": {
+    "mode": "Unsupervised (trained only on normal sequences from train users)",
+    "epochs_planned": 50,
+    "epochs_run": 50,
+    "batch_size": 256,
+    "validation_split": 0.1,
+    "optimizer": "Adam",
+    "initial_learning_rate": 0.001,
+    "loss": "MSE",
+    "callbacks": ["EarlyStopping(patience=5, restore_best_weights=True)", "ReduceLROnPlateau"],
+    "lr_reductions": [
+      { "at_epoch": 33, "new_lr": 0.0005 },
+      { "at_epoch": 49, "new_lr": 0.00025 }
+    ],
+    "final_train_loss": 0.0379,
+    "final_val_loss": 0.0224,
+    "best_val_loss_this_run": 0.022423,
+    "best_val_loss_production_artifact": 0.021535253152251244,
+    "note_on_discrepancy": "The deployed backend/app/ml_artifacts/lstm_threshold.json records val_loss 0.021535 and threshold 0.100225 from a later retrain with the identical architecture/hyperparameters; this notebook run (val_loss 0.022423, threshold 0.104697) is the one with the full saved training log and is used for the training_history.json in this folder. Both runs are the same model family and agree to within ~5% on every metric below."
+  },
+  "final_accuracy": {
+    "accuracy": 0.95,
+    "roc_auc": 0.8048,
+    "pr_auc": 0.0042,
+    "anomaly_threshold": 0.104697,
+    "threshold_method": "95th percentile of reconstruction error on TRAINING set (unsupervised - no test labels used to pick it)"
+  },
+  "reconstruction_error_stats_test_set": {
+    "normal_mean": 0.022455,
+    "normal_std": 0.045836,
+    "insider_mean": 0.113723,
+    "insider_std": 0.122950,
+    "insider_to_normal_ratio": 5.06
+  },
+  "classification_report": {
+    "Normal": { "precision": 1.00, "recall": 0.95, "f1_score": 0.97, "support": 271029 },
+    "Insider": { "precision": 0.00, "recall": 0.42, "f1_score": 0.01, "support": 115 },
+    "accuracy": 0.95,
+    "macro_avg": { "precision": 0.50, "recall": 0.68, "f1_score": 0.49 },
+    "weighted_avg": { "precision": 1.00, "recall": 0.95, "f1_score": 0.97 },
+    "total_support": 271144
+  },
+  "confusion_matrix": {
+    "labels": ["Normal (0)", "Insider (1)"],
+    "matrix": [
+      [257225, 13804],
+      [67, 48]
+    ],
+    "legend": "rows = actual class, columns = predicted class. [TN, FP] / [FN, TP]"
+  },
+  "user_level_accuracy_summary": {
+    "total_test_users": 800,
+    "known_insiders": 8,
+    "insiders_caught": 6,
+    "insiders_missed": 2,
+    "user_level_recall_pct": 75.0,
+    "false_alarms_normal_users_flagged": 404,
+    "sequence_level_auroc": 0.8048,
+    "sequence_level_pr_auc": 0.0042,
+    "note": "User-level recall (did we catch this person at least once?) is the SOC-relevant metric; sequence-level metrics judge individual 10-day windows."
+  },
+  "fusion_grid_search_lstm_vs_isolation_forest": [
+    { "lstm_weight": 0.5, "if_weight": 0.5, "f1": 0.0008, "auroc": 0.6408 },
+    { "lstm_weight": 0.6, "if_weight": 0.4, "f1": 0.0009, "auroc": 0.6535 },
+    { "lstm_weight": 0.7, "if_weight": 0.3, "f1": 0.0008, "auroc": 0.6717 },
+    { "lstm_weight": 0.8, "if_weight": 0.2, "f1": 0.0011, "auroc": 0.6947 },
+    { "lstm_weight": 0.9, "if_weight": 0.1, "f1": 0.0015, "auroc": 0.7407 },
+    { "lstm_weight": 1.0, "if_weight": 0.0, "f1": 0.0069, "auroc": 0.8048 }
+  ],
+  "fusion_best": { "lstm_weight": 1.0, "if_weight": 0.0, "auroc": 0.8048, "f1": 0.0069 },
+  "shap_example_case": {
+    "user": "CMP2946",
+    "window_ending": "2011-03-23",
+    "reconstruction_error": 0.667138,
+    "threshold_at_time": 0.104697,
+    "top_attention_day": "day 10 of 10 (weight=0.2056)",
+    "top5_shap_attributions": [
+      { "feature": "device_events", "shap_value": 0.0715, "direction": "increased_risk" },
+      { "feature": "logoff_count", "shap_value": -0.0021, "direction": "decreased_risk" },
+      { "feature": "session_ratio", "shap_value": -0.0019, "direction": "decreased_risk" },
+      { "feature": "file_ops_count", "shap_value": 0.0018, "direction": "increased_risk" },
+      { "feature": "after_hours_logins", "shap_value": -0.0016, "direction": "decreased_risk" }
+    ],
+    "label_check": "Day 10 (2011-03-23) was independently confirmed as a labeled insider day for this user - the model's highest-attention day matched a true positive."
+  },
+  "limitations": [
+    "PR-AUC (0.0042) is extremely low because positive sequences are ~0.04% of the test set - expected for insider threat detection, AUROC and user-level recall are the primary metrics.",
+    "High false-alarm count (404 of 800 test users) at the 95th-percentile threshold - a SOC would need the downstream risk-fusion and baseline-deviation signals to reduce alert volume.",
+    "Reconstruction-error threshold is unsupervised (no test-label leakage), but was tuned on a held-out percentile rather than cost-sensitive optimization."
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "task_type": "binary anomaly detection (unsupervised, labels used only for evaluation)",
+  "classes": [
+    {
+      "label": 0,
+      "name": "Normal",
+      "description": "A user-day of activity with no labeled insider-threat scenario event",
+      "support": 1393944,
+      "pct_of_total": 99.9953
+    },
+    {
+      "label": 1,
+      "name": "Insider",
+      "description": "A user-day that overlaps a labeled malicious scenario event (from CERT r6.2 scenario CSVs r6.2-1..5)",
+      "support": 66,
+      "pct_of_total": 0.0047
+    }
+  ],
+  "unique_insider_users": 27,
+  "unique_total_users": 4000,
+  "class_imbalance_ratio": "1 insider row per ~21,121 normal rows"
+}
