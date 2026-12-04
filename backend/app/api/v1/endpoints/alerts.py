@@ -32,12 +32,32 @@ def alert_stats(
         .all()
     )
     counts = {r.risk_band: r.n for r in rows}
+
+    # Per-endpoint totals, so the sidebar badges reflect every alert a user has
+    # rather than only those inside the list endpoint's page limit.
+    BANDS = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
+    endpoints = {}
+    for r in (
+        db.query(Alert.user_id, Alert.risk_band, func.count(Alert.id).label("n"))
+        .filter(Alert.resolved_at == None)  # noqa: E711
+        .group_by(Alert.user_id, Alert.risk_band)
+        .all()
+    ):
+        e = endpoints.setdefault(
+            r.user_id,
+            {"user_id": r.user_id, "total": 0, "CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0},
+        )
+        if r.risk_band in BANDS:
+            e[r.risk_band] += r.n
+        e["total"] += r.n
+
     return {
         "total":    sum(counts.values()),
         "CRITICAL": counts.get("CRITICAL", 0),
         "HIGH":     counts.get("HIGH", 0),
         "MEDIUM":   counts.get("MEDIUM", 0),
         "LOW":      counts.get("LOW", 0),
+        "by_endpoint": sorted(endpoints.values(), key=lambda e: -e["total"]),
     }
 
 @router.get("", status_code=200)

@@ -27,6 +27,8 @@ function formatBytes(bytes) {
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'
 const FETCH_LIMIT = 500
+// Cap on alerts rendered for one endpoint - its true total comes from /alerts/stats.
+const DETAIL_LIMIT = 200
 
 const BAND = {
   CRITICAL: { color: '#dc2626', bg: '#fef2f2', border: '#fecaca', rgb: '220,38,38' },
@@ -36,17 +38,6 @@ const BAND = {
 }
 
 const CARD_SHADOW = '0 2px 8px rgba(15,23,42,0.07), 0 12px 32px rgba(15,23,42,0.05)'
-
-const DUMMY_ALERTS = [
-  { id: 1, user_id: 'JTM0223', risk_band: 'CRITICAL', status: 'ACTIVE', email_status: 'sent', created_at: '2026-11-30T22:14:00Z', message: 'Large file exfiltration - 2.3 GB copied to removable drive on WKSTN-04.' },
-  { id: 2, user_id: 'JTM0223', risk_band: 'CRITICAL', status: 'ACTIVE', email_status: 'sent', created_at: '2026-11-30T20:03:00Z', message: 'After-hours login - Anomalous session started at 20:03 UTC on WKSTN-04.' },
-  { id: 3, user_id: 'RKB0871', risk_band: 'CRITICAL', status: 'ACTIVE', email_status: 'sent', created_at: '2026-11-30T18:47:00Z', message: 'USB mass copy - Sensitive files moved to external device on WKSTN-11.' },
-  { id: 4, user_id: 'SLP1142', risk_band: 'HIGH',     status: 'ACTIVE', email_status: null,   created_at: '2026-11-29T17:03:00Z', message: 'Anomalous VPN login - New geographic location, unusual access hours on LAPTAP-07.' },
-  { id: 5, user_id: 'AKW3309', risk_band: 'HIGH',     status: 'ACTIVE', email_status: null,   created_at: '2026-11-29T14:22:00Z', message: 'High email volume - 47 messages with attachments sent after hours on WKSTN-03.' },
-  { id: 6, user_id: 'DMC0554', risk_band: 'HIGH',     status: 'ACTIVE', email_status: null,   created_at: '2026-11-28T11:51:00Z', message: 'Credential reuse attempt - Multiple failed logins followed by success on LAPTAP-05.' },
-  { id: 7, user_id: 'PRN7821', risk_band: 'MEDIUM',   status: 'ACTIVE', email_status: null,   created_at: '2026-11-27T16:12:00Z', message: 'Baseline deviation - Activity 2.3× above department average on WKSTN-02.' },
-  { id: 8, user_id: 'TBK2290', risk_band: 'LOW',      status: 'ACTIVE', email_status: null,   created_at: '2026-11-26T10:34:00Z', message: 'Minor anomaly - Single after-hours access event on LAPTAP-09.' },
-]
 
 /* ─── AlertCard ──────────────────────────────────────────────── */
 function AlertCard({ alert, onAck }) {
@@ -188,6 +179,9 @@ function UsbActivityPanel({ userId }) {
                       </span>
                       <span className="text-text-primary break-all">{f.file_name}</span>
                       {f.file_size_bytes > 0 && <span className="text-text-muted ml-1">({formatBytes(f.file_size_bytes)})</span>}
+                      {f.destination_path && (
+                        <div className="text-text-muted break-all mt-0.5">→ pasted to: {f.destination_path}</div>
+                      )}
                     </div>
                     <span className="text-text-muted shrink-0">{utcDate(f.timestamp)?.toLocaleTimeString()}</span>
                   </div>
@@ -389,11 +383,11 @@ function DetailPane({ pc, onAck, filter }) {
   const [tab, setTab] = useState('alerts')
 
   const filtered = filter === 'ALL' ? pc.alerts : pc.alerts.filter(a => a.risk_band === filter)
-  const topBand  = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].find(b => pc.alerts.some(a => a.risk_band === b)) || 'LOW'
+  const topBand  = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].find(b => pc.bands?.[b] > 0) || 'LOW'
   const b        = BAND[topBand]
 
   const TABS = [
-    { key: 'alerts', label: 'Alerts',     icon: Bell,     count: pc.alerts.length },
+    { key: 'alerts', label: 'Alerts',     icon: Bell,     count: pc.total ?? pc.alerts.length },
     { key: 'scans',  label: 'File Scans', icon: ScanLine, count: null },
     { key: 'usb',    label: 'USB',        icon: Usb,      count: null },
     { key: 'vpn',    label: 'VPN',        icon: Shield,   count: null },
@@ -417,7 +411,7 @@ function DetailPane({ pc, onAck, filter }) {
           </div>
           <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
             {['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map(band => {
-              const n = pc.alerts.filter(a => a.risk_band === band).length
+              const n = pc.bands?.[band] ?? pc.alerts.filter(a => a.risk_band === band).length
               if (!n) return null
               const s = BAND[band]
               return (
@@ -473,14 +467,22 @@ function DetailPane({ pc, onAck, filter }) {
 /* ─── Page ───────────────────────────────────────────────────── */
 export default function Alerts() {
   const [alerts, setAlerts]     = useState([])
+  const [stats, setStats]       = useState(null)
+  const [epAlerts, setEpAlerts] = useState({})
   const [loading, setLoading]   = useState(true)
   const [filter, setFilter]     = useState('ALL')
   const [selected, setSelected] = useState(null)
 
   const fetchAlerts = () => {
+    // The list is capped at FETCH_LIMIT, so the tiles cannot be derived from it -
+    // they come from /alerts/stats, which aggregates the whole table server-side.
+    api.get('/alerts/stats')
+      .then(r => setStats(r.data))
+      .catch(() => setStats(null))
+
     api.get(`/alerts?limit=${FETCH_LIMIT}`)
-      .then(r => setAlerts(r.data?.length ? r.data : DUMMY_ALERTS))
-      .catch(() => setAlerts(DUMMY_ALERTS))
+      .then(r => setAlerts(r.data || []))
+      .catch(() => setAlerts([]))
       .finally(() => setLoading(false))
   }
 
@@ -492,6 +494,16 @@ export default function Alerts() {
 
   const onAck = (id) => setAlerts(v => v.filter(x => x.id !== id))
 
+  // Load the selected endpoint's own alerts: an endpoint past the global page
+  // limit would otherwise show few or none of its alerts in the detail pane.
+  useEffect(() => {
+    if (!selected) return
+    api.get(`/alerts?user_id=${encodeURIComponent(selected)}&limit=${DETAIL_LIMIT}`)
+      // The backend matches user_id as a substring, so re-check exactly here.
+      .then(r => setEpAlerts(m => ({ ...m, [selected]: (r.data || []).filter(a => a.user_id === selected) })))
+      .catch(() => {})
+  }, [selected])
+
   const grouped = alerts.reduce((acc, a) => {
     const key = a.user_id
     if (!acc[key]) acc[key] = { userId: key, hostname: parseHostname(a.message), alerts: [] }
@@ -500,11 +512,23 @@ export default function Alerts() {
     return acc
   }, {})
 
-  const pcs = Object.values(grouped).sort((a, b) => {
-    const order = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']
-    const top   = (g) => order.findIndex(b => g.alerts.some(a => a.risk_band === b))
-    return top(a) - top(b)
-  })
+  // Endpoints come from the server-side aggregate so every endpoint appears with
+  // its true band counts; the fetched page only supplies alert bodies to display.
+  const ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']
+  const pcs = (stats?.by_endpoint?.length
+    ? stats.by_endpoint.map(e => ({
+        userId:   e.user_id,
+        hostname: grouped[e.user_id]?.hostname || '',
+        bands:    { CRITICAL: e.CRITICAL, HIGH: e.HIGH, MEDIUM: e.MEDIUM, LOW: e.LOW },
+        total:    e.total,
+        alerts:   epAlerts[e.user_id] || grouped[e.user_id]?.alerts || [],
+      }))
+    : Object.values(grouped).map(g => ({
+        ...g,
+        bands: ORDER.reduce((m, b) => ({ ...m, [b]: g.alerts.filter(a => a.risk_band === b).length }), {}),
+        total: g.alerts.length,
+      }))
+  ).sort((a, b) => ORDER.findIndex(b2 => a.bands[b2] > 0) - ORDER.findIndex(b2 => b.bands[b2] > 0))
 
   // Auto-select first endpoint on load
   useEffect(() => {
@@ -515,14 +539,21 @@ export default function Alerts() {
   useEffect(() => {
     if (filter === 'ALL') return
     const current = pcs.find(p => p.userId === selected)
-    const hasMatch = current?.alerts.some(a => a.risk_band === filter)
-    if (!hasMatch) {
-      const first = pcs.find(p => p.alerts.some(a => a.risk_band === filter))
+    if (!(current?.bands[filter] > 0)) {
+      const first = pcs.find(p => p.bands[filter] > 0)
       if (first) setSelected(first.userId)
     }
   }, [filter])
 
-  const counts = {
+  // Server-side totals when available; the capped list is only a fallback, and
+  // undercounts whenever there are more than FETCH_LIMIT alerts.
+  const counts = stats ? {
+    ALL:      stats.total,
+    CRITICAL: stats.CRITICAL,
+    HIGH:     stats.HIGH,
+    MEDIUM:   stats.MEDIUM,
+    LOW:      stats.LOW,
+  } : {
     ALL:      alerts.length,
     CRITICAL: alerts.filter(a => a.risk_band === 'CRITICAL').length,
     HIGH:     alerts.filter(a => a.risk_band === 'HIGH').length,
@@ -533,7 +564,7 @@ export default function Alerts() {
   // Only show endpoints that have alerts matching the active filter
   const visiblePcs = filter === 'ALL'
     ? pcs
-    : pcs.filter(p => p.alerts.some(a => a.risk_band === filter))
+    : pcs.filter(p => p.bands[filter] > 0)
 
   const selectedPc = visiblePcs.find(p => p.userId === selected)
 
@@ -603,10 +634,10 @@ export default function Alerts() {
 
               <div className="flex-1 overflow-y-auto py-2 px-2">
                 {visiblePcs.map(pc => {
-                  const topBand  = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].find(b => pc.alerts.some(a => a.risk_band === b)) || 'LOW'
+                  const topBand  = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].find(b => pc.bands[b] > 0) || 'LOW'
                   const b        = BAND[topBand]
                   const isActive = selected === pc.userId
-                  const visible  = filter === 'ALL' ? pc.alerts : pc.alerts.filter(a => a.risk_band === filter)
+                  const badge    = filter === 'ALL' ? pc.total : pc.bands[filter]
 
                   return (
                     <button key={pc.userId} onClick={() => setSelected(pc.userId)}
@@ -624,7 +655,7 @@ export default function Alerts() {
                       </div>
                       <span className="text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0"
                         style={{ background: `rgba(${b.rgb},0.15)`, color: b.color }}>
-                        {visible.length}
+                        {badge}
                       </span>
                     </button>
                   )
