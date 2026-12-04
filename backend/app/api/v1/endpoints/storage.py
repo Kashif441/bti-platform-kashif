@@ -242,44 +242,40 @@ def _log_vault_access(db: Session, user: User, action: str, detail: dict):
 @router.get("/browse")
 def browse_backups(
     prefix: Optional[str] = Query(None, description="Optional folder prefix to filter objects"),
+    db: Session = Depends(get_db),
     current_user: User = Depends(require_jwt_role(["admin", "it_head"]))
 ):
     """
     GET /api/v1/storage/browse
-    Lists backup artifacts in the MinIO S3 bucket.
-    Protected by RBAC: Requires 'admin', 'team_lead', 'manager', or 'it_head' role.
+    Lists the caller's own backed-up files only. Access to another user's
+    files goes through the audited recovery-request/approve flow, not here.
     """
-    s3 = get_s3_client()
-    ensure_bucket_exists(s3, S3_BUCKET)
+    from app.models.storage import StorageBackupEntry
+    from sqlalchemy import or_
 
-    list_kwargs = {"Bucket": S3_BUCKET}
+    q = db.query(StorageBackupEntry).filter(or_(
+        StorageBackupEntry.user_id == current_user.email,
+        StorageBackupEntry.user_id == str(current_user.id),
+    ))
     if prefix:
-        list_kwargs["Prefix"] = prefix
+        q = q.filter(StorageBackupEntry.s3_key.like(f"{prefix}%"))
+    rows = q.order_by(StorageBackupEntry.created_at.desc()).all()
 
-    try:
-        res = s3.list_objects_v2(**list_kwargs)
-        contents = res.get("Contents", [])
-        items = [
-            {
-                "key": obj["Key"],
-                "size_bytes": obj["Size"],
-                "last_modified": obj["LastModified"].isoformat(),
-                "etag": obj.get("ETag", "").strip('"')
-            }
-            for obj in contents
-        ]
-        return {
-            "bucket": S3_BUCKET,
-            "total_files": len(items),
-            "files": items,
-            "authorized_role": current_user.role.value
+    items = [
+        {
+            "key": r.s3_key,
+            "size_bytes": r.size_bytes,
+            "last_modified": r.created_at.isoformat() if r.created_at else None,
+            "etag": "",
         }
-    except Exception as e:
-        logger.error(f"S3 browse failed: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to list S3 objects: {str(e)}"
-        )
+        for r in rows
+    ]
+    return {
+        "bucket": S3_BUCKET,
+        "total_files": len(items),
+        "files": items,
+        "authorized_role": current_user.role.value
+    }
 
 
 @router.get("/audit-log", status_code=200)
@@ -402,15 +398,16 @@ def download_backup(
     """
     GET /api/v1/storage/download/{file_path}
     Generates a secure presigned download URL for the target backup artifact.
-    Protected by RBAC: Requires 'admin', 'team_lead', 'manager', or 'it_head' role.
+    Every role may only download files they own; access to someone else's
+    backup requires the audited recovery-request/approve flow instead.
     """
-    # Employees must have an active vault TOTP session and may only download their own files
     if current_user.role.value == "employee":
         _require_vault_totp(current_user)
-        from app.models.storage import StorageBackupEntry
-        entry = db.query(StorageBackupEntry).filter(StorageBackupEntry.s3_key == file_path).first()
-        if not entry or not _owns(entry.user_id, current_user):
-            raise HTTPException(status_code=403, detail="You can only download your own backed-up files.")
+
+    from app.models.storage import StorageBackupEntry
+    entry = db.query(StorageBackupEntry).filter(StorageBackupEntry.s3_key == file_path).first()
+    if not entry or not _owns(entry.user_id, current_user):
+        raise HTTPException(status_code=403, detail="You can only download your own backed-up files.")
     _log_vault_access(db, current_user, "VAULT_FILE_DOWNLOADED", {"s3_key": file_path})
 
     s3 = get_s3_client_public()

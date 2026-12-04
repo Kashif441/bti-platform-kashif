@@ -219,8 +219,7 @@ export default function Storage() {
   const isEmployee = user?.role === 'employee'
 
   const [unlocked, setUnlocked] = useState(!isEmployee)
-  const [tab, setTab]           = useState(isManager ? 'vault' : 'my-files')
-  const [files, setFiles]       = useState([])
+  const [tab, setTab]           = useState(isManager ? 'approvals' : 'my-files')
   const [myFiles, setMyFiles]   = useState([])
   const [requests, setRequests] = useState([])
   const [pending, setPending]   = useState(0)
@@ -244,7 +243,6 @@ export default function Storage() {
       api.get('/storage/recovery/my-requests').then(r => setMine(r.data || [])).catch(() => setMine([])),
     ]
     if (isManager) {
-      calls.push(api.get('/storage/browse').then(r => setFiles(r.data?.files || [])).catch(() => setFiles([])))
       calls.push(api.get('/storage/recovery/requests', { params: { status: 'pending' } }).then(r => setPending((r.data || []).length)).catch(() => setPending(0)))
     }
     return Promise.all(calls).catch(e => handle(e, 'Could not load the vault.')).finally(() => setLoading(false))
@@ -277,17 +275,12 @@ export default function Storage() {
       .finally(() => setUploading(false))
   }
 
-  const download = (key) =>
-    api.get(`/storage/download/${encodeURIComponent(key)}`)
-      .then(r => window.open(r.data.download_url, '_blank', 'noopener'))
-      .catch(e => handle(e, 'Could not create a download link.'))
-
   const tabs = [
-    ...(isManager ? [['vault', 'All vault files'], ['approvals', `Approvals${pending ? ` (${pending})` : ''}`]] : []),
+    ...(isManager ? [['approvals', `Approvals${pending ? ` (${pending})` : ''}`]] : []),
     ['my-files', 'My backed-up files'],
     ['my-requests', 'My recovery requests'],
   ]
-  const vaultList = isManager ? files : myFiles
+  const vaultList = myFiles
   const loadingRows = <div className="p-5 space-y-2">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-10 shimmer rounded-xl" />)}</div>
 
   return (
@@ -301,7 +294,7 @@ export default function Storage() {
         {notice && <Banner kind="success" onClose={() => setNotice('')}>{notice}</Banner>}
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <StatTile label={isManager ? 'Files in vault' : 'My backed-up files'} value={vaultList.length} loading={loading} icon={Database} />
+          <StatTile label="My backed-up files" value={vaultList.length} loading={loading} icon={Database} />
           <StatTile label="Total size" value={formatBytes(vaultList.reduce((s, f) => s + (f.size_bytes || 0), 0))} loading={loading} color="#0ea5e9" bg="#f0f9ff" icon={Upload} />
           {isManager
             ? <StatTile label="Pending approvals" value={pending} loading={loading} color={pending ? '#ca8a04' : '#16a34a'} bg={pending ? '#fefce8' : '#f0fdf4'} icon={Clock} />
@@ -312,39 +305,13 @@ export default function Storage() {
         <div className="flex items-center gap-2 flex-wrap">
           <Segmented options={tabs} value={tab} onChange={setTab} />
           <div className="flex-1" />
-          {isManager && tab === 'vault' && (
+          {isManager && tab === 'my-files' && (
             <label className="btn-primary cursor-pointer gap-1.5 text-xs">
               <Upload size={13} />{uploading ? 'Uploading…' : 'Upload file'}
               <input type="file" className="hidden" onChange={upload} disabled={uploading} />
             </label>
           )}
         </div>
-
-        {tab === 'vault' && (
-          <Card bodyClass="">
-            {loading ? loadingRows : files.length === 0 ? (
-              <Empty icon={Database} title="Vault is empty">Files backed up by endpoint agents appear here.</Empty>
-            ) : (
-              <Table headers={['File', 'Owner', 'Size', 'Stored', '']}>
-                {files.map(f => {
-                  const [owner, ...rest] = f.key.split('/')
-                  return (
-                    <tr key={f.key} style={rowStyle} className="hover:bg-bg-800">
-                      <td className={td}><span className="flex items-center gap-2 font-semibold" style={{ color: '#0f172a' }}><FileText size={13} style={{ color: '#64748b' }} />{rest.join('/') || f.key}</span></td>
-                      <td className={td} style={{ color: '#64748b' }}>{rest.length ? owner : '-'}</td>
-                      <td className={td} style={{ color: '#64748b' }}>{formatBytes(f.size_bytes)}</td>
-                      <td className={td} style={{ color: '#94a3b8' }}>{formatDate(f.last_modified)}</td>
-                      <td className={`${td} text-right`}>
-                        <button onClick={() => download(f.key)} className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg border"
-                          style={{ background: '#f8fafc', color: '#0f172a', borderColor: '#e2e8f0' }}><Download size={11} />Download</button>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </Table>
-            )}
-          </Card>
-        )}
 
         {tab === 'my-files' && (
           <Card bodyClass="">
