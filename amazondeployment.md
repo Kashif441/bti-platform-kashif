@@ -236,6 +236,12 @@ scp -i "F:\oracle keys\amazon key\bti-key.pem" "F:\fyp project sprint work\bti-p
 | `MINIO_PUBLIC_ENDPOINT` → `http://3.107.225.209:9000` | External browser access |
 | `VITE_API_URL` → `http://3.107.225.209:8000/api/v1` | Cloud server IP |
 | Removed `minio/minio-docker/` build context | Replaced with Zenko |
+| `VITE_SHOW_DEMO_LOGIN: "false"` added | Hide the demo quick-login buttons on the shared server; local builds keep the default `"true"`. Re-add this line after any `docker-compose.yml` reset, then rebuild the frontend. |
+
+> **Note:** `VITE_SHOW_DEMO_LOGIN=false` only removes the buttons and the
+> credentials from the JS bundle. The demo accounts themselves remain active and
+> can still be signed into by anyone who knows the passwords listed above. To
+> actually restrict access, change those passwords or deactivate the accounts.
 
 ## .env Changes on Server
 
