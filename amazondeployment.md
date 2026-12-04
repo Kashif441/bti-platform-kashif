@@ -94,11 +94,7 @@ An Elastic IP is free only while attached to a *running* instance - if attached 
 
 ## Demo Credentials
 
-| Account | Email | Password |
-|---------|-------|----------|
-| Admin | admin@bti.local | Admin@1234 |
-| IT Head | ithead@bti.local | Admin@1234 |
-| Demo Users | alice.chen@bti.local etc. | Demo@1234 |
+
 
 ## Deployment Steps Performed
 
