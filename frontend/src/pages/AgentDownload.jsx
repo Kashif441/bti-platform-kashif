@@ -9,6 +9,7 @@ export default function AgentDownload() {
   const canDelete = hasRole(['admin', 'it_head'])
   const [tokens, setTokens]           = useState([])
   const [downloading, setDownloading] = useState(false)
+  const [attempt, setAttempt]         = useState(0)
   const [result, setResult]           = useState(null)
   const [revoking, setRevoking]       = useState(null)
 
@@ -18,11 +19,16 @@ export default function AgentDownload() {
 
   useEffect(() => { fetchTokens() }, [])
 
-  const downloadAgent = () => {
+  const MAX_ATTEMPTS = 3
+
+  const downloadAgent = async () => {
     setDownloading(true)
     setResult(null)
-    api.get('/agent/download', { responseType: 'blob', timeout: 0 })
-      .then(r => {
+
+    for (let i = 1; i <= MAX_ATTEMPTS; i++) {
+      setAttempt(i)
+      try {
+        const r = await api.get('/agent/download', { responseType: 'blob', timeout: 0 })
         const url      = URL.createObjectURL(new Blob([r.data], { type: 'application/zip' }))
         const a        = document.createElement('a')
         const filename = r.headers['content-disposition']?.match(/filename="(.+?)"/)?.[1] || 'bti-agent.zip'
@@ -35,16 +41,24 @@ export default function AgentDownload() {
         setTimeout(() => URL.revokeObjectURL(url), 1000)
         setResult({ ok: true })
         fetchTokens()
-      })
-      .catch(err => {
-        const msg = err?.code === 'ECONNABORTED'
-          ? 'Download timed out. Try again on a faster connection.'
-          : err?.response?.status === 401
-          ? 'Your session expired - please log in again.'
-          : 'Download failed. Please try again.'
-        setResult({ ok: false, msg })
-      })
-      .finally(() => setDownloading(false))
+        break
+      } catch (err) {
+        if (err?.response?.status === 401) {
+          setResult({ ok: false, msg: 'Your session expired - please log in again.' })
+          break
+        }
+        if (i === MAX_ATTEMPTS) {
+          const msg = err?.code === 'ECONNABORTED'
+            ? 'Download timed out. Try again on a faster connection.'
+            : `Download failed after ${MAX_ATTEMPTS} attempts - the connection keeps dropping partway through. Try a different network, or ask IT for a direct copy of the agent.`
+          setResult({ ok: false, msg })
+        }
+        // otherwise fall through and retry
+      }
+    }
+
+    setDownloading(false)
+    setAttempt(0)
   }
 
   const revokeToken = (id) => {
@@ -100,7 +114,9 @@ export default function AgentDownload() {
             className="btn-primary w-full justify-center gap-2 py-3"
           >
             <Download size={15} />
-            {downloading ? 'Preparing your agent...' : 'Download Agent'}
+            {downloading
+              ? attempt > 1 ? `Retrying... (attempt ${attempt}/${MAX_ATTEMPTS})` : 'Preparing your agent...'
+              : 'Download Agent'}
           </button>
 
           {result?.ok && (
