@@ -208,7 +208,7 @@ function ModelChart() {
           <span className="lp-chart-metric lp-mono">AUROC ↑</span>
         </div>
         <div className="lp-model-bars">
-          {[{ name: 'XGBoost', value: '0.80' }, { name: 'LSTM Autoencoder', value: '0.63' }, { name: 'Isolation Forest', value: '0.61' }].map((m, i) => (
+          {[{ name: 'XGBoost', value: '0.80' }, { name: 'LSTM Autoencoder', value: '0.8048' }, { name: 'Isolation Forest', value: '0.88' }].map((m, i) => (
             <div className="lp-model-item" key={m.name}>
               <div className="lp-model-label"><span>{m.name}</span><strong className="lp-mono">{m.value}</strong></div>
               <div className="lp-model-track"><div style={{ width: `${Number(m.value) * 100}%`, opacity: 1 - i * 0.22 }} /></div>
@@ -547,15 +547,15 @@ export default function Landing() {
             <div className="lp-arch-diagram">
               <div className="lp-arch-node lp-arch-input">
                 <strong>Endpoint Events</strong>
-                <span className="lp-mono lp-arch-sub">13 CERT features</span>
-                <span className="lp-mono lp-arch-sub">hourly heartbeat</span>
+                <span className="lp-arch-sub">13 CERT features</span>
+                <span className="lp-arch-sub">hourly heartbeat</span>
               </div>
               <span className="lp-arch-arrow"><ArrowRight size={16} /></span>
               <div className="lp-arch-models-col">
                 {[
                   { name: 'XGBoost',          sub: 'Supervised classifier',  auroc: '0.80' },
-                  { name: 'LSTM Autoencoder', sub: '10-day temporal window', auroc: '0.63' },
-                  { name: 'Isolation Forest', sub: 'Unsupervised baseline',  auroc: '0.61' },
+                  { name: 'LSTM Autoencoder', sub: '10-day temporal window', auroc: '0.8048' },
+                  { name: 'Isolation Forest', sub: 'Unsupervised baseline',  auroc: '0.88' },
                 ].map(m => (
                   <div className="lp-arch-node lp-arch-model" key={m.name}>
                     <strong>{m.name}</strong>
