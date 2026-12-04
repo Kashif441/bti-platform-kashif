@@ -8,12 +8,17 @@ import api from '../api/client'
 import { setAuth } from '../utils/auth'
 import { getApiError } from '../utils/format'
 
-const DEMO_USERS = [
+// Quick-access demo buttons are a local development convenience. They are baked
+// in at build time, so set VITE_SHOW_DEMO_LOGIN=false in the frontend build args
+// for any shared/public deployment to keep the credentials out of the bundle.
+const SHOW_DEMO_LOGIN = import.meta.env.VITE_SHOW_DEMO_LOGIN !== 'false'
+
+const DEMO_USERS = SHOW_DEMO_LOGIN ? [
   { email: 'admin@bti.local',    password: 'Admin@1234',  role: 'Admin',    icon: Shield   },
   { email: 'ithead@bti.local',   password: 'Admin@1234',  role: 'IT Head',  icon: Server   },
   { email: 'analyst@bti.local',  password: 'Demo@1234',   role: 'Analyst',  icon: Activity },
   { email: 'employee@bti.local', password: 'Demo@1234',   role: 'Employee', icon: User     },
-]
+] : []
 
 const CHART_BARS = [14, 22, 18, 30, 24, 40, 32, 48, 28, 44, 56, 46, 68, 52, 84]
 
@@ -489,7 +494,8 @@ export default function Login() {
                 </button>
               </form>
 
-              {/* ── Demo access ── */}
+              {/* ── Demo access (local builds only; see SHOW_DEMO_LOGIN) ── */}
+              {SHOW_DEMO_LOGIN && (
               <div className="bti-demo-gap" style={{ marginTop: 20 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                   <div style={{ flex: 1, height: '1px', background: '#f1f5f9' }} />
@@ -526,6 +532,7 @@ export default function Login() {
                 </div>
 
               </div>
+              )}
 
             </div>
           </main>

@@ -14,6 +14,12 @@ COPY . .
 ARG VITE_API_URL=http://localhost:8000/api/v1
 ENV VITE_API_URL=${VITE_API_URL}
 
+# Quick-access demo login buttons on the sign-in page. Defaults to on for local
+# development; pass VITE_SHOW_DEMO_LOGIN=false for any shared deployment so the
+# demo credentials are not compiled into the JS bundle at all.
+ARG VITE_SHOW_DEMO_LOGIN=true
+ENV VITE_SHOW_DEMO_LOGIN=${VITE_SHOW_DEMO_LOGIN}
+
 RUN npm run build
 
 # Stage 2 — serve with Nginx
