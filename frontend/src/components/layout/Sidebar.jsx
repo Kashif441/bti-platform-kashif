@@ -78,6 +78,7 @@ export default function Sidebar({ isOpen, onClose }) {
   const user = getUser()
 
   useEffect(() => {
+    if (!hasRole(['admin', 'it_head', 'analyst'])) return
     const fetchAlerts = () =>
       api.get('/alerts').then(r => setAlertCount((r.data || []).length)).catch(() => {})
     fetchAlerts()
