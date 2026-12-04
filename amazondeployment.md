@@ -19,6 +19,31 @@ The instance gets a new public IP every time it's stopped and started (no Elasti
 
 That's it - swap and all containers now auto-start/persist on their own, so no manual swap recreation or `docker compose up -d` is needed anymore.
 
+## Deploying a Code Update (pull latest from the branch)
+
+The server keeps its own modifications to `docker-compose.yml` (zenko image,
+baked-in IP) and to the `xgb_*.pkl` artifacts, so never `git reset --hard` -
+stash instead. RAM is only 908MB, so the frontend build needs the ML services
+stopped first or it can OOM.
+
+```bash
+cd ~/bti-platform
+cp backend/agent_bundle/bti-agent.exe ~/bti-agent.exe.bak   # LFS safety net
+git stash push -m "server-specific" docker-compose.yml \
+    backend/app/ml_artifacts/xgb_model.pkl backend/app/ml_artifacts/xgb_scaler.pkl
+git fetch origin feature/moueed-m3-m4-m5
+git merge --ff-only origin/feature/moueed-m3-m4-m5
+git stash pop
+file backend/agent_bundle/bti-agent.exe      # must be PE32, not an LFS pointer
+
+docker compose stop backend worker scheduler pgadmin   # free RAM for the build
+docker compose up -d --build frontend                  # frontend is baked at build time
+docker compose up -d                                   # bring everything back
+```
+
+Give the backend 3-5 minutes to reload the ML models, then check
+`curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/health`.
+
 ### One-time setup already completed (for reference - do not re-run)
 
 - Swap made persistent via `/etc/fstab` (`/swapfile none swap sw 0 0`).
@@ -179,10 +204,27 @@ ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS category VARCHAR(50);
 "
 ```
 
-### 11. Agent EXE Upload
-The `bti-agent.exe` (80MB) was not in Git. Upload from local PC:
+### 11. Agent EXE Delivery (now via Git LFS)
+
+The `bti-agent.exe` (80MB) is tracked in Git LFS as of commit `cc0d023`, so a
+normal `git pull` brings it down. **`git-lfs` must be installed on the server**
+or the pull silently replaces the real binary with a 133-byte pointer file and
+agent downloads break:
+
+```bash
+sudo apt-get install -y git-lfs && git lfs install
+```
+
+Always confirm after pulling:
+
+```bash
+file backend/agent_bundle/bti-agent.exe   # must say: PE32 executable
+sha256sum backend/agent_bundle/bti-agent.exe
+```
+
+Historical method (no longer needed) — manual upload from the local PC:
 ```powershell
-scp -i "F:\oracle keys\amazon key\bti-key.pem" "F:\fyp project sprint work\bti-platform\backend\agent_bundle\bti-agent.exe" ubuntu@3.107.225.209:/home/ubuntu/bti-platform/backend/agent_bundle/
+scp -i "F:\oracle keys\amazon key\bti-key.pem" "F:\fyp project sprint work\bti-platform\backend\agent_bundle\bti-agent.exe" ubuntu@<ip>:/home/ubuntu/bti-platform/backend/agent_bundle/
 ```
 
 ## docker-compose Changes on Server
@@ -224,7 +266,7 @@ SMTP_PASSWORD=<gmail-app-password>
 
 - **Backend startup time**: ~3-5 minutes (loads XGBoost + LSTM + Isolation Forest + SHAP)
 - **Swap is not persistent**: After reboot, re-run swap commands or add to `/etc/fstab`
-- **bti-agent.exe**: Not in Git, must be manually uploaded via SCP after fresh clone
+- **bti-agent.exe**: Now tracked in Git LFS - `git-lfs` must be installed on the server, otherwise the pull leaves a pointer file instead of the binary
 - **Free tier duration**: AWS t3.micro free for 12 months from account creation
 
 ## Make Swap Persistent After Reboot
