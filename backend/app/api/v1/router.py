@@ -4,6 +4,7 @@ from app.api.v1.endpoints import (
     anomaly, risk, explain, incidents,
     alerts, audit, heatmap, hunt, storage,
     users, usb, connector_config, reports, retrain, agent,
+    departments,
 )
 from app.api.v1.endpoints.connectors import gitlab, slack, jira, gdrive, vpn, gmail
 
@@ -23,6 +24,7 @@ api_router.include_router(heatmap.router,    prefix="/heatmap",    tags=["M8 - H
 api_router.include_router(hunt.router,       prefix="/hunt",       tags=["M5.1 - Hunt"])
 api_router.include_router(storage.router,    prefix="/storage",    tags=["M9 - Storage"])
 api_router.include_router(users.router,      prefix="/users",      tags=["Users"])
+api_router.include_router(departments.router, prefix="/departments", tags=["Departments"])
 api_router.include_router(usb.router,        prefix="/usb",        tags=["USB Activity"])
 api_router.include_router(reports.router,    prefix="/reports",    tags=["Reports"])
 api_router.include_router(retrain.router,    prefix="/admin",      tags=["Model Retraining"])

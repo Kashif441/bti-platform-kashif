@@ -67,9 +67,10 @@ export default function UserManagement() {
   const [pending, setPending]         = useState([])
   const [reactivations, setReact]     = useState([])
   const [suspensions, setSuspensions] = useState([])
+  const [departments, setDepartments] = useState([])
   const [loading, setLoading]         = useState(true)
   const [showForm, setShowForm]       = useState(false)
-  const [form, setForm]               = useState({ full_name: '', email: '', role: 'analyst' })
+  const [form, setForm]               = useState({ full_name: '', email: '', role: 'analyst', department_id: '' })
   const [saving, setSaving]           = useState(false)
   const [busyId, setBusyId]           = useState(null)
   const [search, setSearch]           = useState('')
@@ -84,6 +85,7 @@ export default function UserManagement() {
     if (isItHead) {
       calls.push(api.get('/users/pending-reactivation').then(r => setReact(r.data || [])))
       calls.push(api.get('/users/pending-suspension').then(r => setSuspensions(r.data || [])))
+      calls.push(api.get('/departments').then(r => setDepartments(r.data || [])).catch(() => setDepartments([])))
     }
     return Promise.all(calls).catch(e => say('error', apiError(e, 'Could not load users.'))).finally(() => setLoading(false))
   }, [isAdmin, isItHead])
@@ -105,10 +107,21 @@ export default function UserManagement() {
   const create = () => {
     if (!form.full_name.trim() || !form.email.trim()) { say('error', 'Name and email are required.'); return }
     setSaving(true)
-    api.post('/users', { ...form, full_name: form.full_name.trim(), email: form.email.trim() })
-      .then(() => { say('success', `Account created. A setup link was sent to ${form.email}.`); setShowForm(false); setForm({ full_name: '', email: '', role: 'analyst' }); load() })
+    const payload = { ...form, full_name: form.full_name.trim(), email: form.email.trim() }
+    if (payload.department_id) payload.department_id = Number(payload.department_id)
+    else delete payload.department_id
+    api.post('/users', payload)
+      .then(() => { say('success', `Account created. A setup link was sent to ${form.email}.`); setShowForm(false); setForm({ full_name: '', email: '', role: 'analyst', department_id: '' }); load() })
       .catch(e => say('error', apiError(e, 'Could not create the user.')))
       .finally(() => setSaving(false))
+  }
+
+  const addDepartment = () => {
+    const name = window.prompt('New department name:')
+    if (!name || !name.trim()) return
+    api.post('/departments', { name: name.trim() })
+      .then(r => { setDepartments(ds => [...ds, r.data]); setForm(f => ({ ...f, department_id: String(r.data.id) })) })
+      .catch(e => say('error', apiError(e, 'Could not create the department.')))
   }
 
   const suspend = (u) => {
@@ -214,12 +227,20 @@ export default function UserManagement() {
           <Card icon={Plus} iconColor="#0ea5e9" title="Create Account"
             right={<button onClick={() => setShowForm(false)} className="p-1 rounded-md hover:bg-bg-800"><X size={14} style={{ color: '#94a3b8' }} /></button>}>
             <p className="text-xs mb-3" style={{ color: '#64748b' }}>The user receives a link to set their own password; an admin then approves the account.</p>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               <div><label className="label">Full name</label><input className="input" value={form.full_name} onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))} placeholder="Jane Smith" /></div>
               <div><label className="label">Email</label><input className="input" type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="jane@company.com" /></div>
               <div><label className="label">Role</label>
                 <select className="input" value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))}>
                   {creatableRoles.map(r => <option key={r} value={r}>{getRoleLabel(r)}</option>)}
+                </select>
+              </div>
+              <div><label className="label">Department</label>
+                <select className="input" value={form.department_id}
+                  onChange={e => e.target.value === '__new__' ? addDepartment() : setForm(f => ({ ...f, department_id: e.target.value }))}>
+                  <option value="">Unassigned</option>
+                  {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  <option value="__new__">+ Add new department…</option>
                 </select>
               </div>
             </div>
