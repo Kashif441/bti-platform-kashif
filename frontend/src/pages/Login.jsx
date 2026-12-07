@@ -210,7 +210,7 @@ export default function Login() {
 
             {/* ── Description ── */}
             <p style={{ fontSize: 12, lineHeight: 1.6, color: 'rgba(255,255,255,0.45)', margin: '0 0 16px' }}>
-              Three ML models, one fused behavioral signal. SOC-grade case management, self-hosted.
+              Two ML models, one fused behavioral signal. SOC-grade case management, self-hosted.
             </p>
 
             {/* Spacer - pushes stats+preview to vertical center */}
@@ -222,7 +222,7 @@ export default function Login() {
               border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, overflow: 'hidden',
             }}>
               {[
-                { value: '3',    label: 'ML Models' },
+                { value: '2',    label: 'ML Models' },
                 { value: '40+',  label: 'MITRE TTPs' },
                 { value: '0.80', label: 'XGB AUROC' },
               ].map((s, i) => (
