@@ -32,8 +32,8 @@ const SHAP_FEATURES = [
 
 const STEPS = [
   { title: 'Endpoint Events', text: '13 CERT features, hourly heartbeat', icon: Server },
-  { title: 'ML Models',       text: 'XGBoost: Supervised classifier. LSTM Autoencoder: 10-day temporal window. Isolation Forest: Unsupervised baseline.', icon: Activity },
-  { title: 'Signal A',        text: '0.9 x LSTM + 0.1 x XGB', icon: Layers },
+  { title: 'ML Models',       text: 'XGBoost: Supervised classifier. LSTM Autoencoder: 10-day temporal window.', icon: Activity },
+  { title: 'Signal A',        text: 'LSTM primary, XGBoost fallback', icon: Layers },
   { title: 'Risk Engine',     text: 'Signal B: Baseline. Signal C: Context. Signal D: Asset Tier.', formula: '0.40A + 0.35B + 0.15C + 0.10D', icon: Target },
   { title: 'CRITICAL Alert',  text: 'Email, Slack. Auto incident case.', icon: Shield },
 ]
@@ -208,7 +208,7 @@ function ModelChart() {
           <span className="lp-chart-metric lp-mono">AUROC ↑</span>
         </div>
         <div className="lp-model-bars">
-          {[{ name: 'XGBoost', value: '0.80' }, { name: 'LSTM Autoencoder', value: '0.8048' }, { name: 'Isolation Forest', value: '0.88' }].map((m, i) => (
+          {[{ name: 'XGBoost', value: '0.80' }, { name: 'LSTM Autoencoder', value: '0.8048' }].map((m, i) => (
             <div className="lp-model-item" key={m.name}>
               <div className="lp-model-label"><span>{m.name}</span><strong className="lp-mono">{m.value}</strong></div>
               <div className="lp-model-track"><div style={{ width: `${Number(m.value) * 100}%`, opacity: 1 - i * 0.22 }} /></div>
@@ -218,7 +218,7 @@ function ModelChart() {
         <div className="lp-chart-axis"><span>0.00</span><span>0.25</span><span>0.50</span><span>0.75</span><span>1.00</span></div>
         <div className="lp-formula">
           <span className="lp-formula-label">ENSEMBLE SIGNAL</span>
-          <code>Signal A = 0.9 × LSTM + 0.1 × XGB</code>
+          <code>Signal A = LSTM primary, XGBoost fallback</code>
         </div>
       </div>
     </AppWindow>
@@ -438,7 +438,7 @@ export default function Landing() {
                 <span className="lp-hero-underline">they become incidents.</span>
               </h1>
               <p className="lp-hero-description">
-                XGBoost, LSTM &amp; Isolation Forest fused into one composite risk score,
+                XGBoost &amp; LSTM fused into one composite risk score,
                 with MITRE ATT&amp;CK mapping and SOC-grade case management.
               </p>
               <div className="lp-hero-actions">
@@ -489,7 +489,7 @@ export default function Landing() {
         <div className="lp-feature-selector lp-reveal lp-reveal-d1">
           <div className="lp-feature-selector-list">
             {[
-              { number: '01', eyebrow: 'Detection',         title: 'Three-Layer ML Detection',  description: 'XGBoost, LSTM Autoencoder, and Isolation Forest run in sequence. Signals fuse at 0.9 × LSTM + 0.1 × XGB for the final anomaly score.', tag: 'AUROC 0.80' },
+              { number: '01', eyebrow: 'Detection',         title: 'Two-Layer ML Detection',  description: 'LSTM Autoencoder scores temporal behavior; XGBoost steps in as a fallback when no sequence is available yet, such as for new users.', tag: 'AUROC 0.80' },
               { number: '02', eyebrow: 'Risk Classification', title: 'Composite Risk Engine',   description: 'Four signals weighted as 40% ML + 35% baseline + 15% context + 10% asset tier. Sigmoid-scaled into LOW, MEDIUM, HIGH, and CRITICAL bands.', tag: '4-Signal Fusion' },
               { number: '03', eyebrow: 'Response',          title: 'SOC Incident Management',   description: 'CRITICAL events auto-create incident cases. Analysts triage, assign, and escalate with a full audit trail.', tag: 'Auto-escalation' },
             ].map((f, i) => (
@@ -541,7 +541,7 @@ export default function Landing() {
         <div className="lp-container">
           <div className="lp-section-heading lp-reveal" style={{ textAlign: 'left' }}>
             <Eyebrow style={{ color: '#22d3ee', justifyContent: 'flex-start' }}>Detection Architecture</Eyebrow>
-            <h2>Three models.<span className="lp-heading-muted"> One fused signal.</span></h2>
+            <h2>Two models.<span className="lp-heading-muted"> One fused signal.</span></h2>
           </div>
           <div className="lp-arch-scroll lp-reveal lp-reveal-d1">
             <div className="lp-arch-diagram">
@@ -555,7 +555,6 @@ export default function Landing() {
                 {[
                   { name: 'XGBoost',          sub: 'Supervised classifier',  auroc: '0.80' },
                   { name: 'LSTM Autoencoder', sub: '10-day temporal window', auroc: '0.8048' },
-                  { name: 'Isolation Forest', sub: 'Unsupervised baseline',  auroc: '0.88' },
                 ].map(m => (
                   <div className="lp-arch-node lp-arch-model" key={m.name}>
                     <strong>{m.name}</strong>
@@ -567,7 +566,7 @@ export default function Landing() {
               <span className="lp-arch-arrow"><ArrowRight size={16} /></span>
               <div className="lp-arch-node lp-arch-signal">
                 <strong>Signal A</strong>
-                <code className="lp-mono lp-arch-sub">0.9 × LSTM + 0.1 × XGB</code>
+                <code className="lp-mono lp-arch-sub">LSTM primary, XGBoost fallback</code>
               </div>
               <span className="lp-arch-arrow"><ArrowRight size={16} /></span>
               <div className="lp-arch-node lp-arch-engine">
