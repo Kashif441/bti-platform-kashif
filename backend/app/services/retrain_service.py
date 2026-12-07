@@ -44,6 +44,10 @@ MIN_AUROC_IMPROVEMENT = 0.005
 MIN_RECALL = 0.30
 # Contamination rate used for pseudo-labeling (top X% = insider)
 CONTAMINATION = 0.05
+# Minimum real (DB-sourced) rows required before an admin-triggered retrain is allowed,
+# unless the CERT dataset files are also present - protects against overfitting a
+# production model to a handful of demo/seed rows.
+MIN_REAL_ROWS_WITHOUT_CERT = 200
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -484,6 +488,13 @@ def run_retraining(triggered_by: str = "manual", db=None) -> dict:
 
         if cert_df.empty and real_df.empty:
             raise ValueError("No training data available - CERT CSVs missing and no DB events.")
+
+        if cert_df.empty and len(real_df) < MIN_REAL_ROWS_WITHOUT_CERT:
+            raise ValueError(
+                f"Not enough real data yet ({len(real_df)} rows) - need at least "
+                f"{MIN_REAL_ROWS_WITHOUT_CERT} real events before retraining without the CERT dataset. "
+                f"This prevents overfitting production models to a small demo/seed dataset."
+            )
 
         # ── Step 2: Label ─────────────────────────────────────────────────────
         if not cert_df.empty:

@@ -165,7 +165,7 @@ export default function Settings() {
                 <RotateCcw size={12} />{busy === 'rollback' ? 'Restoring…' : 'Roll back'}
               </button>
             </>}>
-            <p className="text-xs mb-4" style={{ color: '#64748b' }}>Runs automatically every Sunday 02:00 UTC on CERT data plus recorded events. A new model is promoted only if it beats the current one.</p>
+            <p className="text-xs mb-4" style={{ color: '#64748b' }}>Triggered manually by an admin, using recorded events (plus CERT data if available). A new model is promoted only if it beats the current one.</p>
             {latest ? (
               <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2">
                 {[
